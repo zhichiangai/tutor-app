@@ -1063,3 +1063,9 @@ body.preview-readonly.preview-team-shell #view-settings .settings-grid{display:n
 .reading-size-options button[aria-pressed="true"]{border-color:var(--rose);background:var(--rose-soft);color:var(--rose-dark)}
 html[data-font-size="large"] body{font-size:16px}
 html[data-font-size="large"] .section-sub,html[data-font-size="large"] .helper-note{font-size:calc(1em + 1px)}
+
+.billing-export-tools{display:grid;gap:12px;margin:14px 0}
+.billing-export-actions{display:flex;gap:10px;flex-wrap:wrap}
+.billing-export-item{position:relative;padding-left:6px;margin-bottom:12px}
+.billing-export-item>label{display:inline-flex;align-items:center;gap:7px;margin:0 0 7px;color:var(--muted);font-size:12px}
+@media(max-width:650px){.billing-export-tools .form-row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.billing-export-tools label{min-width:0}}
