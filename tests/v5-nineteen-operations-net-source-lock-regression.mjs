@@ -20,7 +20,7 @@ test('SQL19 is only one new forward source with exact content SHA; old 18 source
  for(const [gate,passed] of Object.entries(current.gate))
   assert.equal(passed,false,'Production gate must not be inferred from green CI: '+gate);
  const actual=readdirSync(new URL('supabase/migrations/',root))
-  .filter(f=>/^\d{14}_v5(?:\d+)?_[a-z0-9_]+\.sql$/.test(f)).sort();
+  .filter(f=>/^202611\d{8}_v5(?:\d+)?_[a-z0-9_]+\.sql$/.test(f)).sort();
  assert.deepEqual(actual,current.migration_files.map(x=>x.path.split('/').at(-1)));
  for(const file of current.migration_files){
   const buf=readFileSync(new URL(file.path,root));

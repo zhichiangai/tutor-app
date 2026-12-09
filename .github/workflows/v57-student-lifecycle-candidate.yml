@@ -1,0 +1,71 @@
+name: Migration 65 student lifecycle candidate
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql'
+      - 'tests/local/v57-migration65-schema-smoke.mjs'
+      - '.github/workflows/v57-student-lifecycle-candidate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migration65-local-only:
+    name: disposable Migration 65 apply
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+      V4_E2E_LOCAL: '1'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.107.0
+      - name: Enforce isolated Supabase project and stage the candidate source
+        run: |
+          set -euo pipefail
+          test "$CI" = "true"
+          test "$V4_E2E_LOCAL" = "1"
+          grep -q '^project_id = "tutor_v4_isolated"$' supabase/config.toml
+          test ! -f supabase/.temp/project-ref
+          test ! -f supabase/.branches/_current_branch
+          test "$(supabase --version)" = "2.107.0"
+          candidate='supabase/migrations/20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql'
+          test -f "$candidate"
+          cp "$candidate" "$RUNNER_TEMP/migration65-candidate.sql"
+          rm "$candidate"
+      - name: Start disposable local Supabase and apply the existing repository baseline
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/migration65-baseline.log"
+          if ! supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >"$log" 2>&1; then
+            echo "::error::Disposable Supabase failed to start; raw output suppressed"
+            exit 1
+          fi
+          if ! supabase db reset --local --no-seed >"$log" 2>&1; then
+            echo "::error::Disposable Supabase baseline migration replay failed; raw output suppressed"
+            exit 1
+          fi
+          echo "PASS: existing baseline replayed only against the disposable local project"
+      - name: Apply Migration 65 to the disposable database
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/migration65-candidate.sql" supabase/migrations/20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql
+          log="$RUNNER_TEMP/migration65-apply.log"
+          if ! supabase migration up --local >"$log" 2>&1; then
+            echo "::error::Migration 65 failed on disposable Supabase; raw output suppressed"
+            grep -Ei 'applying migration|error:|failed to apply|sqlstate' "$log" | tail -n 12 | cut -c 1-220 || true
+            exit 1
+          fi
+          node tests/local/v57-migration65-schema-smoke.mjs
+      - name: Stop only the disposable local Supabase
+        if: always()
+        run: supabase stop --no-backup >/dev/null 2>&1 || true

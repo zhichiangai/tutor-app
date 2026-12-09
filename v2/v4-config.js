@@ -27,6 +27,14 @@
     const location=global.location||{};
     let config=null;
     if(localHost(location.hostname||"")){
+      try {
+        const response=await global.fetch("./v4-local-config.json",{cache:"no-store"});
+        if(response.ok) config=await response.json();
+      } catch {}
+      if(config?.environment==="production" && config?.isolated===false && config?.projectRef===PRODUCTION_REF &&
+         config?.url===`https://${PRODUCTION_REF}.supabase.co` && validKey(config?.publishableKey)) {
+        global.V4_BACKEND=config; global.V4_CONFIG_ERROR=""; return config;
+      }
       config=global.V4_LOCAL_BACKEND||null;
       if(!validLocal(config,location))throw Error("本機測試資料庫設定無效；只允許 localhost Supabase。");
     }else if(location.hostname===PRODUCTION_HOST&&location.protocol==="https:"){

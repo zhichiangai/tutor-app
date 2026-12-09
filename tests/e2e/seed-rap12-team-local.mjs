@@ -153,15 +153,20 @@ async function learner(token,teamId,projectId,creator,name){
 const saShared=await learner(tA,teamA,aShared,actors.managerA.id,'RAP12 Alpha Student');
 const saPrivate=await learner(tA,teamA,aPrivate,actors.managerA.id,'RAP12 Private Student');
 const sbPrivate=await learner(tB,teamB,bPrivate,actors.managerB.id,'RAP12 Beta Student');
-const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{
- timeZone:'Asia/Taipei',year:'numeric',month:'2-digit'
+const todayParts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{
+ timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'
 }).formatToParts(new Date()).map(p=>[p.type,p.value]));
-const month=parts.year+'-'+parts.month;
+// A completed synthetic lesson must be in the past even when CI runs late in
+// the calendar month. Keep the billing fixture in the lesson's actual month.
+const lessonDate=new Date(Date.UTC(Number(todayParts.year),Number(todayParts.month)-1,
+ Number(todayParts.day)-1));
+const month=lessonDate.getUTCFullYear()+'-'+String(lessonDate.getUTCMonth()+1).padStart(2,'0');
+const lessonDay=String(lessonDate.getUTCDate()).padStart(2,'0');
 async function lesson(token,teamId,projectId,studentId,teacherId,subject,day){
  const d=await api(token,'POST','v5_team_lessons?select=id',{
   team_id:teamId,project_id:projectId,student_id:studentId,teacher_user_id:teacherId,
-  subject,lesson_start:month+'-'+day+'T10:00:00+08:00',
-  lesson_end:month+'-'+day+'T11:30:00+08:00',status:'completed',
+  subject,lesson_start:month+'-'+lessonDay+'T10:00:00+08:00',
+  lesson_end:month+'-'+lessonDay+'T11:30:00+08:00',status:'completed',
   notes:'RAP12 synthetic local-only lesson'},201);
  return uid(d[0].id);
 }

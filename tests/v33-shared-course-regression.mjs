@@ -47,6 +47,7 @@ test("parent and student have accessible shared planner, single and recurring co
 test("student uses sanitized personal portal and does not see other student courses",()=>{
  const {app,node}=harness();
  app.state.mode="live";app.state.role="student";
+ app.state.month=new Date(2026,10,1);
  app.setUser({id:"student-user",email:"student@test.example"});
  app.state.studentPortal={
   students:[{id:"mine",name:"我是學生",subject:"數學"}],

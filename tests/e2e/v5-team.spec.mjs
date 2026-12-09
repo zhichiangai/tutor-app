@@ -39,10 +39,27 @@ const rows=(jwt,resource,where='')=>rest(jwt,'GET',resource+'?select=*'+where);
 async function openTeamSection(page,section){
  assert.ok(['projects','learning','billing'].includes(section));
  await page.locator('#account-action').click();
+ const picker=page.locator('#workspace-mode-card .workspace-access');
+ if(!await picker.evaluate(el=>el.open))await picker.locator('summary').click();
  const mode=page.locator('#workspace-mode-card [data-workspace-mode="team"]');
  await expect(mode).toBeVisible();
  if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
  await page.locator('.side-nav .nav-team[data-team-section="'+section+'"]').click();
+}
+async function selectBillingMonth(page,targetMonth){
+ const label=page.locator('#v5-billing-month-label');
+ const [targetYear,targetNumber]=targetMonth.split('-').map(Number);
+ for(let attempt=0;attempt<36;attempt++){
+  const current=await label.innerText();
+  const match=current.match(/(\d{4}).*?(\d{1,2})月/);
+  assert.ok(match,'Could not parse Team billing month: '+current);
+  const year=Number(match[1]),month=Number(match[2]);
+  if(year===targetYear&&month===targetNumber)return;
+  const direction=year>targetYear||(year===targetYear&&month>targetNumber)?'prev':'next';
+  await page.locator('#v5-billing-'+direction).click();
+  await expect(label).not.toHaveText(current);
+ }
+ throw new Error('Could not select Team billing month '+targetMonth);
 }
 async function signOutFromTeam(page){
  // Login/security controls are on Team's Settings section, not on its ledgers.
@@ -1095,7 +1112,7 @@ test('V5.3 Team manager GUI confirms a lesson receivable; regular teachers canno
  await login('parent');
  await expect(page.locator('#v5-billing-card')).toBeVisible();
  await page.locator('#v5-billing-team-select').selectOption(team);
- await page.locator('#v5-billing-prev').click();
+ await selectBillingMonth(page,'2026-10');
  await expect(page.locator('#v5-billing-pending')).toContainText('Finance UI Synthetic');
  const rate=page.locator('[data-v5-billing-rate-for="'+lesson+'"]');
  await rate.fill('500');
@@ -1304,7 +1321,7 @@ test('V5.3 manager GUI reports and partially allocates a payment without V4 effe
  await openTeamSection(page,'billing');
  await expect(page.locator('#v5-billing-card')).toBeVisible();
  await page.locator('#v5-billing-team-select').selectOption(team);
- await page.locator('#v5-billing-prev').click();
+ await selectBillingMonth(page,'2026-10');
  // V5.7 manager-only operational queue is derived from the same protected
  // billing/payment RPCs; never treat the hint as proof of real bank settlement.
  await expect(page.locator('#v5-operations-card')).toBeVisible();
@@ -1812,7 +1829,7 @@ test('V5.4 manager GUI confirms an advance and applies a separate offset with no
  await openTeamSection(page,'billing');
  await expect(page.locator('#v5-billing-card')).toBeVisible();
  await page.locator('#v5-billing-team-select').selectOption(team);
- await page.locator('#v5-billing-prev').click();
+ await selectBillingMonth(page,'2026-10');
  await expect(page.locator('#v5-advance-panel')).toBeVisible();
  await expect(page.locator('#v5-advance-student-select option[value="'+student+'"]')).toBeAttached();
  await page.locator('#v5-advance-student-select').selectOption(student);
@@ -2342,7 +2359,7 @@ test('V5.6 append-only pending void, metadata correction and unused-credit refun
  assert.equal(r.status,200);
  assert.equal(r.data.idempotent,true);
  const adjustments=await rest(manager,'POST','rpc/v56_team_adjustment_overview',{
-  p_team_id:team,p_month:'2026-11-01'
+  p_team_id:team,p_month:requestMonth
  });
  assert.equal(adjustments.status,200);
  assert.ok(adjustments.data.pending_voids.some(x=>x.payment_id===pending));
@@ -2350,10 +2367,10 @@ test('V5.6 append-only pending void, metadata correction and unused-credit refun
  assert.ok(adjustments.data.refunds.some(x=>x.request_id===request&&x.status==='manual_paid'));
  assert.equal(adjustments.data.refunds_bank_verified,false);
  assert.equal((await rest(former,'POST','rpc/v56_team_adjustment_overview',{
-  p_team_id:team,p_month:'2026-11-01'
+  p_team_id:team,p_month:requestMonth
  })).status,403);
  assert.equal((await rest(studentActor,'POST','rpc/v56_team_adjustment_overview',{
-  p_team_id:team,p_month:'2026-11-01'
+  p_team_id:team,p_month:requestMonth
  })).status,403);
  const denied=await rows(studentActor,'v56_team_credit_refund_requests');
  assert.notEqual(denied.status,200,'No direct student access to private credit refunds');
@@ -2651,9 +2668,9 @@ test('V5.6 manager GUI enables append-only pending void and displays audited ref
  await openTeamSection(page,'billing');
  await expect(page.locator('#v5-billing-card')).toBeVisible();
  await page.locator('#v5-billing-team-select').selectOption(team);
- // Synthetic pending payment was received in October; its event history is
- // added in November after the manager's UI action.
- await page.locator('#v5-billing-prev').click();
+ // Synthetic payment was received in October; its immutable action history
+ // is dated in the current Taipei month when this disposable test runs.
+ await selectBillingMonth(page,'2026-10');
  // Operations screen must reconcile source-ledger refunds before showing
  // any project money; a stale gross RPC must fail closed.
  await expect(page.locator('#v5-ops-report-message')).toContainText('退款反向分錄');
@@ -2668,7 +2685,8 @@ test('V5.6 manager GUI enables append-only pending void and displays audited ref
  await expect.poll(()=>db("select count(*) from tutor_private.v56_team_pending_payment_voids "+
   "where payment_id='"+payment+"'"),{timeout:15000}).toBe('1');
  await expect(page.locator('#v56-adjustments-payments')).toContainText('已沖銷');
- await page.locator('#v5-billing-next').click();
+ const activityMonth=db("select to_char(now() at time zone 'Asia/Taipei','YYYY-MM')");
+ await selectBillingMonth(page,activityMonth);
  await expect(page.locator('#v56-adjustments-panel')).toBeVisible();
  await expect(page.locator('#v56-adjustments-history')).toContainText('付款更正');
  await expect(page.locator('#v56-adjustments-history')).toContainText('預收款退款');

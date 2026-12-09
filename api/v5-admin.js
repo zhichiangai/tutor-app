@@ -1,4 +1,5 @@
-// Private V5.1 operator API — PREVIEW + isolated Supabase only.
+// Private V5 operator API — isolated Preview by default, Production only with
+// an explicit server-side enable flag and UID allowlist.
 // Never expose service credentials, JWTs, or student/payment records.
 const PRODUCTION_REF='vctisuglfoxyuwlvyjee';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -12,20 +13,24 @@ function send(res,status,payload){
  }))res.setHeader(key,val);
  return res.end(JSON.stringify(payload));
 }
-function previewConfig(req,env){
+function adminConfig(req,env){
  const host=String(req.headers?.host||'').toLowerCase().split(':')[0];
- const ref=env.V4_PREVIEW_SUPABASE_PROJECT_REF||'';
- const url=env.V4_PREVIEW_SUPABASE_URL||'';
- const publishable=env.V4_PREVIEW_SUPABASE_PUBLISHABLE_KEY||'';
+ const prefix=env.VERCEL_ENV==='production'?'V4_PRODUCTION_SUPABASE':'V4_PREVIEW_SUPABASE';
+ const ref=env[prefix+'_PROJECT_REF']||'';
+ const url=env[prefix+'_URL']||'';
+ const publishable=env[prefix+'_PUBLISHABLE_KEY']||'';
  const serviceKey=env.V5_ADMIN_SERVICE_ROLE_KEY||'';
  const allowlist=(env.V5_ADMIN_OPERATOR_UIDS||'').split(',').map(x=>x.trim().toLowerCase())
    .filter(x=>UUID.test(x));
- if(env.VERCEL_ENV!=='preview'||env.V5_ADMIN_PREVIEW_ENABLED!=='true'||
-    !/^[a-z]{20}$/.test(ref)||ref===PRODUCTION_REF||
-    url!=='https://'+ref+'.supabase.co'||!PUBLISHABLE.test(publishable)||
-    !serviceKey||host!==String(env.VERCEL_URL||'').toLowerCase()||
-    !host.endsWith('.vercel.app')||!allowlist.length)return null;
- return {url,publishable,serviceKey,allowlist};
+ const isolatedPreview=env.VERCEL_ENV==='preview'&&env.V5_ADMIN_PREVIEW_ENABLED==='true'&&
+  /^[a-z]{20}$/.test(ref)&&ref!==PRODUCTION_REF&&url==='https://'+ref+'.supabase.co'&&
+  host===String(env.VERCEL_URL||'').toLowerCase()&&host.endsWith('.vercel.app');
+ const approvedProduction=env.VERCEL_ENV==='production'&&env.V5_ADMIN_PRODUCTION_ENABLED==='true'&&
+  ref===PRODUCTION_REF&&url==='https://'+PRODUCTION_REF+'.supabase.co'&&
+  host==='tutor.rapid4grad.com';
+ if((!isolatedPreview&&!approvedProduction)||!PUBLISHABLE.test(publishable)||
+    !serviceKey||!allowlist.length)return null;
+ return {url,publishable,serviceKey,allowlist,environment:approvedProduction?'production':'preview'};
 }
 async function jsonFetch(fetchImpl,url,{method='GET',headers={},body}={}){
  const response=await fetchImpl(url,{
@@ -69,7 +74,7 @@ function decodeBody(body){
  return null;
 }
 async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
- const cfg=previewConfig(req,env);
+ const cfg=adminConfig(req,env);
  if(!cfg)return send(res,404,{error:'not_available'});
  if(req.method!=='GET'&&req.method!=='POST')
   return send(res,405,{error:'method_not_allowed'});
@@ -88,6 +93,8 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
  if(!caller)return send(res,401,{error:'unauthorized'});
  if(!caller.approved)return send(res,403,{error:'operator_denied'});
  if(req.method==='GET'){
+  if(String(req.url||'').split('?')[1]?.split('&').includes('access=1'))
+   return send(res,200,{authorized:true,environment:cfg.environment});
   try{
    const data=await privilegedRpc(fetchImpl,cfg,'v5_admin_snapshot',{});
    return send(res,200,{workspaces:Array.isArray(data)?data:[]});
@@ -128,4 +135,4 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
  }catch{return send(res,409,{error:'operator_action_not_applied_check_state'})}
 }
 module.exports=async function v5Admin(req,res){return handle(req,res)};
-module.exports._test={handle,previewConfig};
+module.exports._test={handle,adminConfig};

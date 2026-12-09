@@ -4,10 +4,11 @@ import {execFileSync} from 'node:child_process';
 import {mkdtempSync,readdirSync,readFileSync,existsSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
-const source=new URL('../scripts/release/package-v5-43-plus-19.mjs',import.meta.url);
+const source=fileURLToPath(new URL('../scripts/release/package-v5-43-plus-19.mjs',import.meta.url));
 function run(...args){
- return JSON.parse(execFileSync(process.execPath,[source.pathname,...args],
+ return JSON.parse(execFileSync(process.execPath,[source,...args],
   {encoding:'utf8',timeout:30000,stdio:['ignore','pipe','pipe']}));
 }
 test('V5 package verifies immutable 43 historical and 19 forward SQL without cloud access',()=>{
@@ -37,6 +38,6 @@ test('V5 package creates 62 accurate files in temporary external location only',
  }finally{rmSync(parent,{recursive:true,force:true});}
 });
 test('V5 package rejects package output inside source repository or implicit overwrite',()=>{
- assert.throws(()=>execFileSync(process.execPath,[source.pathname,'package',process.cwd()],
+ assert.throws(()=>execFileSync(process.execPath,[source,'package',process.cwd()],
   {encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:30000}));
 });

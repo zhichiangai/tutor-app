@@ -36,14 +36,14 @@
 <body>
  <main class="wrap">
   <header><div><div class="eyebrow">好好上課 / V5.1 INTERNAL</div><h1>方案與測試名額管理</h1>
-   <p class="muted">僅限授權管理者的隔離 Preview。此處不提供正式資料清除功能。</p></div>
+   <p class="muted">僅限系統管理者。可查看方案與使用量，並核對後調整方案。</p></div>
    <div class="toolbar"><a href="./index.html">返回好好上課</a><button id="reload" class="secondary" type="button">重新整理</button></div>
   </header>
   <p id="status" role="status" aria-live="polite">正在核對安全環境及登入狀態…</p>
   <div id="console" class="grid hidden">
    <section class="panel">
     <h2>工作空間與使用量</h2>
-    <p class="muted">所有數字均由伺服器提供。刪除一般學生不會釋放累計名額。</p>
+    <p class="muted">所有數字均由伺服器提供，只計算目前使用中的學生。</p>
     <label>選擇工作空間
      <select id="workspace"><option value="">尚未載入</option></select>
     </label>
@@ -55,9 +55,9 @@
     <form id="grant-form">
      <label>會員方案
       <select id="plan" required>
-       <option value="free">Free｜3 位累計學生、1 位老師</option>
-       <option value="pro">Plus｜30 位累計學生、1 位老師</option>
-       <option value="team">Team｜100 位累計學生、10 位老師</option>
+       <option value="free">Free｜3 位使用中學生、1 位老師</option>
+       <option value="pro">Plus｜20 位使用中學生、1 位老師</option>
+       <option value="team">Team｜100 位使用中學生、10 位老師</option>
       </select>
      </label>
      <label>額外學生名額<input id="extra" type="number" min="0" max="100000" step="1" value="0" required></label>

@@ -20,27 +20,36 @@
 - `vercel.json` 將網站根目錄 rewrite 至 `/v2/index.html`。
 - 個人家教 V4：課表／課後學習／家長帳務／角色連結與帳務更正。
 - V5 Free／Plus／Team：方案介紹與前端模式切換已存在；內部 Plus 仍使用 `pro` 方案代碼以相容既有設計。
-- Team 專案、老師權限、學生、課表、應收、部分付款、預收、對帳與營運摘要：在 repo 的十份 V5 Migration 與隔離 CI 有開發成果，但**正式 Supabase 尚未套用 V5 Migration，不代表 Team 正式可用**。
+- V5 Team 與財務功能包含多個未合併候選及隔離測試；請依即時 Main、PR 與正式資料庫證據判斷，不可由 repo 程式碼推斷正式 DB 已套用。
 - `supabase/functions/v4-gas-bridge/` 和 `integrations/google-apps-script/v4-notifications/` 為仍需保留的有效整合程式；是否已在正式環境部署或寄送須另外查證。
 
-## 已核對的正式版本快照（2026-11-09，請現查）
+## 本機 Development 轉移基線（2026-12-09，後續工作需重新查證）
 
-- PR [#66](https://github.com/zhichiangai/tutor-app/pull/66) 已合併，Main／Production SHA：`5b147cb19563d9ee75b71bbcab7f2d06a22e4794`；Vercel Deployment：`dpl_2fWTgxCQw465LSBFiU6WqpiUtGe3`（READY）。
-- 正式 Supabase：43 筆歷史 Migration，最新 `20261103212647`；未啟用 V5 Team Schema/RPC。
-- 開發中的 [Draft PR #67](https://github.com/zhichiangai/tutor-app/pull/67) 聚合學生用詞、三角色 RWD、學習備註 UX 與整合 QA。**未合併 Main，不應當成已上線功能**。
-- V5 正式資料庫 Gate 仍為 **NO-GO**：尚未對「真實 43-history Schema-only 隔離副本」依序演練 10 筆向前 Migration（A1-R3 BLOCKED）。乾淨 CI 重播 47 份原始 migration 無法取代。
-- 既有假資料是否可以清理與實際清理範圍需要另行授權；不能因資料是 QA 就自行刪除使用者或付款紀錄。
+- GitHub `main` SHA：`996d57655a4cc919a16a7464eb2cf646de3467e8`；Vercel `tutor-app-v2` Production 已核對部署同一 SHA。
+- 正式 Supabase 專案 `tutor-app` (`vctisuglfoxyuwlvyjee`) 於 2026-12-10 查為 ACTIVE_HEALTHY；Migration 65 已套用，正式歷史共 63 筆，最新版本 `20261209181512`。使用者明確授權略過 Migration 63、64 與正式備份／還原門檻；此為當次發布決策，不表示 63、64 已套用。
+- Main 的 Migration 歷史與 Production migration 記錄數量曾不一致；本次正式變更後 Production 為 63 筆。Migration 63、64 候選仍未套用，使用者已明確授權本次跳過；未來不得自行補套，需先重新審查相依性。不可對 Production 執行 reset、`db push` 或 migration repair。
+- `rapid4grad-test` 的 Tutor 專用身分未獲證實且目前停用，不得使用；`rapid4grad-v2` 屬於其他產品。
+- 使用者目前偏好 Mac localhost 直接連正式 Supabase，以避免新增雲端專案；本機忽略的設定檔已可供前端登入與 API 讀取。正式資料仍不得作為破壞性測試資料。
 
-詳見 [V5.7 十份 Migration 安全 Gate](docs/v5/V5_7_A1_TEN_MIGRATION_RELEASE_GATE_20261109.md) 與 [前端模組圖](v2/README.md)。
+## 2026-12-10 方案與學生管理開發狀態
 
-## 開發與驗收分工
+- 程式已加入 Free 3／Plus 20／Team 100 同時使用中學生名額、學生封存／恢復及老師確認後永久刪除流程；Migration 65 `20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql` 已套用並核對結構與 RPC 權限。
+- 綠界信用卡定期方案及 Plus→Team 舊定期扣款取消已加入程式與模擬測試。Vercel Production 目前只查到 Supabase URL、Project Ref、Publishable Key 三個環境變數；缺少綠界 Merchant ID／HashKey／HashIV、管理員服務角色金鑰與操作員 UID 設定，因此正式付款與管理員頁尚未啟用。
+- 本機 `node --test tests/*.mjs`：475 項通過；這不代表正式 DB Migration 或真實綠界付款已驗證。
 
-- ChatGPT：需求、雲端程式、GitHub Branch／PR／CI、Vercel／Supabase 與 RLS 安全、發版閘門。
-- Codex Desktop：在 Mac 讀取既有交接 MD、使用 **@瀏覽器** 實測老師／家長／學生操作、真實可支援的手機尺寸、登入登出、截圖與缺陷交接。Codex 不負責日常雲端程式改寫或正式部署。
-- 先在分支跑 `node --test tests/*.mjs` 和 GitHub Actions 隔離 Postgres／Chromium。**Playwright PASS 不等於 Production GUI PASS**。
+詳見 [本機 Development 交接](docs/LOCAL_DEVELOPMENT_HANDOVER.md) 與 [前端模組圖](v2/README.md)。
+
+## 開發與驗收分工（2026-12-09 使用者確認）
+
+- Codex：Mac 本機程式開發與測試，使用獨立 `家教小網站-Development` worktree；每項工作依變更範圍跑相關測試。
+- ChatGPT：產品規劃、架構審查、任務管理與發布管理。
+- Development：Mac localhost；目前使用者偏好直接讀取正式 Supabase，尚未設定本機正式 DB 連線。Production：現有 Vercel + 正式 Supabase。不建立固定第三套 Preview DB。
+- 本機正式 DB 連線政策確認前保持 fail-closed；不得以 localhost 測試正式資料寫入。Playwright／CI PASS 不等於 Production GUI PASS。
 - Production 網站唯讀；不能在正式站新增／修改／刪除學生、課程、帳務、Team 權限或送出真實訊息來做 QA。
 - Main 合併、Production SQL/RLS/Auth、金流及不可逆操作需要各自當次授權。
 - CI 判定統一使用 PASS／FAIL／PARTIAL／BLOCKED／NOT TESTED；未實測不宣稱 PASS。
+
+本機啟動與資料庫前置條件見 [本機 Development 交接](docs/LOCAL_DEVELOPMENT_HANDOVER.md)。
 
 ## 其他重要規則
 

@@ -23,7 +23,7 @@ const planCode=read('v2/v5-plans.js');
 const {createV5PlanUI}=await import('data:text/javascript;base64,'+
  Buffer.from(planCode).toString('base64'));
 
-test('full Free quota renders a safe next step without presenting Plus/Team as purchasable',async()=>{
+test('full Free quota renders a safe next step and upgrade choices',async()=>{
  const old=globalThis.document,root=element(),card=element();
  globalThis.document={getElementById:id=>id==='v5-plan-content'?root:id==='v5-plan-card'?card:null,
   createElement:()=>element()};
@@ -35,8 +35,9 @@ test('full Free quota renders a safe next step without presenting Plus/Team as p
   const full=textOf(root);
   assert.match(full,/學生名額已滿/);
   assert.match(full,/下一步：/);
-  assert.match(full,/聯絡網站管理員申請調整方案或測試名額/);
-  assert.match(full,/尚未開放線上購買/);
+  assert.match(full,/封存不再授課的學生以釋出名額/);
+  assert.match(full,/升級方案/);
+  assert.match(full,/升級至Plus/);
   assert.equal(ui.canAddStudent(),false);
   result={...result,student_used:2};
   await ui.refresh();

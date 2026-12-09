@@ -36,8 +36,25 @@ async function teamSection(page,section){
  await target.click();
  await expect(page.locator('#view-settings')).toBeVisible();
 }
+async function selectBillingMonth(page,targetMonth){
+ const label=page.locator('#v5-billing-month-label');
+ const [targetYear,targetNumber]=targetMonth.split('-').map(Number);
+ for(let attempt=0;attempt<36;attempt++){
+  const current=await label.innerText();
+  const match=current.match(/(\d{4}).*?(\d{1,2})月/);
+  assert.ok(match,'Could not parse Team billing month: '+current);
+  const year=Number(match[1]),month=Number(match[2]);
+  if(year===targetYear&&month===targetNumber)return;
+  const direction=year>targetYear||(year===targetYear&&month>targetNumber)?'prev':'next';
+  await page.locator('#v5-billing-'+direction).click();
+  await expect(label).not.toHaveText(current);
+ }
+ throw new Error('Could not select Team billing month '+targetMonth);
+}
 async function enterTeam(page){
  await page.locator('#account-action').click();
+ const picker=page.locator('#workspace-mode-card .workspace-access');
+ if(!await picker.evaluate(el=>el.open))await picker.locator('summary').click();
  const mode=page.locator('#workspace-mode-card [data-workspace-mode="team"]');
  await expect(mode).toBeVisible();
  if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
@@ -183,6 +200,7 @@ async function inspectManagerA(page,testInfo,width){
  await teamSection(page,'billing');
  await expect(page.locator('#v5-billing-card')).toBeVisible();
  await page.locator('#v5-billing-team-select').selectOption(f.ids.teamA);
+ await selectBillingMonth(page,f.month);
  await expect(page.locator('#v5-billing-confirmed')).toContainText('RAP12 Shared Math');
  await captureTeamEvidence(page,testInfo,'managerA',width,'billing','#v5-billing-card');
  await checkMobileNavClearance(page,testInfo,'managerA',width,'billing','#v5-billing-card');

@@ -35,7 +35,7 @@ function harness(){
   [...elements.values()].filter(el=>el.id==="student-management-modal"||el.id==="account-modal"):[],
   body:{classList:{toggle(){}}},activeElement:null};
  const code=source.replace(/^import .* from "\.\/[^"]+";/gm,"").replace(/\nmain\(\);\s*$/,"");
- const window={__tutorSiteConfirm:async options=>{await options.action();return true}};
+ const window={lastConfirmation:null,__tutorSiteConfirm:async options=>{window.lastConfirmation=options;await options.action();return true}};
  const api=new Function("document","localStorage","window","crypto","setTimeout","FormData",
   "expandSchedules","lessonAllocation","confirm",
   code+"\npersist=async(op)=>{await op();return true};render=()=>{};return {"+
@@ -43,7 +43,8 @@ function harness(){
     "renderTeacherStudentManagement,openStudentManager,renderStudentManagerDetail,"+
     "saveManagedStudent,submitManagedStudentInvite,submitManagedGuardianInvite,"+
     "revokeManagedStudentAccount,removeStudentInvite,clearUserSessionState,"+
-    "setUser(u){activeUser=u},setClient(c){client=c}};")(
+    "setUser(u){activeUser=u},setClient(c){client=c},"+
+    "setManagedStudentArchived,permanentlyDeleteManagedStudent,getLastConfirmation(){return window.lastConfirmation}};")(
    document,{getItem(){return null},setItem(){}},window,{randomUUID:()=>"test-id"},
    ()=>0,FormData,expandSchedules,lessonAllocation,()=>true);
  return {api,el:querySelector};
@@ -91,8 +92,34 @@ test("the teacher's student list shows own students, rates and student/guardian 
  assert.ok(el("#student-grid").classList.contains("hidden"),"old teacher-only student cards must be hidden");
  assert.ok(el("#guardian-invite-card").classList.contains("hidden"),"old teacher invite list must be hidden");
  const summary=el("#teacher-student-summary").innerHTML;
- assert.ok(summary.includes("學生總數"));
+ assert.ok(summary.includes("使用中學生"));
  assert.ok(summary.includes("2</strong>"),"expected two owned students");
+});
+
+test("archive keeps course/payment records, while permanent deletion removes only the selected student's records after typed confirmation",async()=>{
+ const {api}=harness();
+ setTeacherData(api);
+ api.state.mode="demo";
+ api.state.lessons=[{id:"lesson-s1",student_id:"s1"},{id:"lesson-s2",student_id:"s2"}];
+ api.state.schedules=[{id:"schedule-s1",student_id:"s1"},{id:"schedule-s2",student_id:"s2"}];
+ api.state.paymentBatches=[{id:"batch-s1",student_id:"s1"},{id:"batch-s2",student_id:"s2"}];
+ api.state.paymentBatchItems=[{batch_id:"batch-s1",lesson_id:"lesson-s1"},{batch_id:"batch-s2",lesson_id:"lesson-s2"}];
+ api.state.paymentCorrections=[{id:"correction-s1",batch_id:"batch-s1"},{id:"correction-s2",batch_id:"batch-s2"}];
+ api.state.paymentCorrectionItems=[{lesson_id:"lesson-s1"},{lesson_id:"lesson-s2"}];
+ await api.setManagedStudentArchived("s1",true);
+ assert.equal(api.state.students.find(s=>s.id==="s1").is_archived,true);
+ assert.ok(api.state.lessons.some(l=>l.student_id==="s1"),"archiving preserves lessons");
+ assert.ok(api.state.paymentBatches.some(b=>b.student_id==="s1"),"archiving preserves payments");
+ await api.permanentlyDeleteManagedStudent("s1");
+ const confirmation=api.getLastConfirmation();
+ assert.equal(confirmation.confirmationPhrase,"王小明");
+ assert.match(confirmation.title,/永久刪除/);
+ assert.ok(!api.state.students.some(s=>s.id==="s1"));
+ assert.ok(!api.state.lessons.some(l=>l.student_id==="s1"));
+ assert.ok(!api.state.paymentBatches.some(b=>b.student_id==="s1"));
+ assert.ok(api.state.students.some(s=>s.id==="s2"),"other students remain");
+ assert.ok(api.state.lessons.some(l=>l.student_id==="s2"),"other lessons remain");
+ assert.ok(api.state.paymentBatches.some(b=>b.student_id==="s2"),"other payments remain");
 });
 
 test("search, connected filter and pending filter narrow the list without losing context",()=>{

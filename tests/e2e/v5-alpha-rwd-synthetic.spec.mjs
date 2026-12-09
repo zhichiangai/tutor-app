@@ -123,6 +123,7 @@ test('synthetic Team settings and project navigation across six viewports',async
  await localLogin(page,'teacher');
  await page.locator('#account-action').click();
  await expect(page.locator('#workspace-mode-card')).toBeVisible();
+ await page.locator('#workspace-mode-card .workspace-access > summary').click();
  const mode=page.locator('#workspace-mode-card [data-workspace-mode="team"]');
  if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
  await expect(page.locator('body')).toHaveClass(/teacher-team-workspace/);

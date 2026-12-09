@@ -12,11 +12,12 @@ test('Free/Plus/Team UI labels preserve existing plan codes and prices',()=>{
  const admin=read('v2/v5-admin.html');
  const adminUi=read('v2/v5-admin-ui.js');
  assert.match(plans,/free:\{name:'Free',price:'免費',student:3,teacher:1\}/);
- assert.match(plans,/pro:\{name:'Plus',price:'NT\$99／月',student:30,teacher:1\}/);
+ assert.match(plans,/pro:\{name:'Plus',price:'NT\$99／月',student:20,teacher:1\}/);
  assert.match(plans,/team:\{name:'Team',price:'NT\$399／月',student:100,teacher:10\}/);
- assert.match(plans,/Plus／Team 正式金流尚未開放/);
+ assert.match(plans,/升級付款由網站安全處理/);
  assert.match(index,/Free 開放使用；Plus 與 Team/);
- assert.match(admin,/<option value="pro">Plus｜30 位累計學生、1 位老師<\/option>/);
+ assert.match(admin,/<option value="pro">Plus｜20 位使用中學生、1 位老師<\/option>/);
+ assert.match(read('supabase/migrations/20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql'),/when 'pro' then 20/);
  assert.match(adminUi,/pro:'Plus'/);
  assert.match(adminUi,/code==='pro'\?'PLUS'/);
 });
