@@ -56,7 +56,8 @@ async function authorizedCaller(req,cfg,fetchImpl){
 }
 async function privilegedRpc(fetchImpl,cfg,name,payload){
  const response=await jsonFetch(fetchImpl,cfg.url+'/rest/v1/rpc/'+name,{
-  method:'POST',headers:{apikey:cfg.serviceKey,authorization:'Bearer '+cfg.serviceKey,
+  method:'POST',headers:{apikey:cfg.serviceKey,
+    ...(!cfg.serviceKey.startsWith('sb_secret_')?{authorization:'Bearer '+cfg.serviceKey}:{}),
     'content-type':'application/json','accept':'application/json'},
   body:payload
  });
