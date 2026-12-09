@@ -43,6 +43,14 @@ jobs:
           test ! -f supabase/.temp/project-ref
           test ! -f supabase/.branches/_current_branch
           test "$V4_E2E_LOCAL" = "1"
+      - name: Keep the Migration 65 candidate out of the frozen V4/V5 baseline
+        run: |
+          set -euo pipefail
+          candidate='supabase/migrations/20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion.sql'
+          test -f "$candidate"
+          cp "$candidate" "$RUNNER_TEMP/migration65-candidate.sql"
+          rm "$candidate"
+          echo "The established 56-migration compatibility suite stays pinned; Migration 65 has its own isolated apply workflow."
       - name: Start disposable Supabase and replay complete V4 plus V5 migrations
         run: |
           set -euo pipefail

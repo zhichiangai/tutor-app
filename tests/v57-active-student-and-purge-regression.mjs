@@ -76,6 +76,11 @@ test('the 43+19(+1) replay remains frozen and explicitly excludes the Migration 
  const builder=read('tests/local/v5-real43-history-builder.mjs');
  assert.match(builder,/separatelyReviewedCandidate='20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion\.sql'/);
  assert.match(builder,/name!==separatelyReviewedCandidate/);
+ const browserWorkflow=read('.github/workflows/v4-browser-e2e.yml');
+ assert.match(browserWorkflow,/migration65-candidate\.sql/);
+ const candidateWorkflow=read('.github/workflows/v57-student-lifecycle-candidate.yml');
+ assert.match(candidateWorkflow,/supabase migration up --local/);
+ assert.match(candidateWorkflow,/v57-migration65-schema-smoke\.mjs/);
 });
 
 test('Plus to Team callback stops the existing ECPay subscription before changing entitlement',async()=>{
