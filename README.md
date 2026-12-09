@@ -36,7 +36,7 @@
 
 - 本機程式已加入 Free 3／Plus 20／Team 100 同時使用中學生名額、學生封存／恢復及老師確認後永久刪除流程；Migration 65 候選 `20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion.sql` 尚未套用。
 - 綠界信用卡定期方案及 Plus→Team 舊定期扣款取消已加入程式與模擬測試。Vercel Production 目前只查到 Supabase URL、Project Ref、Publishable Key 三個環境變數；缺少綠界 Merchant ID／HashKey／HashIV、管理員服務角色金鑰與操作員 UID 設定，因此正式付款與管理員頁尚未啟用。
-- 本機 `node --test tests/*.mjs`：474 項通過；這不代表正式 DB Migration 或真實綠界付款已驗證。
+- 本機 `node --test tests/*.mjs`：475 項通過；這不代表正式 DB Migration 或真實綠界付款已驗證。
 
 詳見 [本機 Development 交接](docs/LOCAL_DEVELOPMENT_HANDOVER.md) 與 [前端模組圖](v2/README.md)。
 
