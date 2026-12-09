@@ -968,7 +968,7 @@ function renderMiniCalendar(){
 }
 function renderFullCalendar(){
  $("#calendar-month").textContent=state.month.getFullYear()+"年 "+(state.month.getMonth()+1)+"月";
- const ls=visibleLessons();
+ const ls=calendarLessons();
  $("#calendar-grid").innerHTML=daysForMonth(state.month).map(d=>{
   const day=dateKey(d),items=ls.filter(l=>l.lesson_date===day).sort((a,b)=>asText(a.start_time).localeCompare(asText(b.start_time)));
   return '<div class="calendar-cell '+(d.getMonth()!==state.month.getMonth()?"outside ":"")+(state.selected===day?"selected ":"")+(items.length?"has-events":"")+'" data-day="'+day+'" role="button" tabindex="0" aria-label="'+prettyDate(day)+' '+items.length+'堂課"><div class="day-number '+(day===dateKey(tick())?"today":"")+'">'+d.getDate()+'</div>'+items.slice(0,2).map(l=>'<button type="button" class="calendar-event lesson-event-click '+(l.type==="leave"||l.type==="moved"?"leave":l.type==="lesson"?"done":"")+'" data-action="open-lesson" data-id="'+esc(l.id)+'">'+esc(l.type==="moved"?"改期":l.type==="leave"?"請假":(studentFor(l)?.name||l.student||"學生"))+' '+esc(timeLabel(l.start_time))+'</button>').join("")+(items.length>2?'<div class="more-count">＋'+(items.length-2)+' 堂</div>':"")+'</div>';
@@ -3369,6 +3369,10 @@ function bindEvents(){
    ev.preventDefault();ev.stopImmediatePropagation();
   }
  },true);
+ $("#calendar-role-filter")?.addEventListener("change",event=>{
+  state.calendarRoleFilter=event.currentTarget.value;
+  render();
+ });
  document.addEventListener("click",async ev=>{
   const exportButton=ev.target.closest("[data-billing-export-format]");
   if(exportButton){exportSelectedBilling(exportButton.dataset.billingExportFormat);return}
