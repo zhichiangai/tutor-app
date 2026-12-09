@@ -102,7 +102,7 @@ const tick = ()=>new Date();
 const uid = ()=>crypto.randomUUID();
 let client=null, activeUser=null, loading=false, teacherPreferences={};
 let adminShortcutUser="",adminShortcutEnabled=false;
-const state={mode:"live",workspaceMode:"personal",teamSection:"settings",enabledRoles:["teacher"],lessonRatings:{focus:null,mood:null},role:["teacher","parent","student"].includes(localStorage.getItem(ROLE_STORAGE))?localStorage.getItem(ROLE_STORAGE):"teacher",view:"home",month:new Date(new Date().getFullYear(),new Date().getMonth(),1),selected:dateKey(tick()),students:[],lessons:[],invites:[],guardians:[],requests:[],schedules:[],exceptions:[],editing:null,editingSchedule:null,changingLesson:null,calendarMode:"month",studentCalendarMode:"month",recentChangesOpen:false,historyReadFailed:false,paymentBatches:[],paymentBatchItems:[],paymentCorrections:[],paymentCorrectionItems:[],profiles:[],workspaces:[],workspaceMembers:[],parentTeacherFilter:"all",studentInvites:[],studentLinks:[],studentLegacyInvites:[],managedStudentId:null,studentSearch:"",studentAccountFilter:"all",showArchivedStudents:false,studentPortal:{students:[],lessons:[],schedules:[]},sharedCourseDraft:null,sharedCourseHistory:{},receiptBatch:null,activeLesson:null,actualHoursManual:false,showQaAccounting:false,qaTags:{qaBatchIds:[],qaLessonIds:[],qaLegacyReceiptLessonIds:[]},qaClassificationReady:false};
+const state={mode:"live",workspaceMode:"personal",teamSection:"settings",enabledRoles:["teacher"],lessonRatings:{focus:null,mood:null},role:["teacher","parent","student"].includes(localStorage.getItem(ROLE_STORAGE))?localStorage.getItem(ROLE_STORAGE):"teacher",view:"home",month:new Date(new Date().getFullYear(),new Date().getMonth(),1),selected:dateKey(tick()),students:[],lessons:[],invites:[],guardians:[],requests:[],schedules:[],exceptions:[],editing:null,editingSchedule:null,changingLesson:null,calendarMode:"month",calendarRoleFilter:"all",studentCalendarMode:"month",recentChangesOpen:false,historyReadFailed:false,paymentBatches:[],paymentBatchItems:[],paymentCorrections:[],paymentCorrectionItems:[],profiles:[],workspaces:[],workspaceMembers:[],parentTeacherFilter:"all",studentInvites:[],studentLinks:[],studentLegacyInvites:[],managedStudentId:null,studentSearch:"",studentAccountFilter:"all",showArchivedStudents:false,studentPortal:{students:[],lessons:[],schedules:[]},sharedCourseDraft:null,sharedCourseHistory:{},receiptBatch:null,activeLesson:null,actualHoursManual:false,showQaAccounting:false,qaTags:{qaBatchIds:[],qaLessonIds:[],qaLegacyReceiptLessonIds:[]},qaClassificationReady:false};
 
 // Older Node harnesses evaluate app.js with imports stripped. Keep the V4 adapter optional there.
 const v4ConnectionUI=typeof createV4Connections==="function"?createV4Connections({getClient:()=>client,getUser:()=>activeUser,
@@ -163,6 +163,24 @@ function visibleStudents(){
  const allowed=new Set(state.guardians.filter(g=>(state.mode==="demo"||g.guardian_id===activeUser?.id)
  &&(state.mode==="demo"||state.parentTeacherFilter==="all"||g.teacher_id===state.parentTeacherFilter)).map(g=>g.student_id));
  return state.students.filter(s=>allowed.has(s.id));
+}
+function calendarLessons(){
+ const roles=state.calendarRoleFilter==="all"?enabledRoles():[state.calendarRoleFilter];
+ const merged=new Map();
+ for(const role of roles){
+  if(!enabledRoles().includes(role))continue;
+  const prior=state.role;
+  state.role=role;
+  let items=[];
+  try{items=role==="student"?studentCalendarLessons():visibleLessons()}finally{state.role=prior}
+  for(const item of items){
+   const key=item.id||[item.lesson_date,item.student_id,item.start_time,item.type].join("|");
+   const existing=merged.get(key);
+   if(existing){existing.calendarRoles=[...new Set([...(existing.calendarRoles||[]),role])];continue}
+   merged.set(key,{...item,calendarRoles:[role]});
+  }
+ }
+ return [...merged.values()];
 }
 function visibleLessons(){
  const allowed=new Set(visibleStudents().map(s=>s.id));
@@ -963,9 +981,21 @@ function renderFullCalendar(){
  renderCalendarDisplay();
 }
 function renderCalendarDisplay(){
- const lessons=visibleLessons().filter(l=>sameMonth(l.lesson_date,state.month))
+ const roleSelect=$("#calendar-role-filter");
+ if(roleSelect){
+  const roles=enabledRoles();
+  const options=[["all","全部"],...roles.map(role=>[role,ROLE_TITLE[role]||role])];
+  roleSelect.replaceChildren(...options.map(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;return option}));
+  if(!options.some(([value])=>value===state.calendarRoleFilter))state.calendarRoleFilter="all";
+  roleSelect.value=state.calendarRoleFilter;
+ }
+ const lessons=calendarLessons().filter(l=>sameMonth(l.lesson_date,state.month))
   .sort((a,b)=>(a.lesson_date+" "+asText(a.start_time)).localeCompare(b.lesson_date+" "+asText(b.start_time)));
- const helpers={studentName:l=>studentFor(l)?.name||l.student||"學生",prettyDate,timeLabel,statusLabel,esc};
+ const helpers={studentName:l=>{
+  const roles=(l.calendarRoles||[]).map(role=>ROLE_TITLE[role]||role);
+  const prefix=state.calendarRoleFilter==="all"&&roles.length?roles.join("/")+" · ":"";
+  return prefix+(studentFor(l)?.name||l.student||"學生")
+ },prettyDate,timeLabel,statusLabel,esc};
  const listed=state.calendarMode==="list";
  $("#month-overview").textContent=monthSummary(lessons)+" · 點日期管理當日安排";
  $("#calendar-month-view").classList.toggle("hidden",listed);
@@ -980,7 +1010,7 @@ function renderCalendarDisplay(){
  }
  // Mobile month cells remain compact while still revealing lesson counts and full entries below.
  const counts=new Map();
- for(const l of visibleLessons()){if(l.type!=="moved")counts.set(l.lesson_date,(counts.get(l.lesson_date)||0)+1)}
+ for(const l of calendarLessons()){if(l.type!=="moved")counts.set(l.lesson_date,(counts.get(l.lesson_date)||0)+1)}
  $$(".calendar-cell").forEach(cell=>{
   const n=counts.get(cell.dataset.day)||0;
   if(n){const mark=document.createElement("span");mark.className="mobile-lesson-count";mark.setAttribute("aria-hidden","true");mark.textContent=n+"堂";cell.appendChild(mark)}
