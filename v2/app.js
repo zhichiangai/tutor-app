@@ -272,8 +272,13 @@ function restoreWorkspaceMode(){
 }
 function refreshWorkspacePanels(){
  if(state.role!=="teacher"||!activeUser||state.view!=="settings")return;
+ const userId=activeUser.id;
+ void v5TeamUI.refresh().then(()=>{
+  if(activeUser?.id!==userId||state.view!=="settings")return;
+  if(!v5TeamUI.hasAccess()&&state.workspaceMode==="team")setWorkspaceMode("personal");
+  renderWorkspaceModeSettings();
+ });
  if(isTeamWorkspace()){
-  if(state.teamSection==="projects")void v5TeamUI.refresh();
   if(state.teamSection==="learning")void v5LearningUI.refresh();
   if(state.teamSection==="billing")void v5BillingUI.refresh();
  }else void v5PlanUI.refresh();
@@ -281,6 +286,7 @@ function refreshWorkspacePanels(){
 function setWorkspaceMode(next){
  if(!["personal","team"].includes(next)||state.role!=="teacher"||
     !activeUser||authPhase!=="ready"||state.workspaceMode===next)return;
+ if(next==="team"&&v5TeamUI.hasAccess?.()!==true){toast("尚未確認 Team 權限");return;}
  state.workspaceMode=next;
  state.teamSection=next==="team"?"projects":"settings";
  localStorage.setItem(WORKSPACE_MODE_STORAGE+"_"+activeUser.id,next);
@@ -301,10 +307,15 @@ function setTeamSection(section){
 }
 function renderWorkspaceModeSettings(){
  const eligible=state.role==="teacher"&&!!activeUser&&authPhase==="ready";
+ const teamAllowed=eligible&&v5TeamUI.hasAccess?.()===true;
  $("#workspace-mode-card").classList.toggle("hidden",!eligible);
  document.querySelectorAll("[data-workspace-mode]").forEach(button=>{
-  button.setAttribute("aria-pressed",String(eligible&&button.dataset.workspaceMode===state.workspaceMode));
+  const allowed=button.dataset.workspaceMode==="team"?teamAllowed:eligible;
+  button.classList.toggle("hidden",!allowed);
+  button.setAttribute("aria-pressed",String(allowed&&button.dataset.workspaceMode===state.workspaceMode));
  });
+ $("#team-workspace-intro").classList.toggle("hidden",!teamAllowed);
+ document.querySelectorAll("[data-team-section]").forEach(button=>button.classList.toggle("hidden",!teamAllowed));
  const team=eligible&&state.workspaceMode==="team";
  $("#workspace-mode-message").textContent=team?
   "目前使用 Team；進入專案、課表或帳務仍須通過資料庫權限驗證。":
