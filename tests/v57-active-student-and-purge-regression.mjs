@@ -72,6 +72,12 @@ test('checkout and callback endpoints never grant a plan from browser-return par
  assert.doesNotMatch(callback,/req\.query/);
 });
 
+test('the 43+19(+1) replay remains frozen and explicitly excludes the Migration 65 candidate',()=>{
+ const builder=read('tests/local/v5-real43-history-builder.mjs');
+ assert.match(builder,/separatelyReviewedCandidate='20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion\.sql'/);
+ assert.match(builder,/name!==separatelyReviewedCandidate/);
+});
+
 test('Plus to Team callback stops the existing ECPay subscription before changing entitlement',async()=>{
  const key='SyntheticHashKey123',iv='SyntheticHashIV123',merchant='1234567';
  const incoming={MerchantID:merchant,MerchantTradeNo:'NEW123',TotalAmount:399,RtnCode:1,
