@@ -262,6 +262,7 @@ function closeModal(id){const dialog=$("#"+id);if(dialog?.open)dialog.close()}
 })();
 const STUDENT_VIEWS=["student-today","student-calendar","student-learning"];
 const TEAM_SECTIONS=new Set(["projects","learning","billing","settings"]);
+let teamAccessLoadedFor="";
 function isTeamWorkspace(){
  return state.role==="teacher"&&state.workspaceMode==="team"&&!!activeUser;
 }
@@ -273,11 +274,14 @@ function restoreWorkspaceMode(){
 function refreshWorkspacePanels(){
  if(state.role!=="teacher"||!activeUser||state.view!=="settings")return;
  const userId=activeUser.id;
- void v5TeamUI.refresh().then(()=>{
-  if(activeUser?.id!==userId||state.view!=="settings")return;
-  if(!v5TeamUI.hasAccess()&&state.workspaceMode==="team")setWorkspaceMode("personal");
-  renderWorkspaceModeSettings();
- });
+ if(teamAccessLoadedFor!==userId){
+  teamAccessLoadedFor=userId;
+  void v5TeamUI.refresh().then(()=>{
+   if(activeUser?.id!==userId||state.view!=="settings")return;
+   if(!v5TeamUI.hasAccess()&&state.workspaceMode==="team")setWorkspaceMode("personal");
+   renderWorkspaceModeSettings();
+  });
+ }
  if(isTeamWorkspace()){
   if(state.teamSection==="learning")void v5LearningUI.refresh();
   if(state.teamSection==="billing")void v5BillingUI.refresh();
@@ -483,6 +487,7 @@ function queueLastRoleSave(role){
 }
 function setRole(role){
  if(!VALID_ROLES.includes(role)||!enabledRoles().includes(role))return;
+ teamAccessLoadedFor="";
  const roleChanged=state.role!==role;
  state.role=role;
  restoreCalendarMode();
