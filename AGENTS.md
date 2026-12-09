@@ -1,15 +1,19 @@
 # Codex / AI agent guidance — 好好上課 tutor-app
 
-## Fixed ChatGPT × Codex responsibility split (user-approved)
+## Fixed ChatGPT × Codex responsibility split (user-approved, 2026-12-09)
 
-- **ChatGPT conversation owns ALL engineering work:** task creation, product/code changes, GitHub branches/PRs, Supabase, Vercel, migrations, isolated environments, release preparation and programmatic tests.
-- **ChatGPT must verify code first:** require relevant regression, SQL/RLS/JWT, API and CI tests to PASS or disclose BLOCKED before handing a task to Codex. Lock the exact PR, 40-character SHA, deployment URL, permitted actions and test backend.
-- **Codex owns ONLY interactive UI QA with Codex Desktop's own internal browser (IAB):** actually read, click, type and capture screenshots. Never substitute Playwright, curl or a queued open-tab request for verified human-like IAB interaction.
-- **Codex does not write site code, use Terminal/Docker for development, operate Supabase/Vercel/GitHub, deploy, or repair environments** in normal QA tasks; route those issues back to ChatGPT.
-- **If IAB tools are missing:** report `IAB BLOCKED`, with the exact capability/error, without guessing the website failed. Do not repeatedly send open-tab commands or modify the app to fix desktop-tool availability.
-- **After each QA round:** Codex provides PASS/FAIL/BLOCKED with reproducible steps, screenshots when possible, exact version and a complete copy-paste prompt for ChatGPT. ChatGPT owns the next fix/test round.
-- **Production data is never a staging fixture.** Preview READY is not proof of isolated Supabase. Before IAB write tests, ChatGPT must explicitly verify a dedicated isolated backend. Production and real data are read-only for QA.
-- **Releases are separate from QA:** main currently deploys Production; merging, production migrations/RLS, payments and any real-data changes require a separate safety gate and explicit user approval. CI or Codex PASS alone does not authorize a release.
+- **Codex owns local code development and testing** in the dedicated `家教小網站-Development` worktree. Keep the original `家教小網站` checkout and its private, uncommitted work intact until the user explicitly authorizes archival or cleanup.
+- **ChatGPT owns product planning, architecture review, task management and release management.** Do not infer that this authorizes a push, merge, Production migration, Production data change or deployment.
+- Start new work from a verified current GitHub `main` SHA in a separate `codex/` branch/worktree. Do not develop in `main`; do not overwrite or reset another checkout.
+- Current user direction (2026-12-09): Mac localhost development should connect directly to the existing Production Supabase to avoid another cloud project. Do not create a dedicated cloud Development project unless the user changes this decision. Vercel Production remains the published frontend. Do not create a fixed third Preview database.
+- Localhost is configured to connect directly to Production Supabase using the ignored local publishable-key configuration. The user chose this architecture. Do not add a separate Development database or extra workflow without a new request. Routine exploration is read-only; changes to real records, payments, notifications, Auth, RLS or migrations require explicit authorization. Use identified synthetic QA accounts and records for any authorized write validation.
+- `rapid4grad-test` is not approved for Tutor use until its ownership is supported by authoritative evidence. Never use `rapid4grad-v2` or another product's database.
+- Keep local config and credentials out of Git. Use only a Supabase publishable key for browser access; never place service-role keys, DB passwords or GAS secrets in browser config, logs, screenshots or source control.
+- Prefer mocks for automated mutation tests. Production is shared: never treat real student, lesson or payment records as test fixtures, and do not send notifications without authorization. A missing or mismatched configuration must fail closed.
+- Codex reports `PASS`, `FAIL`, `PARTIAL`, `BLOCKED` or `NOT TESTED` with the tested SHA and exact scope. A successful local test is not Production evidence.
+- Production data is read-only during QA. Main merge, Production SQL/RLS/Auth, payments, real-data changes and deployment each need their own explicit release authorization.
+
+- Read [project development guide](docs/PROJECT_DEVELOPMENT_GUIDE.md) and [local handover](docs/LOCAL_DEVELOPMENT_HANDOVER.md). The 2026-12-09 user-approved direction overrides conflicting historical wording in the V1.2 master rules and original checkout. Google OAuth is the intended public login; email/password exists for QA.
 
 ## Canonical app — mandatory
 
@@ -23,13 +27,13 @@
 
 ## Release gate and branch discipline
 
-- **Do not use a historical Draft PR as the current release pointer.** Read live GitHub `main`, open PRs and latest handover before editing. As of the 2026-11-09 verified baseline, PR #66 has merged and Main/Production code is `5b147cb19563d9ee75b71bbcab7f2d06a22e4794`; Draft PR #67 is development-only; V5 Team code is visible but its Production database schema is not enabled. Treat this SHA as a snapshot and always re-query Main/Production.
+- **Do not use a historical Draft PR as the current release pointer.** Read live GitHub `main`, relevant open PRs and current handover before editing. The 2026-12-09 local Development baseline is `996d57655a4cc919a16a7464eb2cf646de3467e8`; this is a dated snapshot, so re-query before later work.
 - **DO NOT** merge to `main`, deploy Production, execute Production SQL/migrations, loosen RLS, or alter real student/payment records without a separate current approval. Main auto-deploys Production; even code-only releases need an explicit gate.
-- As of the 2026-11-09 SELECT-only inspection, Production Supabase has **43 V4 migrations** and **0 V5 objects**. The repository's historical SQL replay baseline differs from the live 43-history schema. Check `docs/v5/V5_5_PRODUCTION_SCHEMA_RLS_RELEASE_AUDIT_20261108.md` and `docs/v5/V5_7_A1_TEN_MIGRATION_RELEASE_GATE_20261109.md` (now in Main); older `docs/qa/V4_PRODUCTION_MIGRATION_BASELINE_20261029.json` is only a historical snapshot. **Never** blindly run `supabase db push`, `supabase migration repair`, or reset against Production.
-- Run Node tests: `node --test tests/*.mjs`; verify isolated Postgres + real Chromium GitHub Actions separately.
-- Preview READY does not mean an isolated test database exists. Only perform fake lessons/payments in a verified isolated staging backend.
+- Production was restored and verified ACTIVE_HEALTHY on 2026-12-09, with 62 migration records and latest `20261110100000`; this is a dated snapshot and must be rechecked when relevant. Main has 56 SQL migration files, which does not by itself reconcile the reported 62-entry history. Treat older 43-history reports as historical snapshots. **Never** blindly run `supabase db push`, `supabase migration repair`, or reset against Production.
+- Run only the relevant Node tests for the changed scope. Verify isolated Postgres + real Chromium GitHub Actions separately; do not claim those passed unless the exact SHA has a successful run.
+- Preview READY does not imply an isolated database. Do not use another product’s database; use identified synthetic QA records only with appropriate authorization.
 - GUI validation requires actual Browser Use or Computer Use tools; don't label API/Playwright automation as live manual browser testing.
-- ChatGPT handles any isolated test-environment recovery; preserve volumes/data and never reset without a verified backup and explicit approval. Codex does IAB only.
+- Do not start, reset or delete existing Docker containers/volumes as routine setup. Daily local development uses the existing Production Supabase; Docker is optional for isolated tests. Preserve volumes unless ownership, contents and backup are verified and cleanup is separately authorized.
 
 ## Roles and privacy
 
@@ -43,4 +47,5 @@
 - `README.md`: single source of truth for site architecture and release state.
 - `v2/README.md`: active frontend file map.
 - `docs/qa/V4_RELEASE_EXECUTION_GATE_20261029.md`: production NO-GO and migration release gates.
+- `docs/LOCAL_DEVELOPMENT_HANDOVER.md`: local startup, cloud Development prerequisites and fail-closed state.
 - Old `docs/v*.md` files describe historical changes or security rules, not an alternate active frontend.

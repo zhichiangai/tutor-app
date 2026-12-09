@@ -162,7 +162,9 @@ test("data refresh failure retains verified Google identity and permits session-
  assert.equal(h.api.phase(),"ready");
  assert.equal(h.api.user()?.id,"qa-teacher");
  assert.equal(googleAuthorizations,0,"Data retry must not trigger another OAuth login");
- assert.equal(sessionReads,2);
+ // Login performs the initial session read, one data retry read, and the
+ // authenticated admin-shortcut permission read. None starts another OAuth.
+ assert.equal(sessionReads,3);
 });
 test("an expired callback remains restartable even when Supabase reports a getSession error",async()=>{
  const h=harness("https://tutor.rapid4grad.com/v2/index.html?error=invalid_request&error_code=bad_oauth_state");

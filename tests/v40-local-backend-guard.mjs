@@ -22,13 +22,21 @@ const jsonResponse=(body,status=200)=>({ok:status>=200&&status<300,status,json:a
 test("localhost accepts only explicit localhost Supabase configuration",async()=>{
  const valid=await boot({hostname:"localhost",protocol:"http:"},{localBackend:local});
  assert.equal(valid.config.projectRef,"local");
- assert.equal(valid.calls.length,0);
+ assert.equal(valid.calls.length,1);
  for(const config of [null,{...local,url:"https://vctisuglfoxyuwlvyjee.supabase.co"},{...local,projectRef:productionRef},
   {...local,url:"http://192.168.1.4:54321"},{...local,isolated:false}]){
   const result=await boot({hostname:"localhost",protocol:"http:"},{localBackend:config});
   assert.equal(result.config,null);
   assert.match(result.error,/本機測試資料庫設定無效/);
  }
+});
+
+test("localhost loads the configured production project",async()=>{
+ const result=await boot({hostname:"127.0.0.1",protocol:"http:"},{response:jsonResponse(production)});
+ assert.deepEqual(result.config,production);
+ assert.equal(result.calls[0][0],"./v4-local-config.json");
+ const wrong=await boot({hostname:"localhost",protocol:"http:"},{response:jsonResponse({...production,projectRef:"abcdefghijklmnopqrst"})});
+ assert.equal(wrong.config,null);
 });
 
 test("production configuration is fetched only on the exact production HTTPS hostname",async()=>{

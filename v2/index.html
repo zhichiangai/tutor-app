@@ -40,7 +40,7 @@
       </div>
     </aside>
     <main class="main-content" id="main-content">
-      <div class="topbar"><div class="breadcrumb">我的工作空間 <span>/</span> <strong id="breadcrumb-name">今天</strong></div><div class="top-actions"><div class="role-switcher"><button type="button" id="role-indicator" class="role-indicator" aria-haspopup="true" aria-expanded="false" aria-controls="role-menu"><span id="role-indicator-icon" aria-hidden="true">◌</span><span id="role-indicator-text">正在確認登入身分</span><span class="role-chevron" aria-hidden="true">⌄</span></button><div id="role-menu" class="role-menu hidden" role="group" aria-label="選擇目前使用身分"><button type="button" data-role-choice="teacher">老師模式<small>排課、學生與收款</small></button><button type="button" data-role-choice="parent">家長模式<small>孩子的學習、課程與付款</small></button><button type="button" data-role-choice="student">學生模式<small>我的課程與學習回饋</small></button></div></div><span id="connection-status" class="status-pill"><i></i> 正在確認登入身分</span><button class="round-icon" id="account-action" title="帳號與設定" aria-label="帳號與設定">⚙</button></div></div>
+      <div class="topbar"><div class="breadcrumb">我的工作空間 <span>/</span> <strong id="breadcrumb-name">今天</strong></div><div class="top-actions"><div class="role-switcher"><button type="button" id="role-indicator" class="role-indicator" aria-haspopup="true" aria-expanded="false" aria-controls="role-menu"><span id="role-indicator-icon" aria-hidden="true">◌</span><span id="role-indicator-text">正在確認登入身分</span><span class="role-chevron" aria-hidden="true">⌄</span></button><div id="role-menu" class="role-menu hidden" role="group" aria-label="選擇目前使用身分"><button type="button" data-role-choice="teacher">老師模式<small>排課、學生與收款</small></button><button type="button" data-role-choice="parent">家長模式<small>孩子的學習、課程與付款</small></button><button type="button" data-role-choice="student">學生模式<small>我的課程與學習回饋</small></button></div></div><span id="connection-status" class="status-pill"><i></i> 正在確認登入身分</span><a class="round-icon hidden" id="system-admin-shortcut" href="./v5-admin.html" title="系統管理" aria-label="系統管理">⌘</a><button class="round-icon" id="account-action" title="帳號與設定" aria-label="帳號與設定">⚙</button></div></div>
       <div class="content-wrap">
         <section class="greeting" id="greeting"><div><p class="eyebrow">A LITTLE PROGRESS, EVERY DAY <span class="eyebrow-line"></span></p><h1 id="greeting-title">把每一堂課，<em>好好記下來。</em></h1><p id="greeting-copy">從課程到收款，讓重要的小事都有自己的位置。</p></div><button class="primary-button" id="top-add"><span>＋</span> 新增課程</button></section>
 
@@ -147,6 +147,7 @@
           <section class="student-manager hidden" id="teacher-student-manager" aria-label="老師學生管理">
             <div id="teacher-student-summary" class="student-manager-summary" aria-live="polite"></div>
             <div class="student-manager-controls">
+              <button type="button" class="secondary-button" id="student-archive-toggle" data-action="toggle-archived-students">查看已封存學生</button>
               <label class="student-manager-search"><span class="sr-only">搜尋學生姓名或科目</span><input type="search" id="teacher-student-search" placeholder="搜尋學生姓名或科目" autocomplete="off"></label>
               <label class="student-manager-filter">帳號連結<select id="teacher-student-filter"><option value="all">全部學生</option><option value="linked">已連結</option><option value="pending">等待接受</option><option value="uninvited">尚未邀請</option></select></label>
             </div>
@@ -164,13 +165,15 @@
           <button type="button" class="secondary-button hidden" id="settings-back-student" data-view="student">← 返回我的學習</button>
           <div class="settings-grid">
             <article class="card settings-card workspace-mode-card hidden" id="workspace-mode-card">
-              <h3>使用模式</h3>
-              <p class="section-sub">同一個老師帳號可使用個人家教和 Team 團隊；兩邊的學生、課程與帳務分開管理。此選擇不改變帳號權限。</p>
+              <details class="workspace-access">
+              <summary>切換個人或已加入的團隊</summary>
+              <p class="section-sub">切換工作空間不會改變帳號權限。</p>
               <div class="workspace-mode-options" role="group" aria-label="家教使用模式">
                 <button type="button" class="workspace-mode-choice" data-workspace-mode="personal" aria-pressed="true"><strong>個人家教</strong><small>原 V4 課表、學生、家長與收付款</small></button>
                 <button type="button" class="workspace-mode-choice" data-workspace-mode="team" aria-pressed="false"><strong>Team 團隊</strong><small>多老師、專案課表與團隊帳務</small></button>
               </div>
               <p class="helper-note" id="workspace-mode-message" aria-live="polite">預設使用個人家教模式。</p>
+              </details>
             </article>
             <article class="card settings-card team-workspace-intro" id="team-workspace-intro">
               <h3>Team 工作空間</h3>
@@ -669,6 +672,14 @@
           <button type="submit" class="secondary-button">邀請家長</button>
         </form>
       </details>
+      <section class="student-management-section" aria-labelledby="managed-student-lifecycle-heading">
+        <h3 id="managed-student-lifecycle-heading">學生狀態</h3>
+        <p id="managed-student-lifecycle-note" class="section-sub"></p>
+        <div class="form-actions">
+          <button id="managed-student-archive" data-action="managed-student-archive" type="button" class="secondary-button">封存學生</button>
+          <button id="managed-student-delete" data-action="managed-student-delete" type="button" class="secondary-button">永久刪除學生</button>
+        </div>
+      </section>
       <div class="form-actions"><button type="button" class="secondary-button" data-close="student-management-modal">完成</button></div>
     </div>
   </dialog>

@@ -38,9 +38,10 @@ test('Repository Migration inventory matches frozen read-only release snapshot',
   '20261110070000_v5_6_parent_finance_verified_bridge.sql',
   '20261110080000_v5_6_manager_adjustment_sources.sql',
   '20261110090000_v5_6_allocated_manual_payout_history.sql',
-  '20261110100000_v5_7_team_operations_net_reconciliation.sql'
+  '20261110100000_v5_7_team_operations_net_reconciliation.sql',
+  '20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion.sql'
  ],'New V5.7 and V5.6 forward migrations require separately frozen source review');
- assert.equal(files.length,snap.repo_migration_count+10);
+ assert.equal(files.length,snap.repo_migration_count+11);
  assert.equal(files.filter(x=>/_v5_/.test(x)).length,
   snap.v5_repo_migration_count+9);
  assert.deepEqual(files.filter(x=>/_v5_/.test(x)),[

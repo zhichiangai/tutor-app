@@ -15,6 +15,7 @@ function ensureDialog() {
     '<button type="button" class="close-modal" id="site-confirm-close" aria-label="關閉確認視窗">×</button></div>' +
     '<p class="modal-description" id="site-confirm-description"></p>' +
     '<div class="site-confirm-details" id="site-confirm-details"></div>' +
+    '<label class="site-confirm-phrase-wrap" id="site-confirm-phrase-wrap" hidden></label>' +
     '<p class="site-confirm-error" id="site-confirm-error" role="alert" hidden></p>' +
     '<div class="form-actions"><button type="button" class="secondary-button" id="site-confirm-cancel"></button>' +
     '<button type="button" class="primary-button" id="site-confirm-submit"></button></div></div>';
@@ -68,7 +69,7 @@ function settle(result) {
   current.resolve(result);
 }
 
-export function runSiteConfirmation({title, description, details=[], confirmLabel="確認操作", cancelLabel="保留不變", busyLabel="處理中…", action}) {
+export function runSiteConfirmation({title, description, details=[], confirmationPhrase="", confirmationLabel="請輸入確認文字：", confirmLabel="確認操作", cancelLabel="保留不變", busyLabel="處理中…", action}) {
   if (typeof document === "undefined" || !document.body || typeof action !== "function") return Promise.resolve(false);
   if (active) settle(false);
   const node = ensureDialog();
@@ -79,16 +80,26 @@ export function runSiteConfirmation({title, description, details=[], confirmLabe
     row.textContent = text;
     return row;
   }));
+  const phraseWrap=node.querySelector("#site-confirm-phrase-wrap");
+  phraseWrap.replaceChildren();
+  phraseWrap.hidden=!confirmationPhrase;
+  if(confirmationPhrase){
+    const caption=document.createElement("span");caption.textContent=confirmationLabel;
+    const input=document.createElement("input");input.type="text";input.autocomplete="off";input.spellcheck=false;
+    input.addEventListener("input",()=>{node.querySelector("#site-confirm-submit").disabled=input.value!==confirmationPhrase;});
+    phraseWrap.append(caption,input);
+  }
   node.querySelector("#site-confirm-error").hidden = true;
   node.querySelector("#site-confirm-cancel").textContent = cancelLabel;
   node.querySelector("#site-confirm-submit").textContent = confirmLabel;
-  node.querySelector("#site-confirm-submit").disabled = false;
+  node.querySelector("#site-confirm-submit").disabled = Boolean(confirmationPhrase);
   node.querySelector("#site-confirm-cancel").disabled = false;
   node.querySelector("#site-confirm-close").disabled = false;
   return new Promise(resolve => {
     active = {resolve, action, busy:false, busyLabel, confirmLabel, previousFocus:document.activeElement};
     node.showModal();
-    node.querySelector("#site-confirm-cancel").focus();
+    const phraseInput=node.querySelector("#site-confirm-phrase-wrap input");
+    if(phraseInput)phraseInput.focus();else node.querySelector("#site-confirm-cancel").focus();
   });
 }
 

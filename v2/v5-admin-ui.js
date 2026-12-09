@@ -32,7 +32,7 @@ function updateView(){
  }
  root.append(
   metric('方案',displayPlan(w.plan)),
-  metric('累計學生',String(w.student_used)+'／'+String(w.student_limit)),
+  metric('使用中學生',String(w.student_used)+'／'+String(w.student_limit)),
   metric('老師席次',String(w.teacher_used)+'／'+String(w.teacher_limit)),
   metric('已刪除 QA 可釋放',String(w.qa_deleted_eligible))
  );
@@ -59,7 +59,7 @@ function populate(workspaces){
 }
 async function getToken(){
  const {data,error}=await state.client.auth.getSession();
- if(error||!data?.session?.access_token)throw Error('請先在隔離 Preview 的好好上課登入授權帳號');
+  if(error||!data?.session?.access_token)throw Error('請先登入系統管理者帳號');
  return data.session.access_token;
 }
 async function request(method,payload){
@@ -75,7 +75,7 @@ async function request(method,payload){
   const reason=result?.error||'操作失敗';
   if(response.status===401)throw Error('登入已過期，請重新登入');
   if(response.status===403)throw Error('沒有 V5 管理者權限');
-  if(response.status===404)throw Error('管理 API 尚未在此隔離 Preview 啟用');
+  if(response.status===404)throw Error('管理 API 尚未在此環境開放');
   if(response.status===409)throw Error('資料可能已變動，請重新整理狀態，確認是否已套用');
   throw Error(reason);
  }
@@ -83,12 +83,12 @@ async function request(method,payload){
 }
 async function refresh(){
  if(state.busy)return;
- showStatus('正在從隔離資料庫讀取工作空間及名額…');
+ showStatus('正在讀取工作空間及名額…');
  try{
   const result=await request('GET');
   populate(result.workspaces);
   $('console').classList.remove('hidden');
-  showStatus('已核對管理身分。所有操作僅作用於隔離 Preview。');
+  showStatus('已核對系統管理者身分。');
  }catch(err){
   $('console').classList.add('hidden');
   showStatus(err.message||'無法讀取管理資料',true);
@@ -145,10 +145,12 @@ $('qa-form').addEventListener('submit',event=>{
 });
 (async()=>{
  const config=await window.V4_CONFIG_READY;
- if(config?.environment!=='preview'||config.isolated!==true||
-    config.projectRef==='vctisuglfoxyuwlvyjee'||
-    !window.location.hostname.endsWith('.vercel.app')){
-  showStatus('此管理介面僅限隔離 Preview，不支援 Production。',true);
+ const preview=config?.environment==='preview'&&config.isolated===true&&
+  config.projectRef!=='vctisuglfoxyuwlvyjee'&&window.location.hostname.endsWith('.vercel.app');
+ const production=config?.environment==='production'&&config.isolated===false&&
+  config.projectRef==='vctisuglfoxyuwlvyjee'&&window.location.hostname==='tutor.rapid4grad.com';
+ if(!preview&&!production){
+  showStatus('管理介面尚未在此環境開放。',true);
   return;
  }
  if(!window.supabase?.createClient){showStatus('登入元件無法載入',true);return}

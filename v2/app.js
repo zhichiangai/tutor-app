@@ -25,7 +25,9 @@ function validateV4Backend(config){
  const host=window.location?.hostname||"",protocol=window.location?.protocol||"";
  const publicKey=/^sb_publishable_[A-Za-z0-9_-]+$/.test(config?.publishableKey||"");
  if(protocol==="http:"&&["localhost","127.0.0.1"].includes(host))
-  return config?.environment==="local"&&config?.isolated===true&&config?.projectRef==="local"&&
+  return (config?.environment==="production"&&config?.isolated===false&&config?.projectRef===V4_PRODUCTION_REF&&
+   config?.url===`https://${V4_PRODUCTION_REF}.supabase.co`&&publicKey) ||
+   config?.environment==="local"&&config?.isolated===true&&config?.projectRef==="local"&&
    /^http:\/\/(?:localhost|127\.0\.0\.1):54321$/.test(config?.url||"")&&
    (publicKey||/^eyJ[A-Za-z0-9._-]+$/.test(config?.publishableKey||""));
  if(protocol!=="https:"||!publicKey)return false;
@@ -99,7 +101,8 @@ const timeLabel = (s) => asText(s).slice(0,5);
 const tick = ()=>new Date();
 const uid = ()=>crypto.randomUUID();
 let client=null, activeUser=null, loading=false, teacherPreferences={};
-const state={mode:"live",workspaceMode:"personal",teamSection:"settings",enabledRoles:["teacher"],lessonRatings:{focus:null,mood:null},role:["teacher","parent","student"].includes(localStorage.getItem(ROLE_STORAGE))?localStorage.getItem(ROLE_STORAGE):"teacher",view:"home",month:new Date(new Date().getFullYear(),new Date().getMonth(),1),selected:dateKey(tick()),students:[],lessons:[],invites:[],guardians:[],requests:[],schedules:[],exceptions:[],editing:null,editingSchedule:null,changingLesson:null,calendarMode:"month",studentCalendarMode:"month",recentChangesOpen:false,historyReadFailed:false,paymentBatches:[],paymentBatchItems:[],paymentCorrections:[],paymentCorrectionItems:[],profiles:[],workspaces:[],workspaceMembers:[],parentTeacherFilter:"all",studentInvites:[],studentLinks:[],studentLegacyInvites:[],managedStudentId:null,studentSearch:"",studentAccountFilter:"all",studentPortal:{students:[],lessons:[],schedules:[]},sharedCourseDraft:null,sharedCourseHistory:{},receiptBatch:null,activeLesson:null,actualHoursManual:false,showQaAccounting:false,qaTags:{qaBatchIds:[],qaLessonIds:[],qaLegacyReceiptLessonIds:[]},qaClassificationReady:false};
+let adminShortcutUser="",adminShortcutEnabled=false;
+const state={mode:"live",workspaceMode:"personal",teamSection:"settings",enabledRoles:["teacher"],lessonRatings:{focus:null,mood:null},role:["teacher","parent","student"].includes(localStorage.getItem(ROLE_STORAGE))?localStorage.getItem(ROLE_STORAGE):"teacher",view:"home",month:new Date(new Date().getFullYear(),new Date().getMonth(),1),selected:dateKey(tick()),students:[],lessons:[],invites:[],guardians:[],requests:[],schedules:[],exceptions:[],editing:null,editingSchedule:null,changingLesson:null,calendarMode:"month",studentCalendarMode:"month",recentChangesOpen:false,historyReadFailed:false,paymentBatches:[],paymentBatchItems:[],paymentCorrections:[],paymentCorrectionItems:[],profiles:[],workspaces:[],workspaceMembers:[],parentTeacherFilter:"all",studentInvites:[],studentLinks:[],studentLegacyInvites:[],managedStudentId:null,studentSearch:"",studentAccountFilter:"all",showArchivedStudents:false,studentPortal:{students:[],lessons:[],schedules:[]},sharedCourseDraft:null,sharedCourseHistory:{},receiptBatch:null,activeLesson:null,actualHoursManual:false,showQaAccounting:false,qaTags:{qaBatchIds:[],qaLessonIds:[],qaLegacyReceiptLessonIds:[]},qaClassificationReady:false};
 
 // Older Node harnesses evaluate app.js with imports stripped. Keep the V4 adapter optional there.
 const v4ConnectionUI=typeof createV4Connections==="function"?createV4Connections({getClient:()=>client,getUser:()=>activeUser,
@@ -337,6 +340,28 @@ function syncCurrentView(){
    ["student-learning-panel","student-learning"]]){
    $("#"+panel).classList.toggle("hidden",state.view!==route);
   }
+ }
+}
+async function refreshSystemAdminShortcut(){
+ const link=$("#system-admin-shortcut");
+ if(!link||!activeUser||authPhase!=="ready"||state.role!=="teacher"||state.mode!=="live"){
+  adminShortcutUser="";adminShortcutEnabled=false;link?.classList.add("hidden");return;
+ }
+ const userId=activeUser.id;
+ link.classList.add("hidden");
+ try{
+  const {data,error}=await client.auth.getSession();
+  const token=data?.session?.access_token;
+  if(error||!token)throw Error("session_unavailable");
+  const response=await fetch("/api/v5-admin?access=1",{cache:"no-store",credentials:"same-origin",
+   headers:{authorization:"Bearer "+token},redirect:"error"});
+  const answer=response.ok?await response.json():null;
+  if(activeUser?.id!==userId||authPhase!=="ready")return;
+  adminShortcutUser=userId;
+  adminShortcutEnabled=answer?.authorized===true;
+  link.classList.toggle("hidden",!adminShortcutEnabled);
+ }catch{
+  if(activeUser?.id===userId){adminShortcutUser=userId;adminShortcutEnabled=false;link.classList.add("hidden");}
  }
 }
 function setView(view){
@@ -716,6 +741,9 @@ function render(){
  const role=state.role,teacher=role==="teacher",student=role==="student";
  const identified=authPhase==="ready"&&!!activeUser;
  const teamMode=identified&&teacher&&state.workspaceMode==="team";
+ const adminLink=$("#system-admin-shortcut");
+ const isAuthorizedAdmin=adminShortcutUser===activeUser?.id&&adminShortcutEnabled;
+ adminLink?.classList.toggle("hidden",!(identified&&teacher&&isAuthorizedAdmin));
  document.body?.classList?.toggle("teacher-personal-workspace",identified&&teacher&&!teamMode);
  document.body?.classList?.toggle("teacher-team-workspace",teamMode);
  for(const section of TEAM_SECTIONS){
@@ -1534,13 +1562,17 @@ function renderTeacherStudentList(){
  });
  const linkedParents=statuses.filter(s=>s.guardianLinked).length;
  const pendingInvites=statuses.filter(s=>s.pending).length;
+ const activeCount=students.filter(s=>!s.is_archived).length;
+ const archivedCount=students.length-activeCount;
  $("#teacher-student-summary").innerHTML=
-  '<div class="student-manager-stat"><strong>'+students.length+'</strong><span>學生總數</span></div>'+
+  '<div class="student-manager-stat"><strong>'+activeCount+'</strong><span>使用中學生</span></div>'+
   '<div class="student-manager-stat"><strong>'+linkedParents+'</strong><span>已有家長連結</span></div>'+
   '<div class="student-manager-stat"><strong>'+pendingInvites+'</strong><span>仍有待接受邀請</span></div>';
  const q=asText(state.studentSearch).trim().toLowerCase();
  const filter=state.studentAccountFilter;
- const results=statuses.filter(x=>(!q||(x.student.name+" "+x.student.subject).toLowerCase().includes(q))&&
+ const archiveToggle=$("#student-archive-toggle");
+ if(archiveToggle)archiveToggle.textContent=(state.showArchivedStudents?"查看使用中的學生":"查看已封存學生")+" · "+(state.showArchivedStudents?activeCount:archivedCount);
+ const results=statuses.filter(x=>Boolean(x.student.is_archived)===state.showArchivedStudents&&(!q||(x.student.name+" "+x.student.subject).toLowerCase().includes(q))&&
   (filter==="all"||(filter==="linked"&&(x.studentLinked||x.guardianLinked))||
    (filter==="pending"&&x.pending)||(filter==="uninvited"&&!x.invited)));
  root.innerHTML=results.length?results.map(x=>{
@@ -1596,6 +1628,72 @@ function renderStudentManagerDetail(){
  if(document.activeElement!==$("#managed-student-qa"))$("#managed-student-qa").checked=Boolean(s.is_qa);
  $("#managed-student-accounts").innerHTML=managedAccountList(s.id);
  $("#managed-guardian-accounts").innerHTML=managedGuardianList(s.id);
+ const archived=Boolean(s.is_archived);
+ $("#managed-student-lifecycle-note").textContent=archived?
+  "這位學生目前已封存，不計入同時使用中的學生名額。既有課程、付款與家長連結仍保留。":
+  "封存會保留學生、課程、付款和帳號連結，並釋出一個使用中的學生名額。永久刪除會刪除這位學生的課程與付款紀錄，無法復原。";
+ $("#managed-student-archive").textContent=archived?"恢復使用":"封存學生";
+ for(const id of ["managed-student-disclosure","managed-guardian-disclosure"]){
+  const details=$("#"+id);if(details)details.classList.toggle("student-archived-disabled",archived);
+ }
+ document.querySelectorAll("#managed-student-disclosure .student-management-invite-form input, #managed-student-disclosure .student-management-invite-form button, #managed-guardian-disclosure .student-management-invite-form input, #managed-guardian-disclosure .student-management-invite-form button").forEach(control=>control.disabled=archived);
+}
+async function setManagedStudentArchived(studentId,archived){
+ if(state.role!=="teacher"||!activeUser)return;
+ const student=visibleStudents().find(x=>x.id===studentId);
+ if(!student)return;
+ const action=archived?"封存":"恢復使用";
+ const done=await confirmSiteAction({
+  title:archived?"確認封存學生":"確認恢復學生",
+  description:archived?"封存後，這位學生不再計入同時使用中的學生名額。":"恢復後，這位學生會重新計入目前方案的學生名額。",
+  details:archived?["學生："+student.name,"課程、付款、學生與家長帳號連結都會保留。","固定課表會自今天起停止；恢復學生不會自動重新啟用固定課表。"]:["學生："+student.name,"若名額已滿，恢復會被系統拒絕；資料不會因此刪除。"],
+  confirmLabel:"確認"+action,cancelLabel:"返回",busyLabel:"正在處理…",
+  action:async()=>{
+   if(state.mode==="demo")student.is_archived=archived;
+   else {const {error}=await client.rpc("v4_set_student_archived",{p_student_id:studentId,p_archived:archived});if(error)throw Error(/名額上限/.test(error.message||"")?"目前名額已滿，請先封存其他學生或升級方案，再恢復這位學生。":"目前無法更新學生狀態，原有資料都保留。請稍後再試。");}
+   try{if(state.mode==="live")await refreshLive({withHistory:false});}
+   catch(err){student.is_archived=archived;console.warn("學生狀態已更新，但重新讀取畫面失敗",err);}
+   render();
+  }
+ });
+ if(done)toast(archived?"學生已封存；所有課程和帳務都保留。":"學生已恢復使用。請留意恢復後會計入學生名額。");
+}
+function forgetStudentLocally(studentId){
+ const lessonIds=new Set(state.lessons.filter(x=>x.student_id===studentId).map(x=>x.id));
+ const batchIds=new Set(state.paymentBatches.filter(x=>x.student_id===studentId).map(x=>x.id));
+ state.students=state.students.filter(x=>x.id!==studentId);
+ state.lessons=state.lessons.filter(x=>x.student_id!==studentId);
+ state.schedules=state.schedules.filter(x=>x.student_id!==studentId);
+ state.requests=state.requests.filter(x=>x.student_id!==studentId);
+ state.paymentBatches=state.paymentBatches.filter(x=>x.student_id!==studentId);
+ state.paymentBatchItems=state.paymentBatchItems.filter(x=>!batchIds.has(x.batch_id)&&!lessonIds.has(x.lesson_id));
+ state.paymentCorrections=state.paymentCorrections.filter(x=>!batchIds.has(x.batch_id));
+ state.paymentCorrectionItems=state.paymentCorrectionItems.filter(x=>!lessonIds.has(x.lesson_id));
+ state.invites=state.invites.filter(x=>x.student_id!==studentId);
+ state.guardians=state.guardians.filter(x=>x.student_id!==studentId);
+ state.studentInvites=state.studentInvites.filter(x=>x.student_id!==studentId);
+ state.studentLegacyInvites=state.studentLegacyInvites.filter(x=>x.student_id!==studentId);
+ state.studentLinks=state.studentLinks.filter(x=>x.student_id!==studentId);
+}
+async function permanentlyDeleteManagedStudent(studentId){
+ if(state.role!=="teacher"||!activeUser)return;
+ const student=visibleStudents().find(x=>x.id===studentId);
+ if(!student)return;
+ const done=await confirmSiteAction({
+  title:"永久刪除學生紀錄？",
+  description:"此操作無法復原。確認後，這位學生及屬於這位學生的資料都會永久刪除。",
+  details:["學生："+student.name,"一併刪除：所有課程、付款紀錄、付款更正紀錄、固定課表、邀請與帳號連結。","其他學生的資料不會受到影響。","若這位學生仍連結團隊共同資料，系統會先停止操作並提示處理方式。"],
+  confirmationPhrase:student.name,confirmationLabel:"再次輸入學生姓名："+student.name,
+  confirmLabel:"永久刪除",cancelLabel:"保留學生資料",busyLabel:"正在刪除…",
+  action:async()=>{
+   if(state.mode==="demo")forgetStudentLocally(studentId);
+   else {const {error}=await client.rpc("v4_delete_student_permanently",{p_student_id:studentId});if(error)throw Error(/團隊共同資料|團隊共同課程|團隊共同帳務/.test(error.message||"")?"這位學生仍連結團隊共同資料，請先在團隊資料中解除連結，再永久刪除。":"目前無法永久刪除學生資料，原有資料都保留。請稍後再試。");forgetStudentLocally(studentId);}
+   state.managedStudentId=null;closeModal("student-management-modal");render();
+   if(state.mode==="live")try{await refreshLive({withHistory:false});render();}
+    catch(err){console.warn("刪除已完成，畫面重新讀取失敗",err);}
+  }
+ });
+ if(done)toast("已永久刪除學生與相關課程、付款紀錄。",5000);
 }
 function openStudentManager(studentId){
  if(state.role!=="teacher"||!activeUser||!visibleStudents().some(s=>s.id===studentId))return;
@@ -2851,6 +2949,8 @@ function clearUserSessionState(){
  state.managedStudentId=null;
  state.studentSearch="";
  state.studentAccountFilter="all";
+ state.showArchivedStudents=false;
+ adminShortcutUser="";adminShortcutEnabled=false;
  state.showQaAccounting=false;
  teacherPreferences={};
  for(const id of SESSION_PRIVATE_DOM_IDS){
@@ -3028,6 +3128,7 @@ async function initializeLive(){
   }
   render();
   if(activeUser){
+   void refreshSystemAdminShortcut();
    void v4ConnectionUI.refresh();void v4ContactsUI.refresh();
    if(state.role==="teacher")refreshWorkspacePanels();
   }
@@ -3234,6 +3335,9 @@ function bindEvents(){
   const action=ev.target.closest("[data-action]");if(action){
    const id=action.dataset.id,kind=action.dataset.action;
    if(kind==="manage-student"){openStudentManager(id);return}
+  if(kind==="toggle-archived-students"){state.showArchivedStudents=!state.showArchivedStudents;renderTeacherStudentList();return}
+  if(kind==="managed-student-archive"){const student=visibleStudents().find(s=>s.id===state.managedStudentId);if(student)await setManagedStudentArchived(student.id,!Boolean(student.is_archived));return}
+  if(kind==="managed-student-delete"){await permanentlyDeleteManagedStudent(state.managedStudentId);return}
    if(kind==="revoke-managed-student"){
     await revokeManagedStudentAccount(action.dataset.student,action.dataset.email);
     return;

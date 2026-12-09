@@ -2,16 +2,24 @@
 // Plan changes are ONLY allowed through privileged audited backend operations.
 const PLAN_TEXT={
  free:{name:'Free',price:'免費',student:3,teacher:1},
- pro:{name:'Plus',price:'NT$99／月',student:30,teacher:1},
+ pro:{name:'Plus',price:'NT$99／月',student:20,teacher:1},
  team:{name:'Team',price:'NT$399／月',student:100,teacher:10}
 };
 const safeNumber=value=>{
  const n=Number(value);
  return Number.isSafeInteger(n)&&n>=0?n:0;
 };
+const PLAN_RANK={free:0,pro:1,team:2};
 export function createV5PlanUI({getClient,getUser,getRole,isReady}){
  let generation=0,owner='',data=null,status='idle';
  const $=id=>document.getElementById(id);
+ let checkoutBusy=false;
+ function checkoutMessage(message){
+  const root=$('v5-plan-content');if(!root)return;
+  let note=root.querySelector('[data-checkout-message]');
+  if(!note){note=document.createElement('p');note.dataset.checkoutMessage='true';note.className='helper-note';root.append(note);}
+  note.textContent=String(message);
+ }
  function clear(){
   generation++;owner='';data=null;status='idle';
   const content=$('v5-plan-content');
@@ -20,6 +28,10 @@ export function createV5PlanUI({getClient,getUser,getRole,isReady}){
   if(card)card.classList.add('hidden');
  }
  function appendPlanOptions(root,currentPlan=null){
+  const details=document.createElement('details');
+  const label=document.createElement('summary');
+  label.textContent='升級方案';
+  details.append(label);
   const options=document.createElement('div');
   options.className='v5-plan-options';
   for(const [key,item] of Object.entries(PLAN_TEXT)){
@@ -30,17 +42,60 @@ export function createV5PlanUI({getClient,getUser,getRole,isReady}){
    const price=document.createElement('span');
    price.textContent=item.price;
    const limits=document.createElement('small');
-   limits.textContent='累計學生 '+item.student+' 人 · 老師 '+item.teacher+' 位';
-   const availability=document.createElement('small');
-   availability.textContent=key==='free'?'免費開放':'即將推出，暫不提供線上購買';
-   cardEl.append(head,price,limits,availability);
+   limits.textContent='同時使用中的學生 '+item.student+' 人 · 老師 '+item.teacher+' 位';
+   const action=document.createElement('button');
+   action.type='button';action.className='secondary-button';
+   const isCurrent=key===currentPlan;
+   const isUpgrade=!isCurrent&&PLAN_RANK[key]>PLAN_RANK[currentPlan||'free'];
+   action.textContent=isCurrent?'目前方案':isUpgrade?'升級至'+item.name:'較低方案';
+   action.disabled=!isUpgrade;
+   if(isUpgrade){
+    action.setAttribute('data-plan-checkout',key);
+    action.setAttribute('aria-label','升級至'+item.name+'，每月'+item.price);
+   }
+   cardEl.append(head,price,limits,action);
    options.append(cardEl);
   }
-  root.append(options);
+  details.append(options);
   const footer=document.createElement('p');
   footer.className='helper-note';
-  footer.textContent='Plus／Team 正式金流尚未開放。需要測試授權或增加名額，請聯絡管理員。';
-  root.append(footer);
+  footer.textContent='升級付款由網站安全處理；完成付款後，方案與學生名額會自動更新。';
+  details.append(footer);
+  root.append(details);
+ }
+ async function startCheckout(planCode){
+  if(checkoutBusy||!['pro','team'].includes(planCode)||!isReady()||
+    !getUser()?.id||getRole()!=='teacher')return;
+  const client=getClient();
+  if(!client){checkoutMessage('付款服務尚未準備完成，請稍後再試。');return}
+  checkoutBusy=true;
+  try{
+   const {data:sessionData,error:sessionError}=await client.auth.getSession();
+   const token=sessionData?.session?.access_token;
+   if(sessionError||!token)throw Error('登入狀態已過期，請重新登入。');
+   const response=await fetch('/api/ecpay-checkout',{
+    method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
+    headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({plan_code:planCode})
+   });
+   const result=await response.json().catch(()=>null);
+   if(!response.ok)throw Error(response.status===503?
+    '付款服務尚未完成設定，方案尚未變更。':result?.error||'目前無法開始付款。');
+   let gateway;
+   try{gateway=new URL(result?.gateway||'')}catch{}
+   if(!gateway||gateway.protocol!=='https:'||
+     !['payment.ecpay.com.tw','payment-stage.ecpay.com.tw'].includes(gateway.hostname)||
+     gateway.pathname!=='/Cashier/AioCheckOut/V5'||
+     !result?.fields||typeof result.fields!=='object')throw Error('付款服務回覆格式不正確。');
+   const form=document.createElement('form');form.method='post';form.action=result.gateway;
+   form.acceptCharset='UTF-8';form.hidden=true;
+   for(const [name,value] of Object.entries(result.fields)){
+    const input=document.createElement('input');input.type='hidden';
+    input.name=name;input.value=String(value);form.append(input);
+   }
+   document.body.append(form);form.submit();
+  }catch(error){checkoutMessage(error?.message||'目前無法開始付款。')}
+  finally{checkoutBusy=false}
  }
  function render(){
   const card=$('v5-plan-card'),root=$('v5-plan-content');
@@ -75,26 +130,31 @@ export function createV5PlanUI({getClient,getUser,getRole,isReady}){
   const strong=document.createElement('strong');
   strong.textContent='目前方案：'+plan.name+' · '+plan.price;
   const student=document.createElement('p');
-  student.textContent='累計學生 '+used+'／'+limit+' 人';
+  student.textContent='同時使用中的學生 '+used+'／'+limit+' 人';
   const teachers=document.createElement('p');
   teachers.textContent='老師席次 '+teacherUsed+'／'+teacherLimit+' 位（包含管理者）';
   const note=document.createElement('p');
   note.className='section-sub';
   note.textContent=used>=limit?
-   '學生名額已滿，歷史課程仍可查看；刪除學生也不會釋放已使用名額，新增學生需調整方案或名額。':
-   '歷史學生也計入名額。刪除學生不會釋放已使用名額。';
+   '學生名額已滿；封存學生會保留課程紀錄並釋出名額，恢復學生會重新計入。':
+   '只有未封存的學生計入名額；永久刪除會刪除其相關課程與付款紀錄。';
   summary.append(strong,student,teachers,note);
   if(used>=limit){
    const action=document.createElement('p');
    action.className='v5-quota-next-step';
    action.setAttribute('role','status');
-   action.textContent='下一步：已建立的學生與課程可繼續使用。如需新增學生，請聯絡網站管理員申請調整方案或測試名額；Plus／Team 目前尚未開放線上購買。';
+   action.textContent='下一步：封存不再授課的學生以釋出名額，或升級方案以增加使用中的學生名額。';
    summary.append(action);
   }
   root.append(summary);
 
   appendPlanOptions(root,data.plan);
  }
+ const planRoot=$('v5-plan-content');
+ if(typeof planRoot?.addEventListener==='function')planRoot.addEventListener('click',event=>{
+  const button=event.target.closest('[data-plan-checkout]');
+  if(button)void startCheckout(button.dataset.planCheckout);
+ });
  async function refresh(){
   const id=getUser()?.id;
   const turn=++generation;

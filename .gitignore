@@ -2,8 +2,13 @@
 .clasp.json
 note/
 策略MD合集/
+/.env.local
+/.env.development.local
+/.env.*.local
 
 # RAP-48: local QA identities and passwords cannot enter source control.
 /TEST_ACCOUNT_ROLES.md
 /QA_ACCOUNT_SECRETS.md
 /.qa-secrets/
+
+/v2/v4-local-config.json

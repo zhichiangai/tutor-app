@@ -41,18 +41,18 @@ function makeFetch(uid=UID){
  }
  return {fake,calls};
 }
-async function call({method='GET',uid=UID,body=null,env=ENV,origin='https://'+HOST,
+async function call({method='GET',uid=UID,body=null,env=ENV,host=HOST,origin='https://'+host,url='',
  token='synthetic.jwt.test',contentType='application/json'}={}){
  const f=makeFetch(uid),res=fakeResponse();
  const req={method,headers:{
-  host:HOST,origin,
+  host,origin,
   authorization:token?'Bearer '+token:'',
   'content-type':contentType
- },body};
+ },body,url};
  await handle(req,res,{env,fetchImpl:f.fake});
  return {status:res.statusCode,payload:res.payload,calls:f.calls,headers:res.headers};
 }
-test('admin is hard-disabled on Production, without touching Auth',async()=>{
+test('admin is disabled on Production unless explicitly enabled, without touching Auth',async()=>{
  for(const env of [{...ENV,VERCEL_ENV:'production'},
   {...ENV,V5_ADMIN_PREVIEW_ENABLED:'false'},
   {...ENV,V4_PREVIEW_SUPABASE_PROJECT_REF:'vctisuglfoxyuwlvyjee'}]){
@@ -60,6 +60,21 @@ test('admin is hard-disabled on Production, without touching Auth',async()=>{
   assert.equal(r.status,404);
   assert.equal(r.calls.length,0);
  }
+});
+test('Production admin requires the exact production host, database and explicit flag',async()=>{
+ const host='tutor.rapid4grad.com';
+ const productionEnv={...ENV,VERCEL_ENV:'production',V5_ADMIN_PREVIEW_ENABLED:'false',
+  V5_ADMIN_PRODUCTION_ENABLED:'true',
+  V4_PRODUCTION_SUPABASE_PROJECT_REF:'vctisuglfoxyuwlvyjee',
+  V4_PRODUCTION_SUPABASE_URL:'https://vctisuglfoxyuwlvyjee.supabase.co',
+  V4_PRODUCTION_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_synthetic'};
+ let r=await call({env:productionEnv,host,url:'/api/v5-admin?access=1'});
+ assert.equal(r.status,200);assert.deepEqual(r.payload,{authorized:true,environment:'production'});
+ assert.equal(r.calls.filter(c=>c.url.includes('/rest/v1/rpc/')).length,0);
+ r=await call({env:{...productionEnv,V5_ADMIN_PRODUCTION_ENABLED:'false'},host,url:'/api/v5-admin?access=1'});
+ assert.equal(r.status,404);assert.equal(r.calls.length,0);
+ r=await call({env:productionEnv,host:'evil.test',url:'/api/v5-admin?access=1'});
+ assert.equal(r.status,404);assert.equal(r.calls.length,0);
 });
 test('missing JWT, non-allowlisted operator and wrong origin are denied',async()=>{
  let r=await call({token:''});assert.equal(r.status,401);assert.equal(r.calls.length,0);
