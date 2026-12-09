@@ -139,7 +139,11 @@
           </article>
           <article class="card" id="billing-student-card"><div class="section-row"><div><h2>每位學生的本月收款</h2><p class="section-sub">依科目與學生彙總，點開查看每堂課；已確認與家長回報分開計算</p></div></div><div id="billing-student-summary"></div></article>
           <article class="card period-records-card"><div class="section-row"><div><h2>期間付款／收款紀錄</h2><p class="section-sub">依所選月份的課程期間顯示，保留付款與收款日期</p><p class="helper-note" id="payment-history-scope" aria-live="polite"></p></div></div><div id="payment-batch-history"></div></article>
-          <article class="card"><div class="section-row"><div><h2>課程與付款明細</h2><p class="section-sub">家長回報與老師收款分開紀錄</p></div><button class="secondary-button" id="batch-action" type="button">選擇付款期間</button></div><div id="billing-list"></div></article>
+          <article class="card"><div class="section-row"><div><h2>課程與付款明細</h2><p class="section-sub">家長回報與老師收款分開紀錄</p></div><button class="secondary-button" id="batch-action" type="button">選擇付款期間</button></div><div class="billing-export-tools" aria-label="選擇並匯出帳務明細">
+            <div class="form-row"><label>開始日期<input id="billing-export-start" type="date"></label><label>結束日期<input id="billing-export-end" type="date"></label></div>
+            <p class="helper-note">勾選要匯出的課程款項；日期區間只會包含你目前有權查看的紀錄。</p>
+            <div class="billing-export-actions"><button class="secondary-button" type="button" data-billing-export-format="excel">匯出 Excel</button><button class="secondary-button" type="button" data-billing-export-format="pdf">匯出 PDF</button></div>
+            <div id="billing-list"></div></div></article>
           <article class="card requests-card"><div class="section-row"><h2>請假與付款申請</h2><span class="muted-small">待確認會優先顯示</span></div><div id="requests-list"></div></article>
         </section>
         <section id="view-students" class="page-view hidden">
