@@ -24,4 +24,4 @@ Codex 負責 Mac 本機開發與測試；ChatGPT 協助產品規劃、架構審�
 
 先檢查現有實作及 PR，避免重做。回報測試版本、環境、角色及實際範圍；模擬角色 SQL、GUI 及真實登入 JWT API 分別標示。按改動執行相關測試，完成後更新本機交接；不要自動修改 Linear。
 
-2026-12-09 正式 DB 已恢復，Migration 62。2026-12-10 本機新增 Migration 63 候選，未套用；方案與學生管理實作正在分支開發。Vercel 付款與管理員專用環境變數尚未設定。PR／正式站狀態均須在發布時重新核對。詳細結果見 LOCAL_DEVELOPMENT_HANDOVER.md。
+2026-12-10 使用者明確授權略過 Migration 63、64 與正式備份／還原門檻，Production 已套用方案與學生管理 Migration 65，記錄版本 `20261209181512`；63、64 仍未套用。程式在 PR #98，尚未合併／部署。Vercel 缺少 ECPay 與管理員正式環境變數。詳細結果見 LOCAL_DEVELOPMENT_HANDOVER.md。

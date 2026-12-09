@@ -20,7 +20,7 @@ const backup=join(runner,'a1r3-original-repository-migrations');
 const migrations=join(root,'supabase/migrations');
 // The student lifecycle migration is a separately reviewed post-64 candidate;
 // this frozen 43+19(+1) historical replay must not silently absorb it.
-const separatelyReviewedCandidate='20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion.sql';
+const separatelyReviewedCandidate='20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql';
 const list=path=>readdirSync(path).filter(name=>
  /^[0-9]{14}_[a-zA-Z0-9_]+\.sql$/.test(name)&&name!==separatelyReviewedCandidate
 ).sort();

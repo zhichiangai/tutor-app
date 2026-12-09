@@ -35,7 +35,7 @@ test('release blocks blindly replaying incompatible historical migrations',()=>{
  ],'V5.6 uses separate eleven/twelve-file source locks, not the frozen V4 release map');
  const futureAdditions=[
   '20261108230000_v57_team_operations_overview.sql',
-  '20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion.sql'
+  '20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql'
  ];
  assert.deepEqual(files.filter(p=>futureAdditions.includes(p)),futureAdditions,
   'Additional V5.7 SQL must be separately reviewed, never replayed as V4');

@@ -26,15 +26,14 @@
 ## 本機 Development 轉移基線（2026-12-09，後續工作需重新查證）
 
 - GitHub `main` SHA：`996d57655a4cc919a16a7464eb2cf646de3467e8`；Vercel `tutor-app-v2` Production 已核對部署同一 SHA。
-- 正式 Supabase 專案 `tutor-app` (`vctisuglfoxyuwlvyjee`) 於 2026-12-09 確認恢復運作；唯讀查詢為 Migration 62、最新 `20261110100000`。Migration 63 (`20261117010000`) 與 Migration 64 (`20261123010000`) 仍是待處理候選；本次學生生命週期候選為 Migration 65，尚未套用。
-- Main 有 56 個 migration SQL 檔；正式歷史快照是 62 筆，兩者差異須先釐清。不可對 Production 執行 reset、`db push` 或 migration repair。
-- Migration 63、64 須按序處理；正式資料庫操作需遵循各自 release gate。
+- 正式 Supabase 專案 `tutor-app` (`vctisuglfoxyuwlvyjee`) 於 2026-12-10 查為 ACTIVE_HEALTHY；Migration 65 已套用，正式歷史共 63 筆，最新版本 `20261209181512`。使用者明確授權略過 Migration 63、64 與正式備份／還原門檻；此為當次發布決策，不表示 63、64 已套用。
+- Main 的 Migration 歷史與 Production migration 記錄數量曾不一致；本次正式變更後 Production 為 63 筆。Migration 63、64 候選仍未套用，使用者已明確授權本次跳過；未來不得自行補套，需先重新審查相依性。不可對 Production 執行 reset、`db push` 或 migration repair。
 - `rapid4grad-test` 的 Tutor 專用身分未獲證實且目前停用，不得使用；`rapid4grad-v2` 屬於其他產品。
 - 使用者目前偏好 Mac localhost 直接連正式 Supabase，以避免新增雲端專案；本機忽略的設定檔已可供前端登入與 API 讀取。正式資料仍不得作為破壞性測試資料。
 
 ## 2026-12-10 方案與學生管理開發狀態
 
-- 本機程式已加入 Free 3／Plus 20／Team 100 同時使用中學生名額、學生封存／恢復及老師確認後永久刪除流程；Migration 65 候選 `20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion.sql` 尚未套用。
+- 程式已加入 Free 3／Plus 20／Team 100 同時使用中學生名額、學生封存／恢復及老師確認後永久刪除流程；Migration 65 `20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql` 已套用並核對結構與 RPC 權限。
 - 綠界信用卡定期方案及 Plus→Team 舊定期扣款取消已加入程式與模擬測試。Vercel Production 目前只查到 Supabase URL、Project Ref、Publishable Key 三個環境變數；缺少綠界 Merchant ID／HashKey／HashIV、管理員服務角色金鑰與操作員 UID 設定，因此正式付款與管理員頁尚未啟用。
 - 本機 `node --test tests/*.mjs`：475 項通過；這不代表正式 DB Migration 或真實綠界付款已驗證。
 

@@ -17,7 +17,7 @@ test('fresh release includes the historical baseline and unpinned forward candid
  assert.ok(files.includes('20261110032000_v5_6_team_allocated_refund_intake.sql'));
  assert.ok(files.includes('20261110040000_v5_6_team_direct_refund_approval_reversal.sql'));
  assert.ok(files.includes('20261110100000_v5_7_team_operations_net_reconciliation.sql'));
- assert.ok(files.includes('20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion.sql'));
+ assert.ok(files.includes('20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql'));
  assert.equal(files.filter(f=>f.includes('_v5_')).length,18);
 });
 

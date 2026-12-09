@@ -7,7 +7,7 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const require=createRequire(import.meta.url);
 const {ecpayMac}=require('../api/ecpay-checkout.js')._test;
 const {handle:notify}=require('../api/ecpay-notify.js')._test;
-const sql=read('supabase/migrations/20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion.sql');
+const sql=read('supabase/migrations/20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql');
 const app=read('v2/app.js');
 const plans=read('v2/v5-plans.js');
 const confirm=read('v2/site-confirm.js');
@@ -78,7 +78,7 @@ test('checkout and callback endpoints never grant a plan from browser-return par
 
 test('the 43+19(+1) replay remains frozen and explicitly excludes the Migration 65 candidate',()=>{
  const builder=read('tests/local/v5-real43-history-builder.mjs');
- assert.match(builder,/separatelyReviewedCandidate='20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion\.sql'/);
+ assert.match(builder,/separatelyReviewedCandidate='20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion\.sql'/);
  assert.match(builder,/name!==separatelyReviewedCandidate/);
  const browserWorkflow=read('.github/workflows/v4-browser-e2e.yml');
  assert.match(browserWorkflow,/migration65-candidate\.sql/);

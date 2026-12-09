@@ -46,7 +46,7 @@ jobs:
       - name: Keep the Migration 65 candidate out of the frozen V4/V5 baseline
         run: |
           set -euo pipefail
-          candidate='supabase/migrations/20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion.sql'
+          candidate='supabase/migrations/20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql'
           test -f "$candidate"
           cp "$candidate" "$RUNNER_TEMP/migration65-candidate.sql"
           rm "$candidate"

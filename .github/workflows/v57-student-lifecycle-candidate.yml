@@ -3,7 +3,7 @@ name: Migration 65 student lifecycle candidate
 on:
   pull_request:
     paths:
-      - 'supabase/migrations/20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion.sql'
+      - 'supabase/migrations/20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql'
       - 'tests/local/v57-migration65-schema-smoke.mjs'
       - '.github/workflows/v57-student-lifecycle-candidate.yml'
   workflow_dispatch:
@@ -38,7 +38,7 @@ jobs:
           test ! -f supabase/.temp/project-ref
           test ! -f supabase/.branches/_current_branch
           test "$(supabase --version)" = "2.107.0"
-          candidate='supabase/migrations/20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion.sql'
+          candidate='supabase/migrations/20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql'
           test -f "$candidate"
           cp "$candidate" "$RUNNER_TEMP/migration65-candidate.sql"
           rm "$candidate"
@@ -58,7 +58,7 @@ jobs:
       - name: Apply Migration 65 to the disposable database
         run: |
           set -euo pipefail
-          cp "$RUNNER_TEMP/migration65-candidate.sql" supabase/migrations/20261209160541_v57_active_student_seats_and_teacher_confirmed_deletion.sql
+          cp "$RUNNER_TEMP/migration65-candidate.sql" supabase/migrations/20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql
           log="$RUNNER_TEMP/migration65-apply.log"
           if ! supabase migration up --local >"$log" 2>&1; then
             echo "::error::Migration 65 failed on disposable Supabase; raw output suppressed"
