@@ -38,6 +38,8 @@ async function teamSection(page,section){
 }
 async function enterTeam(page){
  await page.locator('#account-action').click();
+ const picker=page.locator('#workspace-mode-card .workspace-access');
+ if(!await picker.evaluate(el=>el.open))await picker.locator('summary').click();
  const mode=page.locator('#workspace-mode-card [data-workspace-mode="team"]');
  await expect(mode).toBeVisible();
  if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();

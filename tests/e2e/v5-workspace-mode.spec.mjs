@@ -31,12 +31,17 @@ async function signIn(page,role){
  await expect(page.locator('body')).not.toHaveClass(/login-required/);
  await expect(page.locator('#account-current')).toHaveText(actor.email);
 }
+async function chooseWorkspace(page,mode){
+ const details=page.locator('#workspace-mode-card .workspace-access');
+ if(!await details.evaluate(el=>el.open))await details.locator('summary').click();
+ await page.locator('#workspace-mode-card [data-workspace-mode="'+mode+'"]').click();
+}
 test('teacher changes workspace in Settings and V4 personal navigation remains available',async({page})=>{
  await signIn(page,'teacher');
  await expect(page.locator('body')).toHaveClass(/teacher-personal-workspace/);
  await page.locator('.side-nav .nav-standard[data-view="settings"]').click();
  await expect(page.locator('#workspace-mode-card')).toBeVisible();
- await page.locator('[data-workspace-mode="team"]').click();
+ await chooseWorkspace(page,'team');
  await expect(page.locator('body')).toHaveClass(/teacher-team-workspace/);
  await expect(page.locator('.side-nav [data-view="calendar"]')).toBeHidden();
  await expect(page.locator('.side-nav [data-team-section="projects"]')).toBeVisible();
@@ -50,7 +55,7 @@ test('teacher changes workspace in Settings and V4 personal navigation remains a
  await page.reload();
  await expect(page.locator('body')).toHaveClass(/teacher-team-workspace/);
  await page.locator('.side-nav [data-team-section="settings"]').click();
- await page.locator('[data-workspace-mode="personal"]').click();
+ await chooseWorkspace(page,'personal');
  await expect(page.locator('body')).toHaveClass(/teacher-personal-workspace/);
  await page.locator('.side-nav [data-view="calendar"]').click();
  await expect(page.locator('#view-calendar')).toBeVisible();
@@ -93,13 +98,13 @@ test('320/375/390/430 mobile workspace switch keeps distinct personal and Team t
    await signIn(page,'teacher');
    await page.locator('.mobile-nav .nav-standard[data-view="settings"]').click();
    await expect(page.locator('#workspace-mode-card')).toBeVisible();
-   await page.locator('#workspace-mode-card [data-workspace-mode="team"]').click();
+   await chooseWorkspace(page,'team');
    await expect(page.locator('.mobile-nav .nav-team[data-team-section="projects"]')).toBeVisible();
    await expect(page.locator('.mobile-nav .nav-standard[data-view="billing"]')).toBeHidden();
    await page.locator('.mobile-nav .nav-team[data-team-section="learning"]').click();
    await expect(page.locator('#settings-page-title')).toHaveText('Team 學生與課表');
    await page.locator('.mobile-nav .nav-team[data-team-section="settings"]').click();
-   await page.locator('#workspace-mode-card [data-workspace-mode="personal"]').click();
+   await chooseWorkspace(page,'personal');
    await expect(page.locator('.mobile-nav .nav-standard[data-view="calendar"]')).toBeVisible();
    await page.locator('.mobile-nav .nav-standard[data-view="calendar"]').click();
    await expect(page.locator('#view-calendar')).toBeVisible();
@@ -190,7 +195,7 @@ test('QA-RWD-12 teacher: four widths, all personal tabs and three Team sections'
    await expect(page.locator(selector)).toBeVisible();
    await assertMobilePageFits(page,'teacher',width,view);
   }
-  await page.locator('#workspace-mode-card [data-workspace-mode="team"]').click();
+  await chooseWorkspace(page,'team');
   await expect(page.locator('body')).toHaveClass(/teacher-team-workspace/);
   for(const section of ['projects','learning','billing']){
    const tab=page.locator('.mobile-nav .nav-team[data-team-section="'+section+'"]');
@@ -200,7 +205,7 @@ test('QA-RWD-12 teacher: four widths, all personal tabs and three Team sections'
    await assertMobilePageFits(page,'teacher',width,'Team '+section);
   }
   await page.locator('.mobile-nav .nav-team[data-team-section="settings"]').click();
-  await page.locator('#workspace-mode-card [data-workspace-mode="personal"]').click();
+  await chooseWorkspace(page,'personal');
   await expect(page.locator('body')).toHaveClass(/teacher-personal-workspace/);
  }
 });
@@ -270,12 +275,12 @@ test('QA-CONSOLE: synthetic three-panel navigation has no MutationObserver Node 
   await page.locator('.side-nav .nav-standard[data-view="'+view+'"]').click();
   await expect(page.locator('#view-'+view)).toBeVisible();
  }
- await page.locator('#workspace-mode-card [data-workspace-mode="team"]').click();
+ await chooseWorkspace(page,'team');
  await expect(page.locator('body')).toHaveClass(/teacher-team-workspace/);
  await page.locator('.side-nav .nav-team[data-team-section="learning"]').click();
  await expect(page.locator('#view-settings')).toBeVisible();
  await page.locator('.side-nav .nav-team[data-team-section="settings"]').click();
- await page.locator('#workspace-mode-card [data-workspace-mode="personal"]').click();
+ await chooseWorkspace(page,'personal');
  await expect(page.locator('body')).toHaveClass(/teacher-personal-workspace/);
  expect(errors,'Unexpected MutationObserver DOM exception in isolated Chromium').toEqual([]);
 });
@@ -290,14 +295,14 @@ test('missing V5 Team backend shows explicit unavailable state, not empty projec
    message:'Could not find the function public.v5_my_plan in the schema cache'})
  }));
  await page.locator('.side-nav .nav-standard[data-view="settings"]').click();
- await page.locator('#workspace-mode-card [data-workspace-mode="team"]').click();
+ await chooseWorkspace(page,'team');
  await expect(page.locator('#v5-team-card')).toBeVisible();
  await expect(page.locator('#v5-team-message')).toContainText('Team 資料庫尚未啟用');
  await expect(page.locator('#v5-team-project-list')).toBeEmpty();
  await expect(page.locator('#v5-team-owner-controls')).toBeHidden();
  await expect(page.locator('#v5-team-card')).not.toContainText('目前沒有可查看的 Team 專案');
  await page.locator('.side-nav [data-team-section="settings"]').click();
- await page.locator('#workspace-mode-card [data-workspace-mode="personal"]').click();
+ await chooseWorkspace(page,'personal');
  await page.locator('.side-nav .nav-standard[data-view="calendar"]').click();
  await expect(page.locator('#view-calendar')).toBeVisible();
 });

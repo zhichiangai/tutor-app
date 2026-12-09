@@ -125,7 +125,7 @@ test('Free cumulative student quota, manual Pro/Team grants and teacher cap',asy
 });
 
 
-test('teacher settings shows Free/Plus/Team without checkout or hidden quotas',async ({page})=>{
+test('teacher settings shows Free/Plus/Team upgrade choices and active-seat quotas',async ({page})=>{
  const actor=f.actors.teacher;
  await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js',
   route=>route.fulfill({path:'node_modules/@supabase/supabase-js/dist/umd/supabase.js',
@@ -151,10 +151,11 @@ test('teacher settings shows Free/Plus/Team without checkout or hidden quotas',a
  await expect(page.locator('#v5-plan-content')).toContainText('Free');
  await expect(page.locator('#v5-plan-content')).toContainText('Plus');
  await expect(page.locator('#v5-plan-content')).toContainText('Team');
- await expect(page.locator('#v5-plan-content')).toContainText('Plus／Team 正式金流尚未開放');
  await expect(page.locator('#v5-plan-content')).toContainText('NT$99／月');
  await expect(page.locator('#v5-plan-content')).toContainText('NT$399／月');
- await expect(page.locator('#v5-plan-content')).toContainText('不會釋放已使用名額');
+ await expect(page.locator('#v5-plan-content')).toContainText('封存學生會保留課程紀錄並釋出名額');
+ await expect(page.locator('#v5-plan-content button[data-plan-checkout="pro"]')).toHaveText('升級至Plus');
+ await expect(page.locator('#v5-plan-content button[data-plan-checkout="team"]')).toHaveText('升級至Team');
  await expect(page.locator('#v5-plan-card')).not.toContainText('立即訂閱');
  // The first test intentionally downgraded this owner to Free with four
  // historical seats; the friendly UI must lead back to the plan wall.
