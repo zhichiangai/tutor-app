@@ -1047,6 +1047,34 @@ function learningPaymentLine(lesson,due=null){
   '</div><div class="learning-payment-total"><strong>'+money(outstanding)+'</strong>'+
   '<small>'+esc(statusLabel(lesson))+'</small></div></div>';
 }
+function exportSelectedBilling(format){
+ const start=$("#billing-export-start")?.value||"",end=$("#billing-export-end")?.value||"";
+ if(!start||!end||start>end){toast("請確認帳務匯出的開始與結束日期");return}
+ const chosen=new Set($("[data-billing-export-id]:checked").map(input=>input.dataset.billingExportId));
+ const rows=billingExportRows.filter(l=>chosen.has(l.id)&&l.lesson_date>=start&&l.lesson_date<=end).map(l=>({
+  date:l.lesson_date,student:studentFor(l)?.name||l.student||"學生",
+  subject:l.subject||"",hours:Number(l.hours)||0,amount:Number(lessonBalance(l).total)||0,
+  status:statusLabel(l)
+ }));
+ if(!rows.length){toast("請勾選日期區間內要匯出的款項");return}
+ const title=state.role==="teacher"?"收款明細":"付款明細";
+ const headers=["課程日期","學生","科目","時數","金額","狀態"];
+ const escapeXml=value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+ if(format==="excel"){
+  const rowXml=[headers,...rows.map(r=>[r.date,r.student,r.subject,r.hours,r.amount,r.status])].map((cells,index)=>
+   "<Row>"+cells.map((v,col)=>'<Cell><Data ss:Type="'+(index>0&&(col===3||col===4)?"Number":"String")+'">'+escapeXml(v)+'</Data></Cell>').join("")+"</Row>").join("");
+  const xml='<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="'+title+'"><Table>'+rowXml+'</Table></Worksheet></Workbook>';
+  const blob=new Blob(["\\ufeff",xml],{type:"application/vnd.ms-excel;charset=utf-8"});
+  const url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="好好上課_"+title+"_"+start+"_"+end+".xls";
+  document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);return;
+ }
+ const popup=window.open("","_blank");
+ if(!popup){toast("瀏覽器封鎖了匯出視窗，請允許此網站開啟列印視窗");return}
+ const body=rows.map(r=>"<tr>"+[r.date,r.student,r.subject,r.hours,String(r.amount),r.status].map(v=>"<td>"+escapeXml(v)+"</td>").join("")+"</tr>").join("");
+ popup.document.write('<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>'+title+'</title><style>body{font:14px -apple-system,BlinkMacSystemFont,sans-serif;padding:24px;color:#24323a}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccd5da;padding:8px;text-align:left}th{background:#eef3f6}@media print{button{display:none}}</style><h1>'+escapeXml(title)+'</h1><p>'+start+' 至 '+end+' · '+rows.length+' 筆</p><table><thead><tr>'+headers.map(x=>"<th>"+x+"</th>").join("")+'</tr></thead><tbody>'+body+'</tbody></table><button onclick="window.print()">列印／儲存 PDF</button></html>');
+ popup.document.close();popup.focus();setTimeout(()=>popup.print(),250);
+}
 function renderBilling(){
  const monthCompleted=monthLessons().filter(l=>l.type==="lesson");
  const official=monthCompleted.filter(inOfficialAccounting);
@@ -3312,6 +3340,8 @@ function bindEvents(){
   }
  },true);
  document.addEventListener("click",async ev=>{
+  const exportButton=ev.target.closest("[data-billing-export-format]");
+  if(exportButton){exportSelectedBilling(exportButton.dataset.billingExportFormat);return}
   if(ev.target.closest("[data-v4-action]")){await v4ConnectionUI.handleClick(ev.target);return}
   if(ev.target.closest("[data-v5-team-action]")){await v5TeamUI.handleClick(ev.target);return}
   if(ev.target.closest("[data-v5-learning-action]")){await v5LearningUI.handleClick(ev.target);return}
