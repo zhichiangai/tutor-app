@@ -38,10 +38,14 @@ test('permanent removal is explicit, teacher scoped, and removes corrections bef
  assert.match(sql,/v4_student_purge_is_authorized/);
  assert.match(sql,/delete from public\.payment_batch_correction_items/);
  assert.match(sql,/delete from public\.payment_batch_corrections/);
+ assert.match(sql,/delete from public\.guardian_invites where teacher_id=v_actor and student_id=p_student_id/);
+ assert.match(sql,/delete from public\.student_guardians where teacher_id=v_actor and student_id=p_student_id/);
+ assert.match(sql,/delete from public\.recurring_schedules where teacher_id=v_actor and student_id=p_student_id/);
  assert.match(sql,/delete from public\.payment_batches where teacher_id=v_actor and student_id=p_student_id/);
  assert.match(sql,/delete from public\.lesson_records where owner_id=v_actor and student_id=p_student_id/);
  assert.match(sql,/delete from public\.v4_connection_requests where teacher_id=v_actor and student_id=p_student_id/);
  assert.match(sql,/delete from tutor_private\.v4_invitation_links where created_by=v_actor and student_id=p_student_id/);
+ assert.match(sql,/其他管理者建立的帳號邀請/);
  assert.match(sql,/delete from public\.v4_lesson_qa_marks/);
  assert.match(sql,/delete from tutor_private\.v4_lesson_qa_audit/);
  assert.match(sql,/delete from tutor_private\.v4_qa_receipt_reconciliation_authorizations/);

@@ -445,6 +445,11 @@ begin
   raise exception '這位學生仍連結團隊共同資料，請先在團隊資料中解除連結，再永久刪除。'
    using errcode='23514';
  end if;
+ if exists(select 1 from tutor_private.v4_invitation_links i
+  where i.student_id=p_student_id and i.created_by is distinct from v_actor) then
+  raise exception '這位學生仍有其他管理者建立的帳號邀請，請先解除連結再永久刪除。'
+   using errcode='23514';
+ end if;
 
  select count(*)::int into v_lessons from public.lesson_records l
   where l.owner_id=v_actor and l.student_id=p_student_id;
@@ -457,6 +462,9 @@ begin
  insert into tutor_private.v4_student_purge_authorizations(txid,teacher_id,student_id)
   values(pg_catalog.txid_current(),v_actor,p_student_id);
  delete from public.family_requests where teacher_id=v_actor and student_id=p_student_id;
+ delete from public.guardian_invites where teacher_id=v_actor and student_id=p_student_id;
+ delete from public.student_guardians where teacher_id=v_actor and student_id=p_student_id;
+ delete from public.recurring_schedules where teacher_id=v_actor and student_id=p_student_id;
  delete from public.payment_batch_correction_items ci using public.lesson_records l
   where ci.lesson_id=l.id and l.owner_id=v_actor and l.student_id=p_student_id;
  delete from public.payment_batch_correction_items ci using public.payment_batches b
