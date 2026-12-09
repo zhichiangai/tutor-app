@@ -1050,3 +1050,10 @@ body.preview-readonly.preview-team-shell #view-settings .settings-grid{display:n
 .email-login-hint{margin:0;font-size:11px;color:var(--muted);line-height:1.6}
 .email-login-error{margin:0;font-size:12px;color:#af392e;line-height:1.5}
 .email-login-form[hidden]{display:none!important}
+
+/* Mobile preferences requested from the annotated review. */
+@media(max-width:650px){
+ #account-action{display:none}
+ #schedule-modal{width:min(94vw,600px);height:75dvh;max-height:75dvh;margin:auto auto 0;overflow:hidden;border-radius:18px 18px 0 0}
+ #schedule-modal .modal-inner{height:100%;max-height:75dvh;overflow-y:auto;overscroll-behavior:contain}
+}
