@@ -128,3 +128,13 @@ test('QA release accepts only count-confirmed delete-only action',async()=>{
  assert.equal(r.status,400);
  assert.equal(r.calls.filter(c=>c.url.includes('/rpc/')).length,0);
 });
+
+test('new Supabase secret key uses apikey without a bearer token',async()=>{
+ const key='sb_secret_synthetic_only';
+ const r=await call({env:{...ENV,V5_ADMIN_SERVICE_ROLE_KEY:key}});
+ assert.equal(r.status,200);
+ const rpc=r.calls.find(c=>c.url.includes('/rpc/v5_admin_snapshot'));
+ assert.equal(rpc.headers.apikey,key);
+ assert.equal(rpc.headers.authorization,undefined);
+ assert.ok(!JSON.stringify(r.payload).includes(key));
+});
