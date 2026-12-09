@@ -363,5 +363,14 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
   selectedManagedWorkspace=id;
   render();
  }
- return {render,refresh,clear,handleSubmit,handleClick,chooseManagedWorkspace};
+ function hasAccess(){
+  const user=getUser(),uid=user?.id,email=String(user?.email||'').toLowerCase();
+  if(!ready||!data||!uid)return false;
+  return (data.managed||[]).some(t=>t.manager_user_id===uid)||
+   (data.members||[]).some(m=>m.user_id===uid)||
+   (data.projects||[]).some(p=>(data.assignments||[]).some(a=>a.project_id===p.id&&a.user_id===uid))||
+   (data.invites||[]).some(i=>i.status==='pending'&&String(i.recipient_email||'').toLowerCase()===email)||
+   (data.transfers||[]).some(t=>t.to_user_id===uid&&t.status==='pending');
+ }
+ return {render,refresh,clear,handleSubmit,handleClick,chooseManagedWorkspace,hasAccess};
 }
