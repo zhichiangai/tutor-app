@@ -249,6 +249,17 @@ function setBusy(yes){
 }
 function showModal(id){const dialog=$("#"+id);if(dialog&&!dialog.open)dialog.showModal()}
 function closeModal(id){const dialog=$("#"+id);if(dialog?.open)dialog.close()}
+(function enableScheduleSheetSwipeClose(){
+ const head=$("#schedule-modal .modal-head");
+ if(!head)return;
+ let startY=null;
+ head.addEventListener("touchstart",event=>{startY=event.touches[0]?.clientY??null},{passive:true});
+ head.addEventListener("touchend",event=>{
+  const endY=event.changedTouches[0]?.clientY;
+  if(startY!==null&&Number.isFinite(endY)&&endY-startY>90)closeModal("schedule-modal");
+  startY=null;
+ },{passive:true});
+})();
 const STUDENT_VIEWS=["student-today","student-calendar","student-learning"];
 const TEAM_SECTIONS=new Set(["projects","learning","billing","settings"]);
 function isTeamWorkspace(){
