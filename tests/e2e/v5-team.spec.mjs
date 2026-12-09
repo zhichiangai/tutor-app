@@ -2359,7 +2359,7 @@ test('V5.6 append-only pending void, metadata correction and unused-credit refun
  assert.equal(r.status,200);
  assert.equal(r.data.idempotent,true);
  const adjustments=await rest(manager,'POST','rpc/v56_team_adjustment_overview',{
-  p_team_id:team,p_month:'2026-11-01'
+  p_team_id:team,p_month:requestMonth
  });
  assert.equal(adjustments.status,200);
  assert.ok(adjustments.data.pending_voids.some(x=>x.payment_id===pending));
@@ -2367,10 +2367,10 @@ test('V5.6 append-only pending void, metadata correction and unused-credit refun
  assert.ok(adjustments.data.refunds.some(x=>x.request_id===request&&x.status==='manual_paid'));
  assert.equal(adjustments.data.refunds_bank_verified,false);
  assert.equal((await rest(former,'POST','rpc/v56_team_adjustment_overview',{
-  p_team_id:team,p_month:'2026-11-01'
+  p_team_id:team,p_month:requestMonth
  })).status,403);
  assert.equal((await rest(studentActor,'POST','rpc/v56_team_adjustment_overview',{
-  p_team_id:team,p_month:'2026-11-01'
+  p_team_id:team,p_month:requestMonth
  })).status,403);
  const denied=await rows(studentActor,'v56_team_credit_refund_requests');
  assert.notEqual(denied.status,200,'No direct student access to private credit refunds');
@@ -2668,8 +2668,8 @@ test('V5.6 manager GUI enables append-only pending void and displays audited ref
  await openTeamSection(page,'billing');
  await expect(page.locator('#v5-billing-card')).toBeVisible();
  await page.locator('#v5-billing-team-select').selectOption(team);
- // Synthetic pending payment was received in October; its event history is
- // added in November after the manager's UI action.
+ // Synthetic payment was received in October; its immutable action history
+ // is dated in the current Taipei month when this disposable test runs.
  await selectBillingMonth(page,'2026-10');
  // Operations screen must reconcile source-ledger refunds before showing
  // any project money; a stale gross RPC must fail closed.
@@ -2685,7 +2685,8 @@ test('V5.6 manager GUI enables append-only pending void and displays audited ref
  await expect.poll(()=>db("select count(*) from tutor_private.v56_team_pending_payment_voids "+
   "where payment_id='"+payment+"'"),{timeout:15000}).toBe('1');
  await expect(page.locator('#v56-adjustments-payments')).toContainText('已沖銷');
- await page.locator('#v5-billing-next').click();
+ const activityMonth=db("select to_char(now() at time zone 'Asia/Taipei','YYYY-MM')");
+ await selectBillingMonth(page,activityMonth);
  await expect(page.locator('#v56-adjustments-panel')).toBeVisible();
  await expect(page.locator('#v56-adjustments-history')).toContainText('付款更正');
  await expect(page.locator('#v56-adjustments-history')).toContainText('預收款退款');
