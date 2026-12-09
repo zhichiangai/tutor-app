@@ -46,6 +46,21 @@ async function openTeamSection(page,section){
  if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
  await page.locator('.side-nav .nav-team[data-team-section="'+section+'"]').click();
 }
+async function selectBillingMonth(page,targetMonth){
+ const label=page.locator('#v5-billing-month-label');
+ const [targetYear,targetNumber]=targetMonth.split('-').map(Number);
+ for(let attempt=0;attempt<36;attempt++){
+  const current=await label.innerText();
+  const match=current.match(/(\d{4}).*?(\d{1,2})月/);
+  assert.ok(match,'Could not parse Team billing month: '+current);
+  const year=Number(match[1]),month=Number(match[2]);
+  if(year===targetYear&&month===targetNumber)return;
+  const direction=year>targetYear||(year===targetYear&&month>targetNumber)?'prev':'next';
+  await page.locator('#v5-billing-'+direction).click();
+  await expect(label).not.toHaveText(current);
+ }
+ throw new Error('Could not select Team billing month '+targetMonth);
+}
 async function signOutFromTeam(page){
  // Login/security controls are on Team's Settings section, not on its ledgers.
  await page.locator('#account-action').click();
@@ -1097,7 +1112,7 @@ test('V5.3 Team manager GUI confirms a lesson receivable; regular teachers canno
  await login('parent');
  await expect(page.locator('#v5-billing-card')).toBeVisible();
  await page.locator('#v5-billing-team-select').selectOption(team);
- await page.locator('#v5-billing-prev').click();
+ await selectBillingMonth(page,'2026-10');
  await expect(page.locator('#v5-billing-pending')).toContainText('Finance UI Synthetic');
  const rate=page.locator('[data-v5-billing-rate-for="'+lesson+'"]');
  await rate.fill('500');
@@ -1306,7 +1321,7 @@ test('V5.3 manager GUI reports and partially allocates a payment without V4 effe
  await openTeamSection(page,'billing');
  await expect(page.locator('#v5-billing-card')).toBeVisible();
  await page.locator('#v5-billing-team-select').selectOption(team);
- await page.locator('#v5-billing-prev').click();
+ await selectBillingMonth(page,'2026-10');
  // V5.7 manager-only operational queue is derived from the same protected
  // billing/payment RPCs; never treat the hint as proof of real bank settlement.
  await expect(page.locator('#v5-operations-card')).toBeVisible();
@@ -1814,7 +1829,7 @@ test('V5.4 manager GUI confirms an advance and applies a separate offset with no
  await openTeamSection(page,'billing');
  await expect(page.locator('#v5-billing-card')).toBeVisible();
  await page.locator('#v5-billing-team-select').selectOption(team);
- await page.locator('#v5-billing-prev').click();
+ await selectBillingMonth(page,'2026-10');
  await expect(page.locator('#v5-advance-panel')).toBeVisible();
  await expect(page.locator('#v5-advance-student-select option[value="'+student+'"]')).toBeAttached();
  await page.locator('#v5-advance-student-select').selectOption(student);
@@ -2655,7 +2670,7 @@ test('V5.6 manager GUI enables append-only pending void and displays audited ref
  await page.locator('#v5-billing-team-select').selectOption(team);
  // Synthetic pending payment was received in October; its event history is
  // added in November after the manager's UI action.
- await page.locator('#v5-billing-prev').click();
+ await selectBillingMonth(page,'2026-10');
  // Operations screen must reconcile source-ledger refunds before showing
  // any project money; a stale gross RPC must fail closed.
  await expect(page.locator('#v5-ops-report-message')).toContainText('退款反向分錄');
