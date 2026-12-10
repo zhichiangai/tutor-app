@@ -316,6 +316,9 @@ function setWorkspaceMode(next){
  // state before showing another workspace, even for the same Google user.
  v5TeamUI.clear();v5LearningUI.clear();v5BillingUI.clear();v56FamilyUI.clear();
  state.receiptBatch=null;state.activeLesson=null;
+ // Switching workspace clears the cached Team entitlement/data. Force the
+ // settings refresh to verify access again before exposing Team navigation.
+ teamAccessLoadedFor="";
  setView("settings");
  toast(next==="team"?"已切換至 Team 團隊工作空間":"已切換至個人家教工作空間");
 }
