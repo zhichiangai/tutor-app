@@ -291,9 +291,8 @@ test('QA-CONSOLE: synthetic three-panel navigation has no MutationObserver Node 
  expect(errors,'Unexpected MutationObserver DOM exception in isolated Chromium').toEqual([]);
 });
 
-// QA-TEAM-01: a missing Production-style Team RPC must never masquerade
-// as a legitimate, empty-but-loaded Team project list.
-test('missing V5 Team backend shows explicit unavailable state, not empty projects',async({page})=>{
+// QA-TEAM-01: if the server cannot verify entitlement, Team stays hidden.
+test('missing V5 plan RPC fails closed and keeps Team controls hidden',async({page})=>{
  grantTeacherTeam();
  await signIn(page,'teacher');
  await page.route('**/rest/v1/rpc/v5_my_plan',route=>route.fulfill({
@@ -302,14 +301,15 @@ test('missing V5 Team backend shows explicit unavailable state, not empty projec
    message:'Could not find the function public.v5_my_plan in the schema cache'})
  }));
  await page.locator('.side-nav .nav-standard[data-view="settings"]').click();
- await chooseWorkspace(page,'team');
- await expect(page.locator('#v5-team-card')).toBeVisible();
- await expect(page.locator('#v5-team-message')).toContainText('Team 資料庫尚未啟用');
- await expect(page.locator('#v5-team-project-list')).toBeEmpty();
- await expect(page.locator('#v5-team-owner-controls')).toBeHidden();
- await expect(page.locator('#v5-team-card')).not.toContainText('目前沒有可查看的 Team 專案');
- await page.locator('.side-nav [data-team-section="settings"]').click();
- await chooseWorkspace(page,'personal');
+ await expect(page.locator('#view-settings')).toBeVisible();
+ await expect(page.locator('#workspace-mode-card')).toBeVisible();
+ await expect(page.locator('#workspace-mode-card [data-workspace-mode="team"]')).toBeHidden();
+ await expect(page.locator('.side-nav [data-team-section="projects"]')).toBeHidden();
+ await expect(page.locator('.side-nav [data-team-section="learning"]')).toBeHidden();
+ await expect(page.locator('.side-nav [data-team-section="billing"]')).toBeHidden();
+ await expect(page.locator('#v5-team-card')).toBeHidden();
+ await expect(page.locator('#v5-learning-card')).toBeHidden();
+ await expect(page.locator('#v5-billing-card')).toBeHidden();
  await page.locator('.side-nav .nav-standard[data-view="calendar"]').click();
  await expect(page.locator('#view-calendar')).toBeVisible();
 });
