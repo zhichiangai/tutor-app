@@ -18,7 +18,9 @@ test("Team controls require confirmed membership or management access",()=>{
  assert.match(app,/classList\.toggle\("hidden",!teamAllowed\)/);
  assert.match(app,/next==="team"&&v5TeamUI\.hasAccess\?\.\(\)!==true/);
  assert.match(app,/function setWorkspaceMode\(next\)\{[\s\S]*?teamAccessLoadedFor="";\s*setView\("settings"\);/);
- assert.match(app,/function setTeamSection\(section\)\{[\s\S]*?v5TeamUI\.clear\(\);[\s\S]*?teamAccessLoadedFor="";[\s\S]*?setView\("settings"\);/);
+ const sectionSwitch=app.match(/function setTeamSection\(section\)\{[\s\S]*?\n\}/)?.[0]||"";
+ assert.match(sectionSwitch,/v5LearningUI\.clear\(\);v5BillingUI\.clear\(\);/);
+ assert.doesNotMatch(sectionSwitch,/v5TeamUI\.clear\(\)|teamAccessLoadedFor=""/);
 });
 test("calendar exposes all four role choices and merged view is read-only",()=>{
  for(const pair of ['["all","全部"]','["teacher","老師"]','["parent","家長"]','["student","學生"]'])assert.ok(app.includes(pair),pair);
