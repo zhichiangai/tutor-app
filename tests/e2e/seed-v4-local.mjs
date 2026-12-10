@@ -54,9 +54,7 @@ insert into public.lesson_records
 insert into public.profiles(id,display_name,last_role,enabled_roles,roles_configured)
  values
  ('${t.id}','CI Teacher','teacher',array['teacher']::text[],true),
- -- Team-manager browser fixtures need the teacher shell at first load; the
- -- parent view remains explicitly selectable and is covered by role tests.
- ('${p.id}','CI Parent','teacher',array['teacher','parent']::text[],true),
+ ('${p.id}','CI Parent','parent',array['teacher','parent']::text[],true),
  ('${student.id}','CI Learner','student',array['student']::text[],true),
  ('${actors.stranger.id}','CI Stranger','parent',array['parent']::text[],true)
  on conflict(id) do update set
