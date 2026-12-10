@@ -35,19 +35,13 @@ export async function signInLocalApp(page,{apiUrl,anonKey,email,password,role}){
 }
 
 export async function openSettings(page){
- const choices=[
-  page.locator('.mobile-nav .nav-standard[data-view="settings"]').first(),
-  page.locator('.mobile-nav .nav-team[data-team-section="settings"]').first(),
-  page.locator('.side-nav .nav-standard[data-view="settings"]').first(),
-  page.locator('.side-nav .nav-team[data-team-section="settings"]').first()
- ];
- for(const choice of choices){
-  if(!await choice.isVisible())continue;
-  await choice.click();
-  try{
-   await expect(page.locator('#view-settings')).toBeVisible({timeout:2000});
-   return;
-  }catch{}
- }
- await expect(page.locator('#view-settings')).toBeVisible();
+ const settingsNav=page.locator([
+  '.mobile-nav .nav-standard[data-view="settings"]:visible',
+  '.mobile-nav .nav-team[data-team-section="settings"]:visible',
+  '.side-nav .nav-standard[data-view="settings"]:visible',
+  '.side-nav .nav-team[data-team-section="settings"]:visible'
+ ].join(',')).first();
+ await expect(settingsNav).toBeVisible({timeout:20_000});
+ await settingsNav.click();
+ await expect(page.locator('#view-settings')).toBeVisible({timeout:20_000});
 }
