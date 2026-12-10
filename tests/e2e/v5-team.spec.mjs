@@ -1,5 +1,6 @@
 // V5.2 isolated Team RLS: real local Auth/JWT and PostgREST, no Production.
 import {test,expect} from '@playwright/test';
+import {openSettings} from './local-auth.mjs';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -38,7 +39,7 @@ const rows=(jwt,resource,where='')=>rest(jwt,'GET',resource+'?select=*'+where);
 // actual Settings switch before requesting project, lesson or billing access.
 async function openTeamSection(page,section){
  assert.ok(['projects','learning','billing'].includes(section));
- await page.locator('#account-action').click();
+ await openSettings(page);
  const picker=page.locator('#workspace-mode-card .workspace-access');
  if(!await picker.evaluate(el=>el.open))await picker.locator('summary').click();
  const mode=page.locator('#workspace-mode-card [data-workspace-mode="team"]');
@@ -63,7 +64,7 @@ async function selectBillingMonth(page,targetMonth){
 }
 async function signOutFromTeam(page){
  // Login/security controls are on Team's Settings section, not on its ledgers.
- await page.locator('#account-action').click();
+ await openSettings(page);
  await page.locator('#sign-out').click();
 }
 
