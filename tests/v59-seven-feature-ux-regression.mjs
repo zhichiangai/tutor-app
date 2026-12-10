@@ -32,6 +32,7 @@ test("mobile settings entry is de-duplicated and reading-size preference persist
  assert.match(html,/data-font-size="large"/);
  assert.match(app,/localStorage\.setItem\("tutor-font-size"/);
  assert.match(css,/html\[data-font-size="large"\]/);
+ assert.match(app,/\$\$\("\[data-font-size\]"\)\.forEach/);
 });
 test("recurring schedule sheet is tall, scrollable, and closes on downward swipe",()=>{
  assert.match(css,/#schedule-modal\{[^}]*height:75dvh/);
