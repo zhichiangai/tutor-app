@@ -2,7 +2,7 @@
 // This test must never navigate Google or access Production URL/credentials.
 // Report DOM geometry and synthetic screenshot artifacts; no OAuth callback URL output.
 import {test,expect} from '@playwright/test';
-import {signInLocalApp} from './local-auth.mjs';
+import {signInLocalApp,openSettings} from './local-auth.mjs';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
@@ -89,7 +89,7 @@ for(const role of ['teacher','parent','student']){
 test('synthetic Team settings and project navigation across six viewports',async({page})=>{
  test.setTimeout(150_000);
  await localLogin(page,'teacher');
- await page.locator('#account-action').click();
+ await openSettings(page);
  await expect(page.locator('#workspace-mode-card')).toBeVisible();
  await page.locator('#workspace-mode-card .workspace-access > summary').click();
  const mode=page.locator('#workspace-mode-card [data-workspace-mode="team"]');
