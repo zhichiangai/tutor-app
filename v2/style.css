@@ -1066,10 +1066,12 @@ html[data-font-size="large"] .section-sub,html[data-font-size="large"] .helper-n
 
 .billing-export-tools{display:grid;gap:12px;margin:14px 0}
 .billing-export-actions{display:flex;gap:10px;flex-wrap:wrap}
+.period-export-select{display:flex;align-items:center;gap:9px;padding:10px 12px;margin-bottom:10px;border-radius:10px;background:#f7f4ef;color:var(--ink);font-size:13px;font-weight:650}.period-export-select input{width:18px;height:18px;accent-color:var(--rose)}
 .billing-export-item{position:relative;padding-left:6px;margin-bottom:12px}
 .billing-export-item>label{display:inline-flex;align-items:center;gap:7px;margin:0 0 7px;color:var(--muted);font-size:12px}
 @media(max-width:650px){.billing-export-tools .form-row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.billing-export-tools label{min-width:0}}
 
 .calendar-role-filter{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--muted)}
 .calendar-role-filter select{min-width:112px;border:1px solid var(--border);border-radius:9px;background:#fff;padding:9px 12px;color:var(--ink)}
+.calendar-role-note{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
 @media(max-width:650px){.calendar-overview-head{flex-wrap:wrap;gap:12px}.calendar-role-filter{width:100%;justify-content:flex-end}}

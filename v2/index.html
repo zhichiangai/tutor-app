@@ -108,7 +108,7 @@
           <div class="section-row page-head"><div><h2>課程月曆</h2><p class="section-sub">每個值得期待的日子，都在這裡</p></div><div class="month-controls calendar-toolbar"><button id="manage-schedules" class="secondary-button" type="button">☷ 固定課表</button><div class="calendar-date-controls"><button id="prev-month" aria-label="上個月" type="button">‹</button><strong id="calendar-month"></strong><button id="next-month" aria-label="下個月" type="button">›</button><button class="today-button" id="jump-today" type="button">今天</button></div></div></div>
           <div class="calendar-overview-head">
             <div class="calendar-overview-label"><span class="eyebrow">YOUR LESSONS · 課程總覽</span><p id="month-overview" aria-live="polite">本月課程整理中</p></div>
-            <label class="calendar-role-filter">角色篩選<select id="calendar-role-filter"><option value="all">全部</option></select></label>
+            <label class="calendar-role-filter">角色篩選<select id="calendar-role-filter"><option value="all">全部</option></select></label><p class="calendar-role-note">全部角色合併檢視為唯讀；切換單一角色後再管理課程。</p>
             <div class="calendar-mode-switch" role="group" aria-label="月曆顯示方式">
               <button type="button" data-calendar-mode="month" class="active" aria-pressed="true">▦ 月曆</button>
               <button type="button" data-calendar-mode="list" aria-pressed="false">☷ 課程清單</button>
@@ -139,9 +139,9 @@
             <div id="v56-parent-family-content" role="status" aria-live="polite"></div>
           </article>
           <article class="card" id="billing-student-card"><div class="section-row"><div><h2>每位學生的本月收款</h2><p class="section-sub">依科目與學生彙總，點開查看每堂課；已確認與家長回報分開計算</p></div></div><div id="billing-student-summary"></div></article>
-          <article class="card period-records-card"><div class="section-row"><div><h2>期間付款／收款紀錄</h2><p class="section-sub">依所選月份的課程期間顯示，保留付款與收款日期</p><p class="helper-note" id="payment-history-scope" aria-live="polite"></p></div></div><div class="billing-export-tools" aria-label="選擇並匯出帳務明細">
+          <article class="card period-records-card"><div class="section-row"><div><h2>期間付款／收款紀錄</h2><p class="section-sub">依付款／收款日期區間篩選，並保留課程期間與兩種日期</p><p class="helper-note" id="payment-history-scope" aria-live="polite"></p></div></div><div class="billing-export-tools" aria-label="選擇並匯出帳務明細">
             <div class="form-row"><label>開始日期<input id="billing-export-start" type="date"></label><label>結束日期<input id="billing-export-end" type="date"></label></div>
-            <p class="helper-note">勾選要匯出的付款／收款紀錄；依款項日期篩選，只匯出目前有權查看的資料。</p>
+            <p class="helper-note">勾選要匯出的紀錄；付款日期或老師登錄收款日期符合區間就會顯示。只匯出目前角色有權查看的資料。</p>
             <div class="billing-export-actions"><button class="secondary-button" type="button" data-billing-export-format="excel">匯出 Excel</button><button class="secondary-button" type="button" data-billing-export-format="pdf">匯出 PDF</button></div><div id="payment-batch-history"></div></div></article>
           <article class="card"><div class="section-row"><div><h2>課程與付款明細</h2><p class="section-sub">家長回報與老師收款分開紀錄</p></div><button class="secondary-button" id="batch-action" type="button">選擇付款期間</button></div><div id="billing-list"></div></article>
           <article class="card requests-card"><div class="section-row"><h2>請假與付款申請</h2><span class="muted-small">待確認會優先顯示</span></div><div id="requests-list"></div></article>
