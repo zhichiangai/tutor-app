@@ -281,6 +281,7 @@ function closeModal(id){const dialog=$("#"+id);if(dialog?.open)dialog.close()}
 const STUDENT_VIEWS=["student-today","student-calendar","student-learning"];
 const TEAM_SECTIONS=new Set(["projects","learning","billing","settings"]);
 let teamAccessLoadedFor="";
+let workspaceAccessGeneration=0;
 function isTeamWorkspace(){
  return state.role==="teacher"&&state.workspaceMode==="team"&&!!activeUser;
 }
@@ -293,9 +294,10 @@ function refreshWorkspacePanels(){
  if(state.role!=="teacher"||!activeUser||state.view!=="settings")return;
  const userId=activeUser.id;
  if(teamAccessLoadedFor!==userId){
+  const accessCheck=++workspaceAccessGeneration;
   teamAccessLoadedFor=userId;
   void Promise.resolve(v5TeamUI.refresh()).then(()=>{
-   if(activeUser?.id!==userId||state.view!=="settings")return;
+   if(accessCheck!==workspaceAccessGeneration||activeUser?.id!==userId||state.view!=="settings")return;
    if(v5TeamUI.hasAccess?.()!==true&&state.workspaceMode==="team")setWorkspaceMode("personal");
    renderWorkspaceModeSettings();
   });
@@ -310,6 +312,7 @@ function setWorkspaceMode(next){
     !activeUser||authPhase!=="ready"||state.workspaceMode===next)return;
  if(next==="team"&&v5TeamUI.hasAccess?.()!==true){toast("尚未確認 Team 權限");return;}
  state.workspaceMode=next;
+ workspaceAccessGeneration++;
  state.teamSection=next==="team"?"projects":"settings";
  localStorage.setItem(WORKSPACE_MODE_STORAGE+"_"+activeUser.id,next);
  // A UI preference is not an entitlement. Clear earlier Team finance/roster
@@ -3030,6 +3033,7 @@ const SESSION_PRIVATE_DOM_IDS=[
 ];
 function clearUserSessionState(){
  authDataGeneration++;
+ workspaceAccessGeneration++;
  billingExportSelection.clear();
  correctionBatchId=null;correctionRequest=null;closeModal("correction-modal");
  v4ConnectionUI.clear();
