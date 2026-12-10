@@ -115,6 +115,7 @@ test('synthetic Team settings and project navigation across six viewports',async
  const mode=page.locator('#workspace-mode-card [data-workspace-mode="team"]');
  if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
  await expect(page.locator('body')).toHaveClass(/teacher-team-workspace/);
+ await expect(page.locator('.side-nav .nav-team[data-team-section="projects"]')).toBeVisible();
  for(const width of widths)await assertViewport(page,'team',width);
 });
 
