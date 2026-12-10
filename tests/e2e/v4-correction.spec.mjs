@@ -45,7 +45,7 @@ test('teacher previews and confirms an audited partial payment correction in Chr
   on conflict(id) do update set last_role=excluded.last_role,
   enabled_roles=excluded.enabled_roles,roles_configured=excluded.roles_configured;
  commit;`);
- await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:t.email,password:t.password});
+ await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:t.email,password:t.password,role:'teacher'});
  await page.locator('.side-nav [data-view="billing"]').click();
  await expect(page.locator('#view-billing')).toBeVisible();
  const action=page.locator('[data-action="preview-correction"][data-id="'+ids.batch+'"]');
