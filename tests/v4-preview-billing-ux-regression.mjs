@@ -18,24 +18,30 @@ test('payment currency preserves cents without adding .00 to whole amounts', () 
  assert.equal(money('0.01'),'NT$ 0.01');
 });
 
-test('history follows selected lesson month while preserving overlapping batches', () => {
+test('history filters visible payment batches by the chosen payment or receipt date range', () => {
  const source=app.match(/function renderPaymentHistory\(\)\{[\s\S]*?\n\}/);
  assert.ok(source,'history renderer exists');
- const dom={'#payment-history-scope':{textContent:''},'#payment-batch-history':{innerHTML:''}};
+ const dom={
+  '#billing-export-start':{value:''},'#billing-export-end':{value:''},
+  '#payment-history-scope':{textContent:''},'#payment-batch-history':{innerHTML:''}
+ };
  const batches=[
-  {id:'jan',period_start:'2026-01-01',period_end:'2026-01-31'},
-  {id:'cross',period_start:'2026-01-28',period_end:'2026-02-03'},
-  {id:'feb',period_start:'2026-02-09',period_end:'2026-02-09'}
+  {id:'jan-course-feb-payment',period_start:'2026-01-01',period_end:'2026-01-31',paid_on:'2026-02-03',received_on:'2026-02-04'},
+  {id:'feb',period_start:'2026-02-09',period_end:'2026-02-09',paid_on:'2026-02-10',received_on:null},
+  {id:'outside',period_start:'2026-01-01',period_end:'2026-01-02',paid_on:'2026-03-01',received_on:'2026-03-01'}
  ];
  const ctx={
   state:{month:new Date(2026,1,1)},Date,
   dateKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},
   visiblePaymentBatches:()=>batches,
+  billingDateInRange(value,start,end){return /^\d{4}-\d{2}-\d{2}$/.test(String(value||''))&&value>=start&&value<=end},
   paymentHistoryHTML:rows=>rows.map(r=>r.id).join(','),
   $:selector=>dom[selector]
  };
  vm.runInNewContext(source[0]+'\nrenderPaymentHistory();',ctx);
- assert.equal(dom['#payment-batch-history'].innerHTML,'cross,feb');
+ assert.equal(dom['#billing-export-start'].value,'2026-02-01');
+ assert.equal(dom['#billing-export-end'].value,'2026-02-28');
+ assert.equal(dom['#payment-batch-history'].innerHTML,'jan-course-feb-payment,feb');
  assert.match(dom['#payment-history-scope'].textContent,/2026-02-01 至 2026-02-28/);
 });
 
