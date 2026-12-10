@@ -20,7 +20,7 @@ assert.notEqual(f.actors.teacherA.id,f.actors.managerB.id);
 
 async function login(page,role){
  const actor=f.actors[role];
- await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password});
+ await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password,role:'teacher'});
 }
 async function teamSection(page,section){
  const navMobile=page.locator('.mobile-nav .nav-team[data-team-section="'+section+'"]');
