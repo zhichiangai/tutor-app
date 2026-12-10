@@ -3362,11 +3362,11 @@ async function signOut(){
 function bindEvents(){
  const fontSize=localStorage.getItem("tutor-font-size")==="large"?"large":"standard";
  document.documentElement.dataset.fontSize=fontSize;
- const syncFontButtons=()=>$("[data-font-size]").forEach(button=>{
+ const syncFontButtons=()=>$$("[data-font-size]").forEach(button=>{
   button.setAttribute("aria-pressed",String(button.dataset.fontSize===document.documentElement.dataset.fontSize));
  });
  syncFontButtons();
- $("[data-font-size]").forEach(button=>button.addEventListener("click",()=>{
+ $$("[data-font-size]").forEach(button=>button.addEventListener("click",()=>{
   document.documentElement.dataset.fontSize=button.dataset.fontSize==="large"?"large":"standard";
   localStorage.setItem("tutor-font-size",document.documentElement.dataset.fontSize);
   syncFontButtons();
