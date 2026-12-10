@@ -22,6 +22,13 @@ function grantTeacherTeam(){
  db("select tutor_private.v5_admin_grant_entitlement('"+workspace+"','team',0,"+
   "'CI operator','Synthetic workspace-mode Team entitlement');");
 }
+function resetTeacherFree(){
+ const workspace=db("select id from public.workspaces where owner_id='"+f.actors.teacher.id+"'");
+ assert.match(workspace,/^[a-f0-9-]{36}$/i);
+ db("select tutor_private.v5_admin_grant_entitlement('"+workspace+"','free',0,"+
+  "'CI operator','Reset synthetic workspace-mode entitlement');");
+}
+test.afterEach(()=>resetTeacherFree());
 async function signIn(page,role){
  const actor=f.actors[role];
  await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password,role});
