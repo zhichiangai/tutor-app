@@ -3,6 +3,7 @@
 import {test,expect} from '@playwright/test';
 import {signInLocalApp,openSettings} from './local-auth.mjs';
 import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 if(process.env.V4_E2E_LOCAL!=='1')throw Error('V4_E2E_LOCAL=1 required');
 const path=process.env.V4_E2E_FIXTURE_FILE;
@@ -10,6 +11,17 @@ if(!path?.startsWith('/'))throw Error('Absolute disposable fixture required');
 const f=JSON.parse(readFileSync(path,'utf8'));
 assert.equal(f.apiUrl,'http://127.0.0.1:54321');
 assert.equal(f.baseUrl,'http://127.0.0.1:3000');
+function db(query){
+ return execFileSync('docker',['exec','supabase_db_tutor_v4_isolated','psql',
+  '-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres','-At','-c',query],
+  {encoding:'utf8'}).trim();
+}
+function grantTeacherTeam(){
+ const workspace=db("select id from public.workspaces where owner_id='"+f.actors.teacher.id+"'");
+ assert.match(workspace,/^[a-f0-9-]{36}$/i);
+ db("select tutor_private.v5_admin_grant_entitlement('"+workspace+"','team',0,"+
+  "'CI operator','Synthetic workspace-mode Team entitlement');");
+}
 async function signIn(page,role){
  const actor=f.actors[role];
  await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password,role});
@@ -20,6 +32,7 @@ async function chooseWorkspace(page,mode){
  await page.locator('#workspace-mode-card [data-workspace-mode="'+mode+'"]').click();
 }
 test('teacher changes workspace in Settings and V4 personal navigation remains available',async({page})=>{
+ grantTeacherTeam();
  await signIn(page,'teacher');
  await expect(page.locator('body')).toHaveClass(/teacher-personal-workspace/);
  await page.locator('.side-nav .nav-standard[data-view="settings"]').click();
@@ -75,6 +88,7 @@ test('parent and student keep legacy role navigation without Team switch',async(
 });
 
 test('320/375/390/430 mobile workspace switch keeps distinct personal and Team tabs',async({browser})=>{
+ grantTeacherTeam();
  for(const width of [320,375,390,430]){
   const page=await browser.newPage({viewport:{width,height:760}});
   try{
@@ -164,6 +178,7 @@ async function assertMobilePageFits(page,role,width,view){
 }
 test('QA-RWD-12 teacher: four widths, all personal tabs and three Team sections',async({page})=>{
  test.setTimeout(100_000);
+ grantTeacherTeam();
  await page.setViewportSize({width:430,height:780});
  await signIn(page,'teacher');
  for(const width of [320,375,390,430]){
@@ -245,6 +260,7 @@ test('QA-RWD-12 student: four widths, learning tabs and no billing/Team UI',asyn
 // QA-CONSOLE: isolate the reported MutationObserver error from browser tooling.
 // Passing in disposable Chromium does not attribute an IAB/Production error.
 test('QA-CONSOLE: synthetic three-panel navigation has no MutationObserver Node TypeError',async({page})=>{
+ grantTeacherTeam();
  const errors=[];
  const observe=message=>{
   const detail=String(message||'');
@@ -271,6 +287,7 @@ test('QA-CONSOLE: synthetic three-panel navigation has no MutationObserver Node 
 // QA-TEAM-01: a missing Production-style Team RPC must never masquerade
 // as a legitimate, empty-but-loaded Team project list.
 test('missing V5 Team backend shows explicit unavailable state, not empty projects',async({page})=>{
+ grantTeacherTeam();
  await signIn(page,'teacher');
  await page.route('**/rest/v1/rpc/v5_my_plan',route=>route.fulfill({
   status:404,contentType:'application/json',
