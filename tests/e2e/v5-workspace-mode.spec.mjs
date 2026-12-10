@@ -36,7 +36,12 @@ async function signIn(page,role){
 async function chooseWorkspace(page,mode){
  const details=page.locator('#workspace-mode-card .workspace-access');
  if(!await details.evaluate(el=>el.open))await details.locator('summary').click();
- await page.locator('#workspace-mode-card [data-workspace-mode="'+mode+'"]').click();
+ const choice=page.locator('#workspace-mode-card [data-workspace-mode="'+mode+'"]');
+ await choice.click();
+ await expect(choice).toHaveAttribute('aria-pressed',String(mode==='team'));
+ if(mode==='team')await expect(page.locator(
+  '.side-nav .nav-team[data-team-section="projects"]:visible, '+
+  '.mobile-nav .nav-team[data-team-section="projects"]:visible')).toBeVisible();
 }
 test('teacher changes workspace in Settings and V4 personal navigation remains available',async({page})=>{
  grantTeacherTeam();
