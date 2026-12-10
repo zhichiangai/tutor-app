@@ -1,6 +1,7 @@
 // RAP-12 browser GUI on three independent disposable GoTrue identities.
 // Never opens a Production hostname, sends financial writes, or logs credentials.
 import {test,expect} from '@playwright/test';
+import {signInLocalApp,openSettings} from './local-auth.mjs';
 import {readFileSync} from 'node:fs';
 import {isAbsolute} from 'node:path';
 import assert from 'node:assert/strict';
@@ -19,14 +20,7 @@ assert.notEqual(f.actors.teacherA.id,f.actors.managerB.id);
 
 async function login(page,role){
  const actor=f.actors[role];
- // Use the exact same localhost-only role chooser available to Codex IAB.
- // No browser automation receives a real user password or external OAuth URL.
- await page.goto('/__rap12/');
- await expect(page.locator('h1')).toContainText('RAP-12');
- await page.locator('button[data-role="'+role+'"]').click();
- await expect(page).toHaveURL(/\/v2\/index\.html/);
- await expect(page.locator('body')).not.toHaveClass(/login-required/);
- await expect(page.locator('#account-current')).toHaveText(actor.email);
+ await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password,role:'teacher'});
 }
 async function teamSection(page,section){
  const navMobile=page.locator('.mobile-nav .nav-team[data-team-section="'+section+'"]');
@@ -52,7 +46,7 @@ async function selectBillingMonth(page,targetMonth){
  throw new Error('Could not select Team billing month '+targetMonth);
 }
 async function enterTeam(page){
- await page.locator('#account-action').click();
+ await openSettings(page);
  const picker=page.locator('#workspace-mode-card .workspace-access');
  if(!await picker.evaluate(el=>el.open))await picker.locator('summary').click();
  const mode=page.locator('#workspace-mode-card [data-workspace-mode="team"]');
@@ -61,7 +55,7 @@ async function enterTeam(page){
  await expect(page.locator('body')).toHaveClass(/teacher-team-workspace/);
 }
 async function logout(page){
- await page.locator('#account-action').click();
+ await openSettings(page);
  await page.locator('#sign-out').click();
  await expect(page.locator('body')).toHaveClass(/login-required/);
 }

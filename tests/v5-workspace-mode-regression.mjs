@@ -19,10 +19,11 @@ function harness(){
  }),querySelectorAll:()=>[]};
  const harnessCode=[
   "authPhase='ready';activeUser={id:'teacher-A',email:'teacher@example.test'};",
+  "v5TeamUI.hasAccess=()=>true;",
   "render=()=>{};applyPreviewReadOnlyControls=()=>{};toast=()=>{};",
   "setView=view=>{state.view=normalizeView(view)};",
   "return {state,setWorkspaceMode,setTeamSection,normalizeView,restoreWorkspaceMode,",
-  "setUser(id){activeUser={id,email:'qa@example.test'}},setRoleDirect(role){state.role=role}};"
+  "setUser(id){activeUser={id,email:'qa@example.test'}},setRoleDirect(role){state.role=role},setTeamAccess(allowed){v5TeamUI.hasAccess=()=>allowed}};"
  ].join('\n');
  const app=new Function('document','localStorage','window','crypto',
   source+'\n'+harnessCode)(document,storage,{}, {randomUUID:()=> 'qa-id'});
@@ -60,6 +61,13 @@ test('stored mode cannot bleed between Google accounts or into guardian/student 
  assert.equal(app.normalizeView('student-calendar'),'student-calendar');
  assert.equal(app.normalizeView('billing'),'student-today');
  assert.equal(store.get('tutor_v5_workspace_mode_teacher-A'),'team');
+});
+test('Team mode stays personal until the backend confirms access',()=>{
+ const {app,store}=harness();
+ app.setTeamAccess(false);
+ app.setWorkspaceMode('team');
+ assert.equal(app.state.workspaceMode,'personal');
+ assert.notEqual(store.get('tutor_v5_workspace_mode_teacher-A'),'team');
 });
 test('settings-only selector, intact V4 routes and distinct Team cards',()=>{
  for(const view of ['home','calendar','billing','students','settings']){

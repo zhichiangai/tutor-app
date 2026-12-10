@@ -54,7 +54,7 @@ insert into public.lesson_records
 insert into public.profiles(id,display_name,last_role,enabled_roles,roles_configured)
  values
  ('${t.id}','CI Teacher','teacher',array['teacher']::text[],true),
- ('${p.id}','CI Parent','parent',array['parent']::text[],true),
+ ('${p.id}','CI Parent','parent',array['teacher','parent']::text[],true),
  ('${student.id}','CI Learner','student',array['student']::text[],true),
  ('${actors.stranger.id}','CI Stranger','parent',array['parent']::text[],true)
  on conflict(id) do update set
