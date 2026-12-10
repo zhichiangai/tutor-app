@@ -37,8 +37,18 @@ const rows=(jwt,resource,where='')=>rest(jwt,'GET',resource+'?select=*'+where);
 
 // V5.5: Team panels are deliberately absent in personal mode. Test the
 // actual Settings switch before requesting project, lesson or billing access.
+async function ensureTeacherRole(page){
+ const indicator=page.locator('#role-indicator-text');
+ if((await indicator.innerText()).includes('老師模式'))return;
+ await page.locator('#role-indicator').click();
+ const choice=page.locator('#role-menu [data-role-choice="teacher"]');
+ await expect(choice).toBeVisible();
+ await choice.click();
+ await expect(indicator).toContainText('老師模式');
+}
 async function openTeamSection(page,section){
  assert.ok(['projects','learning','billing'].includes(section));
+ await ensureTeacherRole(page);
  await openSettings(page);
  const picker=page.locator('#workspace-mode-card .workspace-access');
  if(!await picker.evaluate(el=>el.open))await picker.locator('summary').click();
