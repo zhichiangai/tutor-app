@@ -1,7 +1,7 @@
 // RAP-12 browser GUI on three independent disposable GoTrue identities.
 // Never opens a Production hostname, sends financial writes, or logs credentials.
 import {test,expect} from '@playwright/test';
-import {signInLocalApp} from './local-auth.mjs';
+import {signInLocalApp,openSettings} from './local-auth.mjs';
 import {readFileSync} from 'node:fs';
 import {isAbsolute} from 'node:path';
 import assert from 'node:assert/strict';
@@ -46,7 +46,7 @@ async function selectBillingMonth(page,targetMonth){
  throw new Error('Could not select Team billing month '+targetMonth);
 }
 async function enterTeam(page){
- await page.locator('#account-action').click();
+ await openSettings(page);
  const picker=page.locator('#workspace-mode-card .workspace-access');
  if(!await picker.evaluate(el=>el.open))await picker.locator('summary').click();
  const mode=page.locator('#workspace-mode-card [data-workspace-mode="team"]');
@@ -55,7 +55,7 @@ async function enterTeam(page){
  await expect(page.locator('body')).toHaveClass(/teacher-team-workspace/);
 }
 async function logout(page){
- await page.locator('#account-action').click();
+ await openSettings(page);
  await page.locator('#sign-out').click();
  await expect(page.locator('body')).toHaveClass(/login-required/);
 }
