@@ -29,6 +29,13 @@ function grantTeamFor(actorId){
  db("select tutor_private.v5_admin_grant_entitlement('"+workspace+"','team',0,"+
   "'CI operator','Synthetic RWD Team entitlement');");
 }
+function resetTeacherFree(){
+ const workspace=db("select id from public.workspaces where owner_id='"+fixture.actors.teacher.id+"'");
+ assert.match(workspace,/^[a-f0-9-]{36}$/i);
+ db("select tutor_private.v5_admin_grant_entitlement('"+workspace+"','free',0,"+
+  "'CI operator','Reset synthetic RWD entitlement');");
+}
+test.afterEach(()=>resetTeacherFree());
 async function localLogin(page,role){
  const actor=fixture.actors[role];
  assert.ok(actor,'Synthetic QA actor missing: '+role);
