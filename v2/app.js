@@ -296,8 +296,8 @@ function refreshWorkspacePanels(){
  if(teamAccessLoadedFor!==userId){
   const accessCheck=++workspaceAccessGeneration;
   teamAccessLoadedFor=userId;
-  void Promise.resolve(v5TeamUI.refresh()).then(()=>{
-   if(accessCheck!==workspaceAccessGeneration||activeUser?.id!==userId||state.view!=="settings")return;
+  void Promise.resolve(v5TeamUI.refresh()).then(completed=>{
+   if(!completed||accessCheck!==workspaceAccessGeneration||activeUser?.id!==userId||state.view!=="settings")return;
    if(v5TeamUI.hasAccess?.()!==true&&state.workspaceMode==="team")setWorkspaceMode("personal");
    renderWorkspaceModeSettings();
   });
