@@ -38,7 +38,7 @@ async function chooseWorkspace(page,mode){
  if(!await details.evaluate(el=>el.open))await details.locator('summary').click();
  const choice=page.locator('#workspace-mode-card [data-workspace-mode="'+mode+'"]');
  await choice.click();
- await expect(choice).toHaveAttribute('aria-pressed',String(mode==='team'));
+ await expect(choice).toHaveAttribute('aria-pressed','true');
  if(mode==='team')await expect(page.locator(
   '.side-nav .nav-team[data-team-section="projects"]:visible, '+
   '.mobile-nav .nav-team[data-team-section="projects"]:visible')).toBeVisible();
