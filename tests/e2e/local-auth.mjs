@@ -1,6 +1,6 @@
 import {expect} from '@playwright/test';
 
-export async function signInLocalApp(page,{apiUrl,anonKey,email,password}){
+export async function signInLocalApp(page,{apiUrl,anonKey,email,password,role}){
  await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js',
   route=>route.fulfill({
    path:'node_modules/@supabase/supabase-js/dist/umd/supabase.js',
@@ -19,6 +19,18 @@ export async function signInLocalApp(page,{apiUrl,anonKey,email,password}){
  await page.locator('#email-login-submit').click();
  await expect(page.locator('#account-current')).toHaveText(email,{timeout:90_000});
  await expect(page.locator('#connection-status')).toContainText('已登入',{timeout:90_000});
+ if(role){
+  const label={teacher:'老師模式',parent:'家長模式',student:'學生模式'}[role];
+  if(!label)throw Error('Unsupported synthetic UI role: '+role);
+  const indicator=page.locator('#role-indicator-text');
+  if(!(await indicator.innerText()).includes(label)){
+   await page.locator('#role-indicator').click();
+   const choice=page.locator('#role-menu [data-role-choice="'+role+'"]');
+   await expect(choice).toBeVisible();
+   await choice.click();
+   await expect(indicator).toContainText(label);
+  }
+ }
 }
 
 export async function openSettings(page){
