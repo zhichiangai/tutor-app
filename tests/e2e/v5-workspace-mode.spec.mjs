@@ -1,6 +1,7 @@
 // V5 personal vs Team mode is a UI preference, not an RLS grant.
 // Uses disposable localhost Auth/PostgREST only. Never contacts Production.
 import {test,expect} from '@playwright/test';
+import {signInLocalApp} from './local-auth.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 if(process.env.V4_E2E_LOCAL!=='1')throw Error('V4_E2E_LOCAL=1 required');
@@ -11,25 +12,7 @@ assert.equal(f.apiUrl,'http://127.0.0.1:54321');
 assert.equal(f.baseUrl,'http://127.0.0.1:3000');
 async function signIn(page,role){
  const actor=f.actors[role];
- await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js',
-  route=>route.fulfill({path:'node_modules/@supabase/supabase-js/dist/umd/supabase.js',
-   contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}}));
- await page.addInitScript(({apiUrl,anonKey})=>{
-  window.V4_LOCAL_BACKEND={environment:'local',isolated:true,projectRef:'local',url:apiUrl,publishableKey:anonKey};
- },{apiUrl:f.apiUrl,anonKey:f.anonKey});
- await page.goto('/v2/index.html');
- await page.waitForFunction(()=>Boolean(window.supabase?.createClient),{timeout:20_000});
- await page.evaluate(async ({apiUrl,anonKey,email,password})=>{
-  const client=window.supabase.createClient(apiUrl,anonKey,{
-   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
-  });
-  const {error}=await client.auth.signInWithPassword({email,password});
-  if(error)throw Error('Synthetic sign-in failed: '+error.message);
-  client.auth.stopAutoRefresh?.();
- },{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password});
- await page.reload();
- await expect(page.locator('body')).not.toHaveClass(/login-required/);
- await expect(page.locator('#account-current')).toHaveText(actor.email);
+ await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password});
 }
 async function chooseWorkspace(page,mode){
  const details=page.locator('#workspace-mode-card .workspace-access');

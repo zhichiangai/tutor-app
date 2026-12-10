@@ -1,5 +1,6 @@
 // Real Chromium E2E against disposable localhost Supabase; NO hosted credentials.
 import {test,expect} from '@playwright/test';
+import {signInLocalApp} from './local-auth.mjs';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -18,35 +19,7 @@ function db(query){
 }
 async function login(page,role){
  const actor=f.actors[role];
- // Keep the test self-contained: serve the pinned local UMD bundle instead
- // of requiring a live third-party CDN during each browser test.
- await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js',
-   route=>route.fulfill({path:'node_modules/@supabase/supabase-js/dist/umd/supabase.js',
-    contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}}));
- await page.addInitScript(({apiUrl,anonKey})=>{
-  window.V4_LOCAL_BACKEND={
-   environment:'local',isolated:true,projectRef:'local',
-   url:apiUrl,publishableKey:anonKey
-  };
- },{apiUrl:f.apiUrl,anonKey:f.anonKey});
- await page.goto('/v2/index.html');
- await page.waitForFunction(()=>Boolean(window.supabase?.createClient),{timeout:20_000});
- await page.evaluate(async ({apiUrl,anonKey,email,password})=>{
-  const client=window.supabase.createClient(apiUrl,anonKey,{
-   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
-  });
-  const {error}=await client.auth.signInWithPassword({email,password});
-  if(error)throw Error('Local synthetic login failed: '+error.message);
-  client.auth.stopAutoRefresh?.();
- },{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password});
- // A local synthetic sign-in represents an intentional new Google click.
- // The production UI only releases this lock through its Google button.
- await page.evaluate(()=>localStorage.setItem('tutor_v4_explicit_logout','0'));
- // The real app's existing client will discover the persisted local GoTrue session.
- await page.reload();
- await expect(page.locator('body')).not.toHaveClass(/login-required/);
- await expect(page.locator('#account-current')).toHaveText(actor.email);
- await expect(page.locator('#connection-status')).toContainText('已登入');
+ await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password});
 }
 async function navigate(page,view){
  await page.locator('.side-nav [data-view="'+view+'"]').click();

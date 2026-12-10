@@ -1,0 +1,22 @@
+import {expect} from '@playwright/test';
+
+export async function signInLocalApp(page,{apiUrl,anonKey,email,password}){
+ await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js',
+  route=>route.fulfill({
+   path:'node_modules/@supabase/supabase-js/dist/umd/supabase.js',
+   contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}
+  }));
+ await page.addInitScript(({url,key})=>{
+  window.V4_LOCAL_BACKEND={
+   environment:'local',isolated:true,projectRef:'local',url,publishableKey:key
+  };
+ },{url:apiUrl,key:anonKey});
+ await page.goto('/v2/index.html');
+ await page.waitForFunction(()=>Boolean(window.supabase?.createClient),{timeout:20_000});
+ await expect(page.locator('#email-login-form')).toBeVisible({timeout:20_000});
+ await page.locator('#email-login-email').fill(email);
+ await page.locator('#email-login-password').fill(password);
+ await page.locator('#email-login-submit').click();
+ await expect(page.locator('#account-current')).toHaveText(email,{timeout:90_000});
+ await expect(page.locator('#connection-status')).toContainText('已登入',{timeout:90_000});
+}

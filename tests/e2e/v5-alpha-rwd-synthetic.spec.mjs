@@ -2,6 +2,7 @@
 // This test must never navigate Google or access Production URL/credentials.
 // Report DOM geometry and synthetic screenshot artifacts; no OAuth callback URL output.
 import {test,expect} from '@playwright/test';
+import {signInLocalApp} from './local-auth.mjs';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
@@ -19,40 +20,7 @@ const evidenceDir=fileURLToPath(new URL('./test-results/v4-e2e-artifacts/',impor
 async function localLogin(page,role){
  const actor=fixture.actors[role];
  assert.ok(actor,'Synthetic QA actor missing: '+role);
- await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js',
-  route=>route.fulfill({
-   path:'node_modules/@supabase/supabase-js/dist/umd/supabase.js',
-   contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}
-  }));
- await page.addInitScript(({apiUrl,anonKey})=>{
-  window.V4_LOCAL_BACKEND={
-   environment:'local',isolated:true,projectRef:'local',url:apiUrl,publishableKey:anonKey
-  };
- },{apiUrl:fixture.apiUrl,anonKey:fixture.anonKey});
- await page.goto('/v2/index.html');
- await page.waitForFunction(()=>Boolean(window.supabase?.createClient),{timeout:20_000});
- await page.evaluate(async ({apiUrl,anonKey,email,password})=>{
-  const db=window.supabase.createClient(apiUrl,anonKey,{
-   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
-  });
-  const {error}=await db.auth.signInWithPassword({email,password});
-  if(error)throw Error('Disposable local QA sign-in failed');
-  db.auth.stopAutoRefresh?.();
- },{apiUrl:fixture.apiUrl,anonKey:fixture.anonKey,
-   email:actor.email,password:actor.password});
- await page.evaluate(()=>localStorage.setItem('tutor_v4_explicit_logout','0'));
- await page.reload();
- await expect(page.locator('body')).not.toHaveClass(/login-required/);
- await expect(page.locator('#account-current')).toHaveText(actor.email);
- if(role==='parent'){
-  const current=await page.locator('#role-indicator-text').textContent();
-  if(!current.includes('家長模式')){
-   await page.locator('#role-indicator').click();
-   await page.locator('#role-menu [data-role-choice="parent"]').click();
-   await expect(page.locator('#role-indicator-text')).toContainText('家長模式');
-  }
- }
- if(role==='student')await expect(page.locator('body')).toHaveClass(/student-mode/);
+ await signInLocalApp(page,{apiUrl:fixture.apiUrl,anonKey:fixture.anonKey,email:actor.email,password:actor.password});
 }
 
 async function openReadOnlySection(page,role){
