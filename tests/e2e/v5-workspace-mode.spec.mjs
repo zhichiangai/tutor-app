@@ -12,7 +12,7 @@ assert.equal(f.apiUrl,'http://127.0.0.1:54321');
 assert.equal(f.baseUrl,'http://127.0.0.1:3000');
 async function signIn(page,role){
  const actor=f.actors[role];
- await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password});
+ await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password,role});
 }
 async function chooseWorkspace(page,mode){
  const details=page.locator('#workspace-mode-card .workspace-access');
