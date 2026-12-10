@@ -19,7 +19,7 @@ function db(query){
 }
 async function login(page,role){
  const actor=f.actors[role];
- await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password});
+ await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password,role});
 }
 async function navigate(page,view){
  await page.locator('.side-nav [data-view="'+view+'"]').click();
