@@ -20,3 +20,16 @@ export async function signInLocalApp(page,{apiUrl,anonKey,email,password}){
  await expect(page.locator('#account-current')).toHaveText(email,{timeout:90_000});
  await expect(page.locator('#connection-status')).toContainText('已登入',{timeout:90_000});
 }
+
+export async function openSettings(page){
+ const choices=[
+  page.locator('.mobile-nav .nav-standard[data-view="settings"]').first(),
+  page.locator('.mobile-nav .nav-team[data-team-section="settings"]').first(),
+  page.locator('.side-nav .nav-standard[data-view="settings"]').first(),
+  page.locator('.side-nav .nav-team[data-team-section="settings"]').first()
+ ];
+ for(const choice of choices){
+  if(await choice.isVisible()){await choice.click();break}
+ }
+ await expect(page.locator('#view-settings')).toBeVisible();
+}
