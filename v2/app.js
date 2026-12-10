@@ -325,12 +325,10 @@ function setWorkspaceMode(next){
 function setTeamSection(section){
  if(!isTeamWorkspace()||!TEAM_SECTIONS.has(section)||authPhase!=="ready")return;
  if(state.teamSection!==section){
-  v5TeamUI.clear();v5LearningUI.clear();v5BillingUI.clear();
+  // Team membership/manager metadata is shared by all Team sections and
+  // drives the access-gated navigation. Clear only section-specific records.
+  v5LearningUI.clear();v5BillingUI.clear();
   state.teamSection=section;
-  // Clearing the Team model invalidates the entitlement cache too. Otherwise
-  // returning to Projects/Settings can leave the role scope empty and hide
-  // authorised Team panels until a full page reload.
-  teamAccessLoadedFor="";
  }
  setView("settings");
 }
