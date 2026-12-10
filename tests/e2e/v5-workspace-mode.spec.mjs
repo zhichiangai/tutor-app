@@ -1,7 +1,7 @@
 // V5 personal vs Team mode is a UI preference, not an RLS grant.
 // Uses disposable localhost Auth/PostgREST only. Never contacts Production.
 import {test,expect} from '@playwright/test';
-import {signInLocalApp} from './local-auth.mjs';
+import {signInLocalApp,openSettings} from './local-auth.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 if(process.env.V4_E2E_LOCAL!=='1')throw Error('V4_E2E_LOCAL=1 required');
@@ -33,7 +33,7 @@ test('teacher changes workspace in Settings and V4 personal navigation remains a
  await expect(page.locator('#settings-page-title')).toHaveText('Team 學生與課表');
  await page.locator('.side-nav [data-team-section="billing"]').click();
  await expect(page.locator('#settings-page-title')).toHaveText('Team 帳務');
- await page.locator('#account-action').click();
+ await openSettings(page);
  await expect(page.locator('#settings-page-title')).toHaveText('設定');
  await page.reload();
  await expect(page.locator('body')).toHaveClass(/teacher-team-workspace/);
