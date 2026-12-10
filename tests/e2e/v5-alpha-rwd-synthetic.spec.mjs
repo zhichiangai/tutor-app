@@ -4,6 +4,7 @@
 import {test,expect} from '@playwright/test';
 import {signInLocalApp,openSettings} from './local-auth.mjs';
 import {readFileSync,mkdirSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
@@ -17,6 +18,17 @@ assert.equal(fixture.baseUrl,'http://127.0.0.1:3000');
 const widths=[320,375,390,430,768,1440],height=844;
 const evidenceDir=fileURLToPath(new URL('./test-results/v4-e2e-artifacts/',import.meta.url));
 
+function db(query){
+ return execFileSync('docker',['exec','supabase_db_tutor_v4_isolated','psql',
+  '-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres','-At','-c',query],
+  {encoding:'utf8'}).trim();
+}
+function grantTeamFor(actorId){
+ const workspace=db("select id from public.workspaces where owner_id='"+actorId+"'");
+ assert.match(workspace,/^[a-f0-9-]{36}$/i);
+ db("select tutor_private.v5_admin_grant_entitlement('"+workspace+"','team',0,"+
+  "'CI operator','Synthetic RWD Team entitlement');");
+}
 async function localLogin(page,role){
  const actor=fixture.actors[role];
  assert.ok(actor,'Synthetic QA actor missing: '+role);
@@ -88,6 +100,7 @@ for(const role of ['teacher','parent','student']){
 
 test('synthetic Team settings and project navigation across six viewports',async({page})=>{
  test.setTimeout(150_000);
+ grantTeamFor(fixture.actors.teacher.id);
  await localLogin(page,'teacher');
  await openSettings(page);
  await expect(page.locator('#workspace-mode-card')).toBeVisible();
