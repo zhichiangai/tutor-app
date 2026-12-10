@@ -55,7 +55,9 @@ async function openTeamSection(page,section){
  const mode=page.locator('#workspace-mode-card [data-workspace-mode="team"]');
  await expect(mode).toBeVisible();
  if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
- await page.locator('.side-nav .nav-team[data-team-section="'+section+'"]').click();
+ const nav=page.locator('.side-nav .nav-team[data-team-section="'+section+'"]');
+ await expect(nav).toBeVisible();
+ await nav.click();
 }
 async function selectBillingMonth(page,targetMonth){
  const label=page.locator('#v5-billing-month-label');
