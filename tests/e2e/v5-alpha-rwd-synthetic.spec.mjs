@@ -20,7 +20,7 @@ const evidenceDir=fileURLToPath(new URL('./test-results/v4-e2e-artifacts/',impor
 async function localLogin(page,role){
  const actor=fixture.actors[role];
  assert.ok(actor,'Synthetic QA actor missing: '+role);
- await signInLocalApp(page,{apiUrl:fixture.apiUrl,anonKey:fixture.anonKey,email:actor.email,password:actor.password});
+ await signInLocalApp(page,{apiUrl:fixture.apiUrl,anonKey:fixture.anonKey,email:actor.email,password:actor.password,role:role==='team'?'teacher':role});
 }
 
 async function openReadOnlySection(page,role){
