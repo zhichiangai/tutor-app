@@ -21,7 +21,8 @@ export async function signInLocalApp(page,{apiUrl,anonKey,email,password,role}){
  await expect(page.locator('#connection-status')).toContainText('已登入',{timeout:90_000});
  if(role){
   const label={teacher:'老師模式',parent:'家長模式',student:'學生模式'}[role];
-  if(!label)throw Error('Unsupported synthetic UI role: '+role);
+  // API-only actors such as `stranger` do not have a selectable UI role.
+  if(!label)return;
   const indicator=page.locator('#role-indicator-text');
   if(!(await indicator.innerText()).includes(label)){
    await page.locator('#role-indicator').click();
@@ -41,7 +42,12 @@ export async function openSettings(page){
   page.locator('.side-nav .nav-team[data-team-section="settings"]').first()
  ];
  for(const choice of choices){
-  if(await choice.isVisible()){await choice.click();break}
+  if(!await choice.isVisible())continue;
+  await choice.click();
+  try{
+   await expect(page.locator('#view-settings')).toBeVisible({timeout:2000});
+   return;
+  }catch{}
  }
  await expect(page.locator('#view-settings')).toBeVisible();
 }
