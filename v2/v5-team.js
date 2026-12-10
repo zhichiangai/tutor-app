@@ -219,11 +219,11 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
   });
  }
  async function refresh(){
-  if(!valid()){clear();return}
+  if(!valid()){clear();return false}
   const id=getUser().id,stamp=++generation;
   identity=id;loading=true;ready=false;data=null;error='';render();
   const client=getClient();
-  if(!client){error='尚未連線到授權資料庫';loading=false;render();return}
+  if(!client){error='尚未連線到授權資料庫';loading=false;render();return true}
   try{
    const r=await Promise.all([
     client.rpc('v5_my_plan'),
@@ -235,7 +235,7 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
     client.from('v5_team_manager_transfers')
       .select('id,workspace_id,from_user_id,to_user_id,status').order('created_at')
    ]);
-   if(stamp!==generation||getUser()?.id!==id||!valid())return;
+   if(stamp!==generation||getUser()?.id!==id||!valid())return false;
    const failure=r.find(x=>x.error);
    if(failure){
     ready=false;
@@ -248,11 +248,12 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
     error='';ready=true;
    }
   }catch{
-   if(stamp!==generation||getUser()?.id!==id||!valid())return;
+   if(stamp!==generation||getUser()?.id!==id||!valid())return false;
    ready=false;error=describeV5TeamLoadError(null);data=null;
   }finally{
    if(stamp===generation&&getUser()?.id===id&&valid()){loading=false;render()}
   }
+  return stamp===generation&&getUser()?.id===id&&valid();
  }
  async function perform(fn,success){
   if(writing||!valid())return;
