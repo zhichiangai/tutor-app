@@ -126,6 +126,10 @@ test("Parent can read feedback only while authorized for that student",()=>{
  app.renderParentLearning();
  assert.ok(get("#parent-learning").innerHTML.includes("理解程度提升"));
  assert.ok(get("#parent-learning").innerHTML.includes("4／5"));
+ app.state.childFocus="student-b";app.renderParentLearning();
+ assert.ok(!get("#parent-learning").innerHTML.includes("理解程度提升"));
+ app.state.childFocus="student-a";app.renderParentLearning();
+ assert.ok(get("#parent-learning").innerHTML.includes("理解程度提升"));
  app.state.guardians=[];app.renderParentLearning();
  assert.ok(!get("#parent-learning").innerHTML.includes("理解程度提升"));
 });

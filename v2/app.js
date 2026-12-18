@@ -364,7 +364,7 @@ function journeyActions(){
    select.add(new Option("所有孩子的行程",""));
    for(const c of children)select.add(new Option(c.name,c.id));
    select.value=state.childFocus||"";
-   select.onchange=()=>{state.childFocus=select.value;renderHomeFocus();courseStrip()};
+   select.onchange=()=>{state.childFocus=select.value;renderHomeFocus();renderParentLearning();courseStrip()};
    bar.append(select);
   }
  }
@@ -1595,7 +1595,7 @@ function renderParentLearning(){
  // The parent home now has its own next-class/learning/payment overview.
  $("#parent-learning-home").classList.add("hidden");
  if(!parent)return;
- const ids=new Set(visibleStudents().map(s=>s.id));
+ const ids=new Set(visibleStudents().filter(s=>!state.childFocus||s.id===state.childFocus).map(s=>s.id));
  const lessons=state.lessons.filter(l=>ids.has(l.student_id)&&l.type==="lesson").sort((a,b)=>
   (b.lesson_date+" "+(b.start_time||"")).localeCompare(a.lesson_date+" "+(a.start_time||"")));
  const thisMonth=lessons.filter(l=>sameMonth(l.lesson_date,state.month));
