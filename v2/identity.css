@@ -71,8 +71,7 @@ body[data-tone] .student-calendar-event,body[data-tone] .team-agenda-row{color:v
 #course-strip .journey-teacher,#course-strip .journey-student{border-left:4px solid #b94432;padding:8px 12px;background:#fff4ee;border-radius:6px}
 #course-strip .journey-student{border-color:#176b55;background:#ecf8f1}
 body[data-tone=student] #greeting,#student-today-panel>.page-head,#student-today-content .student-today-welcome{display:none}
-body.journey-parent-empty #home-focus{display:none}
-body.journey-parent-empty #journey-actions:not([hidden])::before{content:"先連結孩子的課程。收到老師邀請後即可查看課表、回饋及付款紀錄。";flex-basis:100%;padding:15px;background:var(--tint);border-radius:14px;line-height:1.6}
+body.journey-parent-empty #home-focus .home-parent-grid,body.journey-parent-empty #home-focus .home-focus-heading-link,body.journey-parent-empty #home-focus .mini-label{display:none}
 @media(max-width:520px){#journey-actions:not([hidden]){gap:6px}#journey-actions button{flex:auto;padding:9px;font-size:.84rem}.journey-tabs{gap:0}#course-strip .journey-tabs button{flex:auto;padding:8px}}
 @media(prefers-reduced-motion:no-preference){#connect-now[open]{animation:journey-in .16s ease-out}@keyframes journey-in{from{opacity:.3;transform:translateY(8px)}}}
 
