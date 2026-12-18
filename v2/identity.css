@@ -1,4 +1,7 @@
 /* Keep brand and status colors separate from identity accents. */
+:root{--accent:#af4031;--tint:#fff0e9}
+body #email-login-submit{background:#af4031;color:#fff}
+body #email-login-submit:hover{background:#913526}
 body[data-tone="teacher"],[data-tone="teacher"]{--accent:#b94432;--tint:#fff0e9}
 [data-tone="student"]{--accent:#245da6;--tint:#eaf3ff}
 [data-tone="parent"]{--accent:#216c55;--tint:#e5f6ed}
@@ -30,7 +33,7 @@ body[data-tone] .student-calendar-event,body[data-tone] .team-agenda-row{color:v
 #first-journey footer{display:flex;justify-content:space-between;align-items:center}
 #first-journey button{padding:12px 20px;border-radius:12px;border:none;cursor:pointer}
 #first-journey .primary-button{background:#ae4434;color:white}
-#first-journey select{width:100%;margin:8px 0 18px}
+#first-journey select{width:100%;margin:8px 0 18px;min-height:46px;border:1px solid #c9c0b5;background:white;border-radius:12px;padding:8px 12px;color:var(--ink);font:inherit}
 #first-journey [hidden]{display:none!important}
 #first-journey [role=alert]{color:#a32d25}
 #first-journey [role=alert]:empty{display:none}
