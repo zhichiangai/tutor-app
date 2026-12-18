@@ -229,7 +229,7 @@ async function inspectTeacherA(page,testInfo,width){
  await expect(page.locator('#v5-learning-lessons')).not.toContainText('RAP12 Foreign English');
  await captureTeamEvidence(page,testInfo,'teacherA',width,'learning','#v5-learning-card');
  await checkMobileNavClearance(page,testInfo,'teacherA',width,'learning','#v5-learning-card');
- await teamSection(page,'billing');
+ await expect(page.locator('[data-team-section=billing]:visible')).toHaveCount(0);
  await expect(page.locator('#v5-billing-card')).toBeHidden();
  // The billing card is forbidden and hidden: document this through the
  // negative assertion, not by capturing an intentionally blank teacher page.

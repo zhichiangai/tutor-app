@@ -44,11 +44,12 @@
       <div class="topbar"><div class="breadcrumb">我的工作空間 <span>/</span> <strong id="breadcrumb-name">今天</strong></div><div class="top-actions"><div class="role-switcher"><button type="button" id="role-indicator" class="role-indicator" aria-haspopup="true" aria-expanded="false" aria-controls="role-menu"><span id="role-indicator-icon" aria-hidden="true">◌</span><span id="role-indicator-text">正在確認登入身分</span><span class="role-chevron" aria-hidden="true">⌄</span></button><div id="role-menu" class="role-menu hidden" role="group" aria-label="選擇目前使用身分"><button type="button" data-role-choice="teacher">老師模式<small>排課、學生與收款</small></button><button type="button" data-role-choice="parent">家長模式<small>孩子的學習、課程與付款</small></button><button type="button" data-role-choice="student">學生模式<small>我的課程與學習回饋</small></button></div></div><span id="connection-status" class="status-pill"><i></i> 正在確認登入身分</span><a class="round-icon hidden" id="system-admin-shortcut" href="./v5-admin.html" title="系統管理" aria-label="系統管理">⌘</a><button class="round-icon" id="ops-inbox" type="button" title="通知與客服" aria-label="通知與客服" hidden>✉</button><button class="round-icon" id="account-action" title="帳號與設定" aria-label="帳號與設定">⚙</button></div></div>
       <div class="content-wrap">
         <section class="greeting" id="greeting"><div><p class="eyebrow">A LITTLE PROGRESS, EVERY DAY <span class="eyebrow-line"></span></p><h1 id="greeting-title">把每一堂課，<em>好好記下來。</em></h1><p id="greeting-copy">從課程到收款，讓重要的小事都有自己的位置。</p></div><button class="primary-button" id="top-add"><span>＋</span> 新增課程</button></section>
+        <div id="journey-actions" hidden></div>
         <section id="course-strip" hidden aria-label="課程速覽"></section>
 
         <div id="workspace-setup" class="card onboarding-card hidden" aria-live="polite">
-          <div><h2>老師可以建立個人家教空間</h2><p class="section-sub">學生和家長不需要建立空間。請到「設定」中的「角色與帳號」選擇模式。若看不到課程，請聯絡老師確認邀請與綁定。切換模式不會取得團隊權限。</p></div>
-          <button type="button" class="primary-button" id="workspace-start">設定我的工作空間</button>
+          <div><h2>第一步，建立你的教室</h2><p class="section-sub">取個教室名稱，再新增第一位學生、安排第一堂課。已有團隊？可以直接進入教學團隊。</p></div>
+          <button type="button" class="primary-button" id="workspace-start">建立我的教室</button>
         </div>
         <div id="parent-teacher-bar" class="card parent-workspace-filter hidden">
           <label for="parent-teacher-select">查看老師的課程</label>
@@ -179,7 +180,7 @@
               <summary>切換個人或已加入的團隊</summary>
               <p class="section-sub">切換工作空間不會改變帳號權限。</p>
               <div class="workspace-mode-options" role="group" aria-label="家教使用模式">
-                <button type="button" class="workspace-mode-choice" data-workspace-mode="personal" aria-pressed="true"><strong>個人家教</strong><small>原 V4 課表、學生、家長與收付款</small></button>
+                <button type="button" class="workspace-mode-choice" data-workspace-mode="personal" aria-pressed="true"><strong>個人家教</strong><small>個人課表、學生、家長與收付款</small></button>
                 <button type="button" class="workspace-mode-choice" data-workspace-mode="team" aria-pressed="false"><strong>Team 團隊</strong><small>多老師、專案課表與團隊帳務</small></button>
               </div>
               <p class="helper-note" id="workspace-mode-message" aria-live="polite">預設使用個人家教模式。</p>
@@ -811,5 +812,6 @@
  <form id="ops-report"><label>問題類型<select id="ops-topic"><option>使用操作</option><option>登入與綁定</option><option>課程與排課</option><option>會員與帳務</option><option>其他</option></select></label><label>回報問題<textarea style="width:100%;min-height:94px" placeholder="請描述遇到的問題，勿填寫學生個資、密碼或付款資料。" required minlength="3" maxlength="800"></textarea></label>
  <p id="ops-hint" role="status"></p><button class="primary-button">送出問題</button></form>
 </dialog>
+<dialog id="connect-now" aria-label="師生連結"></dialog>
 </body>
 </html>

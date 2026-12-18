@@ -40,7 +40,15 @@ try{
     await Promise.all([page.waitForResponse(r=>r.url().includes("/rest/v1/profiles")&&r.request().method()==="PATCH"&&r.request().postDataJSON().last_role==="teacher"&&r.ok()),page.locator('[data-role-choice="teacher"]').click()]);
     await expect(page.locator('body')).toHaveAttribute('data-tone','teacher');
    }
+   if(!first&&values.join()==='parent'){
+    await expect(page.locator('#home-focus')).toBeHidden();
+    await page.getByText('連結孩子・接受邀請').click();
+    await expect(page.locator('#guardian-invite-card')).toBeVisible();
+   }
    if(!first&&values.join()==='student'){
+    await page.getByText('＋ 連結老師').click();
+    await expect(page.locator('#connect-now textarea')).toHaveValue(new RegExp('@local[.]invalid'));
+    await page.locator('.connect-close').click();
     await page.locator('#ops-inbox').click();
     await expect(page.locator('#ops-hint')).toContainText('每小時');
     await page.locator('#ops-report textarea').fill('synthetic support question');
@@ -69,6 +77,12 @@ try{
     await expect(page.locator('#record-modal')).toBeHidden();
     await page.locator('.side-nav [data-view="home"]').click();
     await expect(page.locator('#course-strip')).toContainText('QA lesson');
+    await page.locator('#journey-actions').getByText('邀請學生或家長').click();
+    await page.locator('#connect-now select').selectOption({index:1});
+    await page.locator('#connect-now input').fill('invalid');
+    await page.getByText('建立站內邀請').click();
+    await expect(page.locator('#connect-now [role=status]')).toContainText('信箱');
+    await page.locator('.connect-close').click();
     console.log('teacher setup to first lesson PASS');
    }
    await page.close();

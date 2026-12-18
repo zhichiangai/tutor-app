@@ -59,7 +59,7 @@ export function createV5TeamStudentAuthUI({
   const id=getUser().id,stamp=++generation;
   // Fail closed during refetch: do not leave an earlier account's or a
   // freshly revoked student's lesson cards visible while RPCs are in flight.
-  owner=id;loading=true;error='';onCourses?.([]);
+  owner=id;loading=true;error='';onCourses?.([],true);
   invitations=[];links=[];lessons=[];manager={students:[],pending:[],links:[]};
   render();
   try{
@@ -82,7 +82,7 @@ export function createV5TeamStudentAuthUI({
    supported=!missing(failure);
    error=supported?'Team 學生資料暫時無法讀取，請重新整理後再試':'';
   }finally{
-   if(unchanged(id,stamp)){loading=false;render();onCourses?.(lessons)}
+   if(unchanged(id,stamp)){loading=false;render();onCourses?.(lessons,false,error)}
   }
  }
  const addItem=(parent,header,detail,action,label,id)=>{

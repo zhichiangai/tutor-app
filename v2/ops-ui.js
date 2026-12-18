@@ -39,7 +39,8 @@ const workspaceName=id=>esc(ws(id)?.workspace_name||short(id));
 const account=id=>data.accounts.find(x=>x.id===id);
 const person=u=>esc(u?.tester?'測試 '+u.tester+' · '+u.code:u?.code||'其他範圍');
 const userRoles=u=>[...new Set([...(u.roles||[]),...(data.workspaces.some(w=>w.team&&w.manager===u.id)?['manager']:[])])];
-const roleText=u=>userRoles(u).map(k=>roles[k]||'其他').join('、')||'未設定';
+const roleText=u=>(userRoles(u).map(k=>roles[k]||'其他').join('、')||'未設定')+(u.configured===false?'（尚未確認）':'');
+const connections=u=>[u.learning?.length&&'學生已綁定',u.family?.length&&'家長已綁定',u.roster?.length&&'團隊成員',u.pending&&'有待接受邀請'].filter(Boolean).join('、')||'無已知綁定';
 const due=w=>w.expires&&Date.parse(w.expires)>=Date.now()&&Date.parse(w.expires)<=Date.now()+604800000;
 const recent=(x,n=30)=>x&&Date.parse(x)>=Date.now()-86400000*n;
 const pending=t=>t.stage!=='done';
@@ -83,12 +84,12 @@ function choose(id){
 }
 function users(){
  const q=$('lookup').value.trim().toLowerCase(),r=$('roleFilter').value,f=$('userFilter').value;
- const filtered=data.accounts.filter(u=>(!r||userRoles(u).includes(r))&&(!f||({verified:u.verified,pending:!u.verified,new:recent(u.joined),recent:recent(u.last_seen),paused:u.paused})[f])&&
+ const filtered=data.accounts.filter(u=>(!r||userRoles(u).includes(r)||({learning:u.learning?.length,family:u.family?.length,unconfirmed:u.configured===false,dual:u.roles?.includes("teacher")&&u.roles?.includes("student"),invited:u.pending>0})[r])&&(!f||({verified:u.verified,pending:!u.verified,new:recent(u.joined),recent:recent(u.last_seen),paused:u.paused})[f])&&
  (u.code+' '+u.email+(u.tester?' 測試 '+u.tester:'')).toLowerCase().includes(q));
  let count=50;
  const show=()=>{
- $('accounts').innerHTML=muted('符合 '+filtered.length+' 個帳號')+table(['帳號','信箱','身分','狀態','最近登入','操作'],filtered.slice(0,count).map(u=>[
- person(u),esc(u.email),esc(roleText(u)),tag(u.paused?'暫停':u.verified?'已驗證':'待驗證'),date(u.last_seen),action('profile','查看詳情',u.id)]))+
+ $('accounts').innerHTML=muted('符合 '+filtered.length+' 個帳號 · 使用模式由本人選擇，綁定依目前資料範圍顯示。')+table(['帳號','信箱','身分','狀態','最近登入','操作'],filtered.slice(0,count).map(u=>[
+ person(u),esc(u.email),esc(roleText(u))+'<br><small>'+connections(u)+'</small>',tag(u.paused?'暫停':u.verified?'已驗證':'待驗證'),date(u.last_seen),action('profile','查看詳情',u.id)]))+
  (filtered.length>count?'<button id="more">再顯示 50 筆</button>':'');
  if($('more'))$('more').onclick=()=>{count+=50;show()};
  };show();
@@ -98,7 +99,7 @@ function relation(u){
  row('團隊學生邀請','待接受 '+(u.pending||0)+' · 過期 '+(u.expired||0));
 }
 function profile(u){
- drawer('帳號詳情',row(person(u),esc(u.email))+row('身分',esc(roleText(u)))+row('註冊',time(u.joined))+row('最後登入',time(u.last_seen))+
+ drawer('帳號詳情',row(person(u),esc(u.email))+row('使用模式',esc(roleText(u)))+row('綁定狀態',connections(u))+row('註冊',time(u.joined))+row('最後登入',time(u.last_seen))+
  '<h3>關係與授權</h3>'+relation(u)+u.owned.map(id=>row(workspaceName(id),plan(ws(id)?.plan)+' · '+date(ws(id)?.expires))).join('')+
  '<h3>相關工單</h3>'+(data.tickets.filter(t=>t.actor===u.id).map(t=>action('ticket',t.topic+' · '+stages[t.stage],t.id)).join('')||muted('尚無案件'))+
  '<h3>內部備註</h3>'+data.audit.filter(l=>l.target===u.id&&l.event==='note').map(l=>row(date(l.at),esc(l.detail.note))).join('')+

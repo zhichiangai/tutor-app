@@ -16,7 +16,7 @@ try{
    if(path==='api/v5-admin'){
     if(denied)return r.fulfill({status:403,json:{}});
     if(r.request().method()==='POST')return r.fulfill({status:409,json:{}});
-    return r.fulfill({json:{scope:new URL(r.request().url()).searchParams.get('center'),date:'2026-12-18',checked_at:new Date().toISOString(),audit:[],news:[],costs:[],calendar:[],backups:[],users:1000,orders:[],tickets:[],accounts:Array.from({length:1000},(_,i)=>({id:String(i),code:'fixture-'+i,tester:i===2?'A':null,email:'a•••@example.test'})),workspaces:['alpha','beta'].map((name,i)=>({
+    return r.fulfill({json:{scope:new URL(r.request().url()).searchParams.get('center'),date:'2026-12-18',checked_at:new Date().toISOString(),audit:[],news:[],costs:[],calendar:[],backups:[],users:1000,orders:[],tickets:[],accounts:Array.from({length:1000},(_,i)=>({id:String(i),code:'fixture-'+i,roles:i===2?['teacher','student']:[],learning:i===2?['alpha']:[],configured:i!==2,tester:i===2?'A':null,email:'a•••@example.test'})),workspaces:['alpha','beta'].map((name,i)=>({
      workspace_id:name,workspace_name:name,plan:'free',student_used:2+i,student_limit:3,
      teacher_used:1,teacher_limit:1,extra_student_seats:0,qa_deleted_eligible:0
     }))}});
@@ -37,6 +37,12 @@ try{
    console.log(key);
    if(key==='people'){
     await expect(el('accounts').locator('tbody tr')).toHaveCount(50);
+    for(const filter of ['dual','learning','unconfirmed']){
+     await el('roleFilter').selectOption(filter);
+     await expect(el('accounts').locator('tbody tr')).toHaveCount(1);
+     await expect(el('accounts')).toContainText('fixture-2');
+    }
+    await el('roleFilter').selectOption('');
     await el('lookup').fill('測試 A');
     await expect(el('accounts')).toContainText('fixture-2');
     await el('lookup').fill('fixture-999');
