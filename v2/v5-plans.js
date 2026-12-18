@@ -48,8 +48,10 @@ export function createV5PlanUI({getClient,getUser,getRole,isReady}){
    const isCurrent=key===currentPlan;
    const isUpgrade=!isCurrent&&PLAN_RANK[key]>PLAN_RANK[currentPlan||'free'];
    action.textContent=isCurrent?'目前方案':isUpgrade?'升級至'+item.name:'較低方案';
-   action.disabled=!isUpgrade;
-   if(isUpgrade){
+   const closed=globalThis.location?.hostname==='tutor.rapid4grad.com';
+   action.disabled=closed||!isUpgrade;
+   if(closed&&isUpgrade)action.textContent='封閉測試中';
+   if(isUpgrade&&!closed){
     action.setAttribute('data-plan-checkout',key);
     action.setAttribute('aria-label','升級至'+item.name+'，每月'+item.price);
    }
@@ -59,12 +61,12 @@ export function createV5PlanUI({getClient,getUser,getRole,isReady}){
   details.append(options);
   const footer=document.createElement('p');
   footer.className='helper-note';
-  footer.textContent='升級付款由網站安全處理；完成付款後，方案與學生名額會自動更新。';
+  footer.textContent='封閉測試期間不扣款。年繳規劃為 Plus NT$990、Team NT$3,990，尚未開放購買。';
   details.append(footer);
   root.append(details);
  }
  async function startCheckout(planCode){
-  if(checkoutBusy||!['pro','team'].includes(planCode)||!isReady()||
+  if(globalThis.location?.hostname==='tutor.rapid4grad.com'||checkoutBusy||!['pro','team'].includes(planCode)||!isReady()||
     !getUser()?.id||getRole()!=='teacher')return;
   const client=getClient();
   if(!client){checkoutMessage('付款服務尚未準備完成，請稍後再試。');return}

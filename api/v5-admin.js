@@ -97,12 +97,27 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
   if(String(req.url||'').split('?')[1]?.split('&').includes('access=1'))
    return send(res,200,{authorized:true,environment:cfg.environment});
   try{
+   if(String(req.url||'').endsWith('?ops=1')){
+    const [workspaces,ops]=await Promise.all(['v5_admin_snapshot','ops_dashboard'].map(name=>privilegedRpc(fetchImpl,cfg,name,{})));
+    if(!Array.isArray(workspaces)||!ops?.checked_at)throw Error();
+    return send(res,200,{workspaces,ops});
+   }
    const data=await privilegedRpc(fetchImpl,cfg,'v5_admin_snapshot',{});
    return send(res,200,{workspaces:Array.isArray(data)?data:[]});
   }catch{return send(res,503,{error:'operator_database_unavailable'})}
  }
  const input=decodeBody(req.body);
  if(!input)return send(res,400,{error:'invalid_body'});
+ if(['reply','announce'].includes(input.action)){
+  const announcement=input.action==='announce';
+  if(!announcement&&!UUID.test(String(input.id)))return send(res,400,{error:'invalid_ticket'});
+  if(typeof input.body!=='string'||input.body.trim().length<2||input.body.length>(announcement?500:800)||
+     input.confirm!==(announcement?'PUBLISH':'REPLY'))return send(res,400,{error:'invalid_message'});
+  try{
+   await privilegedRpc(fetchImpl,cfg,'ops_manage',{p_actor:caller.id,p_action:input.action,p_data:{body:input.body,id:input.id}});
+   return send(res,200,{ok:true});
+  }catch{return send(res,409,{error:'conflict'})}
+ }
  const id=input.workspace_id;
  if(!UUID.test(String(id||''))||!isSafeReason(input.reason))
   return send(res,400,{error:'invalid_workspace_or_reason'});
@@ -119,6 +134,13 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
   args={p_workspace_id:id,p_plan:input.plan,
     p_extra_students:input.extra_students,p_operator_label:caller.id,
     p_reason:input.reason.trim()};
+  if(input.revision||cfg.environment==='production'){
+   if(!input.revision||!['trial','manual','test','gift','education','credit'].includes(input.kind)||
+    ![0,7,30,90,365].includes(input.days)||(!input.days&&input.kind==='trial'))
+    return send(res,409,{error:'refresh_required'});
+   rpcName='ops_manage';
+   args={p_actor:caller.id,p_action:'access',p_data:input};
+  }
  }else if(input.action==='release_qa'){
   if(!Number.isSafeInteger(input.expected_count)||input.expected_count<1)
    return send(res,400,{error:'invalid_expected_count'});
@@ -127,7 +149,7 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
   args={p_workspace_id:id,p_expected_count:input.expected_count,
     p_operator_user_id:caller.id,p_reason:input.reason.trim()};
  }else return send(res,400,{error:'invalid_action'});
- if(input.confirm!==phrase&&input.confirm!==legacyPhrase)
+ if(input.confirm!==phrase&&(!legacyPhrase||input.confirm!==legacyPhrase))
    return send(res,400,{error:'confirmation_mismatch'});
  try{
   const data=await privilegedRpc(fetchImpl,cfg,rpcName,args);
