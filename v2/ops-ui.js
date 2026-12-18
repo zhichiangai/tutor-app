@@ -47,7 +47,7 @@ export function renderOps(data,spaces,metric,mutate){
  const failed=orders.filter(o=>['failed','cancel_pending'].includes(o.status)).length;
  const mrr=active.reduce((sum,o)=>sum+o.amount_twd,0);
  $('rail').hidden=false;
- $('pulse').replaceChildren(metric('註冊帳號',data.users??'—'),metric('30 天內登入',data.recent??'—'),metric('今日課程紀錄',data.today??'—'),metric('教學團隊',data.teams??'—'));
+ $('pulse').replaceChildren(metric('非測試帳號',data.users??'—'),metric('30 天內登入',data.recent??'—'),metric('今日課程紀錄',data.today??'—'),metric('教學團隊',data.teams??'—'));
  $('distribution').replaceChildren(node('h2','方案分布'),node('small','含贈送與試用，非付費人數'));
  for(const key of ['free','pro','team']){
   const n=spaces.filter(w=>w.plan===key).length;
@@ -58,14 +58,14 @@ export function renderOps(data,spaces,metric,mutate){
  row(link('七日內授權到期','spaces'),spaces.filter(w=>w.expires&&Date.parse(w.expires)<=Date.now()+604800000).length),row(link('查看系統狀態 →','health')));
  $('lookup').oninput=()=>{
   const q=$('lookup').value.trim().toLowerCase();
-  const found=accounts.filter(x=>(x.code+' '+x.email).toLowerCase().includes(q));
+  const found=accounts.filter(x=>(x.code+' '+x.email+(x.tester?' 測試 '+x.tester:'')).toLowerCase().includes(q));
   let count=0;
   const more=node('button','繼續顯示');
   function next(){
    more.remove();
    for(const x of found.slice(count,count+50)){
     const roles=(x.roles||'').split(', ').map(k=>({owner:'擁有者',admin:'管理者',teacher:'老師',student:'學生',parent:'家長'})[k]||k).join('、');
-    $('accounts').append(row(x.code,x.email,x.verified?'已驗證':'未驗證',roles||'未加入空間',x.last_seen||'尚未登入'));
+    $('accounts').append(row(x.tester?'測試 '+x.tester+' · '+x.code:x.code,x.email,x.verified?'已驗證':'未驗證',roles||'未加入空間',x.last_seen||'尚未登入'));
    }
    count+=50;
    if(count<found.length)$('accounts').append(more);

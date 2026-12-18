@@ -30,6 +30,12 @@ begin
  (select created_at from tutor_private.ops_backup order by created_at desc offset 7);
 end;$$;
 revoke all on function tutor_private.ops_snapshot() from public,anon,authenticated,service_role;
+create table tutor_private.ops_testers(
+ user_id uuid primary key references auth.users on delete cascade,
+ label text not null unique check(label ~ '^[A-H]$')
+);
+alter table tutor_private.ops_testers enable row level security;
+revoke all on tutor_private.ops_testers from public,anon,authenticated,service_role;
 -- Closed beta. No browser or authenticated RPC may initiate recurring payments.
 revoke execute on function public.v57_start_plan_checkout(text) from public,anon,authenticated;
 create table tutor_private.ops_access(
@@ -118,12 +124,12 @@ revoke all on function tutor_private.ops_expire() from public,anon,authenticated
 
 create function public.ops_dashboard() returns jsonb language sql security definer set search_path='' as $$
 select jsonb_build_object(
- 'users',(select count(*) from auth.users where deleted_at is null),
- 'recent',(select count(*) from auth.users where deleted_at is null and last_sign_in_at>=now()-interval '30 days'),
+ 'users',(select count(*) from auth.users where deleted_at is null and id not in (select user_id from tutor_private.ops_testers)),
+ 'recent',(select count(*) from auth.users where deleted_at is null and id not in (select user_id from tutor_private.ops_testers) and last_sign_in_at>=now()-interval '30 days'),
  'teams',(select count(*) from public.v5_teams),
  'today',(select count(*) from public.lesson_records where lesson_date=(now() at time zone 'Asia/Taipei')::date and type in ('lesson','planned'))+
  (select count(*) from public.v5_team_lessons where (lesson_start at time zone 'Asia/Taipei')::date=(now() at time zone 'Asia/Taipei')::date and status<>'cancelled'),
- 'accounts',coalesce((select jsonb_agg(x) from (select left(u.id::text,8) code,
+ 'accounts',coalesce((select jsonb_agg(x) from (select left(u.id::text,8) code,(select label from tutor_private.ops_testers where user_id=u.id) tester,
  left(u.email,1)||'•••@'||split_part(u.email,'@',2) email,u.email_confirmed_at is not null verified,
  (u.last_sign_in_at at time zone 'Asia/Taipei')::date last_seen,
  (select string_agg(distinct m.role::text,', ') from public.workspace_members m where m.user_id=u.id) roles
@@ -131,7 +137,7 @@ select jsonb_build_object(
  'access',coalesce((select jsonb_object_agg(e.workspace_id,jsonb_build_object('kind',a.kind,'expires',a.expires_at,'revision',e.updated_at))
  from public.v5_workspace_entitlements e left join tutor_private.ops_access a using(workspace_id)),'{}'),
  'orders',coalesce((select jsonb_agg(x) from (select left(s.merchant_trade_no,8) code,s.status,s.plan_code,s.amount_twd,s.created_at,
- s.last_payment_at from tutor_private.v57_ecpay_subscriptions s order by created_at desc)x),'[]'),
+ s.last_payment_at from tutor_private.v57_ecpay_subscriptions s where not exists(select from tutor_private.ops_testers t where t.user_id=s.owner_id) order by created_at desc)x),'[]'),
  'tickets',coalesce((select jsonb_agg(x) from (select id,body,reply,created_at,answered_at from tutor_private.ops_support
  order by answered_at nulls first,created_at desc limit 100)x),'[]'),
  'audit',coalesce((select jsonb_agg(x) from (select created_at,left(workspace_id::text,8) code,before_plan,after_plan,before_extra_students,after_extra_students,

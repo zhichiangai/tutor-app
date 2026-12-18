@@ -14,7 +14,7 @@ try{
    if(path==='api/v5-admin'){
     if(denied)return r.fulfill({status:403,json:{}});
     if(r.request().method()==='POST')return r.fulfill({status:409,json:{}});
-    return r.fulfill({json:{ops:{users:1000,orders:[],tickets:[],accounts:Array.from({length:1000},(_,i)=>({code:'fixture-'+i,email:'a•••@example.test'}))},workspaces:['alpha','beta'].map((name,i)=>({
+    return r.fulfill({json:{ops:{users:1000,orders:[],tickets:[],accounts:Array.from({length:1000},(_,i)=>({code:'fixture-'+i,tester:i===2?'A':null,email:'a•••@example.test'}))},workspaces:['alpha','beta'].map((name,i)=>({
      workspace_id:name,workspace_name:name,plan:'free',student_used:2+i,student_limit:3,
      teacher_used:1,teacher_limit:1,extra_student_seats:0,qa_deleted_eligible:0
     }))}});
@@ -25,7 +25,7 @@ try{
   await page.goto('https://console-fixture.vercel.app/v5-admin.html');
   const el=id=>page.locator('#'+id);
   await expect(el('console')).toBeVisible();
-  await expect(el('pulse')).toContainText('註冊帳號');
+  await expect(el('pulse')).toContainText('非測試帳號');
   console.log('dashboard-ms',width,Date.now()-start);
   await expect(el('accounts').locator('.row')).toHaveCount(50);
   await expect(el('totals')).not.toContainText('QA');
@@ -34,6 +34,8 @@ try{
    await expect(page.locator('nav a[aria-current]')).toHaveAttribute('href','#'+key);
    await expect(page.locator('body')).toHaveJSProperty('scrollWidth',width);
    if(key==='people'){
+    await el('lookup').fill('測試 A');
+    await expect(el('accounts')).toContainText('fixture-2');
     await el('lookup').fill('fixture-999');
     await expect(el('accounts').locator('.row')).toHaveCount(1);
    }

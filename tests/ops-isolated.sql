@@ -57,7 +57,9 @@ begin
    values(u,s,w,'planned','2027-01-12','10:30','11:30');
   raise exception 'missed reverse conflict';
  exception when exclusion_violation then null;end;
- perform public.ops_dashboard();
+ insert into tutor_private.ops_testers(user_id,label) values(u,'A');
+ if (public.ops_dashboard()->'accounts'->0->>'tester') is distinct from 'A' then raise exception 'QA label';end if;
+ if (public.ops_dashboard()->>'users')::int<>0 then raise exception 'QA count';end if;
 end;$$;
 rollback;
 select 'PASS ops grants, expiry, notices, RLS, overlap';
