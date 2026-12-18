@@ -123,10 +123,10 @@ begin
   from auth.users u left join public.profiles p on u.id=p.id left join tutor_private.ops_testers t on u.id=t.user_id
   where u.deleted_at is null and (p_scope='all' or tutor_private.center_scope(u.id)=p_scope)
  ), spaces as materialized (
-  select w.id,w.owner_id,w.name,w.created_at,e.plan_code,e.updated_at,a.expires_at,a.kind,a.previous_plan,t.id team,
+  select w.id,w.owner_id,w.name,w.created_at,e.plan_code,e.updated_at,a.expires_at,a.kind,a.previous_plan,t.id team,g.manager_user_id manager,
   tutor_private.center_space(w.id) area
   from public.workspaces w join public.v5_workspace_entitlements e on w.id=e.workspace_id
-  left join tutor_private.ops_access a on a.workspace_id=w.id left join public.v5_teams t on t.anchor_workspace_id=w.id
+  left join tutor_private.ops_access a on a.workspace_id=w.id left join public.v5_teams t on t.anchor_workspace_id=w.id left join public.v5_team_governance g on g.workspace_id=w.id
   where p_scope='all' or tutor_private.center_space(w.id)=p_scope
  ), courses as (
   select l.lesson_date d,l.type state,l.owner_id teacher,false virtual from public.lesson_records l join spaces s on s.id=l.workspace_id
@@ -158,7 +158,7 @@ begin
     u.roles_configured configured,u.last_role,u.paused,
     array(select id from spaces w where w.owner_id=u.id) owned,
     array(select distinct s.id from spaces s join public.v5_team_roster m on m.workspace_id=s.id where m.user_id=u.id) roster,
-    array(select distinct s.id from spaces s join public.student_links l on l.teacher_id=s.owner_id where l.user_id=u.id
+    array(select distinct s.id from spaces s join public.students st on st.workspace_id=s.id join public.student_links l on l.student_id=st.id where l.user_id=u.id and (p_scope<>'live' or not st.is_qa)
       union select s.id from spaces s join tutor_private.v5_team_student_auth_links l on l.team_id=s.team where l.auth_user_id=u.id and l.revoked_at is null) learning,
     array(select distinct s.id from spaces s join public.student_guardians g on g.workspace_id=s.id where g.guardian_id=u.id) family,
     (select count(*) from tutor_private.v5_team_student_auth_invitations i join spaces s on s.team=i.team_id where lower(i.recipient_email)=lower(u.email) and revoked_at is null and accepted_at is null and i.expires_at>now()) pending,
@@ -180,7 +180,7 @@ begin
  'accounts',coalesce((select jsonb_agg(a order by joined desc) from accounts a),'[]'),
  'calendar',coalesce((select jsonb_agg(d order by d.d) from daily d),'[]'),
  'workspaces',coalesce((select jsonb_agg(v||jsonb_build_object('owner',s.owner_id,'kind',s.kind,'expires',s.expires_at,'revision',s.updated_at,'area',s.area,
- 'team',s.team,'prior',s.previous_plan,'created',s.created_at,'projects',(select count(*) from public.v5_team_projects p where p.workspace_id=s.id and p.status='active')))
+ 'team',s.team,'manager',s.manager,'prior',s.previous_plan,'created',s.created_at,'projects',(select count(*) from public.v5_team_projects p where p.workspace_id=s.id and p.status='active')))
  from jsonb_array_elements(public.v5_admin_snapshot()) v join spaces s on s.id=(v->>'workspace_id')::uuid),'[]'),
  'orders',coalesce((select jsonb_agg(o) from (select left(b.merchant_trade_no,8) code,b.workspace_id,b.plan_code,b.amount_twd,b.status,b.created_at,b.last_payment_at
  from tutor_private.v57_ecpay_subscriptions b join spaces s on s.id=b.workspace_id where p_scope='all' or tutor_private.center_scope(b.owner_id)=p_scope order by b.created_at desc)o),'[]'),

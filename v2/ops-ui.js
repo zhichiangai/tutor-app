@@ -38,7 +38,7 @@ const ws=id=>data.workspaces.find(x=>x.workspace_id===id);
 const workspaceName=id=>esc(ws(id)?.workspace_name||short(id));
 const account=id=>data.accounts.find(x=>x.id===id);
 const person=u=>esc(u?.tester?'測試 '+u.tester+' · '+u.code:u?.code||'其他範圍');
-const userRoles=u=>[...new Set([...(u.roles||[]),...(data.workspaces.some(w=>w.team&&w.owner===u.id)?['manager']:[])])];
+const userRoles=u=>[...new Set([...(u.roles||[]),...(data.workspaces.some(w=>w.team&&w.manager===u.id)?['manager']:[])])];
 const roleText=u=>userRoles(u).map(k=>roles[k]||'其他').join('、')||'未設定';
 const due=w=>w.expires&&Date.parse(w.expires)>=Date.now()&&Date.parse(w.expires)<=Date.now()+604800000;
 const recent=(x,n=30)=>x&&Date.parse(x)>=Date.now()-86400000*n;
@@ -135,7 +135,7 @@ function days(n){
 }
 function chart(rows,k){
  const max=Math.max(1,...rows.map(x=>x[k]));
- return '<div class="chart" role="img" aria-label="最高單日 '+max+'">'+rows.map(x=>'<i title="'+esc(x.d)+' · '+x[k]+'" style="height:'+Math.max(2,Math.round(x[k]*100/max))+'%;opacity:'+(x[k]?1:0.15)+'"></i>').join('')+'</div>'+row(rows[0].d+' 起', '最高單日 '+Math.max(...rows.map(x=>x[k]))+' · 今天');
+ return '<div class="chart" role="img" aria-label="最高單日 '+Math.max(...rows.map(x=>x[k]))+'">'+rows.map(x=>'<i title="'+esc(x.d)+' · '+x[k]+'" style="height:'+Math.max(2,Math.round(x[k]*100/max))+'%;opacity:'+(x[k]?1:0.15)+'"></i>').join('')+'</div>'+row(rows[0].d+' 起', '最高單日 '+Math.max(...rows.map(x=>x[k]))+' · 今天');
 }
 function home(){
  const u=data.accounts,w=data.workspaces,t=days(2),today=t.at(-1);
@@ -235,7 +235,7 @@ function content(k,q){
  switch(k){
   case 'home':return home();
   case 'growth':case 'courses':return analysis(k,q);
-  case 'teams':return panel('團隊與教學專案',table(['團隊','擁有者','進行中專案','老師席次','學生名額','查看'],w.filter(x=>x.team).map(x=>[esc(x.workspace_name),person(account(x.owner)),x.projects,x.teacher_used+'/'+x.teacher_limit,x.student_used+'/'+x.student_limit,go('spaces','詳情','id='+x.workspace_id)])));
+  case 'teams':return panel('團隊與教學專案',table(['團隊','現任主管','進行中專案','老師席次','學生名額','查看'],w.filter(x=>x.team).map(x=>[esc(x.workspace_name),x.manager?person(account(x.manager)):'未指定',x.projects,x.teacher_used+'/'+x.teacher_limit,x.student_used+'/'+x.student_limit,go('spaces','詳情','id='+x.workspace_id)])));
   case 'links':return panel('帳號關係圖',muted('選擇帳號，查看它如何連到教學空間與團隊。邀請數僅含團隊學生邀請。')+
    '<label>帳號<select id="rel">'+options(Object.fromEntries(users.map(u=>[u.id,(u.tester?'測試 '+u.tester+' · ':'')+u.code+' · '+u.email])))+'</select></label><div id="graph"></div>');
   case 'plans':return panel('現行方案',table(['方案','月費','規劃年費','學生','老師'],[['Free','免費','—',3,1],['Plus','NT$ 99','NT$ 990',20,1],['Team','NT$ 399','NT$ 3,990',100,10]])+
