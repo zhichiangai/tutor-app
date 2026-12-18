@@ -1,0 +1,21 @@
+name: 好好上課正式站健康檢查
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: 檢查網站、登入、資料庫與最近備份
+        run: |
+          set -euo pipefail
+          origin=https://tutor.rapid4grad.com
+          curl -fsS --max-time 15 --retry 2 "$origin/v2/index.html" -o "$RUNNER_TEMP/home.html"
+          grep -q '好好上課' "$RUNNER_TEMP/home.html"
+          test "$(curl -fsS --max-time 15 --retry 2 "$origin/api/center-health")" = ready
+          test "$(curl -sS --max-time 15 "$origin/api/ecpay-checkout")" = '{"error":"closed_beta"}'
+          test "$(curl -sS --max-time 15 "$origin/api/ecpay-notify")" = '0|DISABLED'
+          test "$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "$origin/api/v5-admin?center=live")" = 401

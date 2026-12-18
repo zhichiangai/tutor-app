@@ -927,7 +927,7 @@ function syncInbox(user){
   form.querySelector('button').disabled=true;
   hint.textContent=message?"正在送出…":"正在讀取…";
   try{
-   const {data,error}=await client.rpc("ops_inbox",{p_message:message});
+   const {data,error}=await client.rpc("center_inbox",{p_body:message,p_topic:$("#ops-topic").value,p_context:String(state.view).slice(0,40)+" ／ "+(innerWidth<768?"手機版":"電腦版")});
    if(uid!==inboxSession||n!==run)return;
    if(error||!data)throw Error();
    list.replaceChildren();
@@ -936,8 +936,17 @@ function syncInbox(user){
     label.textContent=title;text.textContent=body;text.style.overflowWrap="anywhere";list.append(label,text);
    };
    if(data.expiry)add("授權到期提醒",new Date(data.expiry).toLocaleDateString("zh-TW"));
-   for(const a of data.news)add("平台公告",a.body);
-   for(const a of data.messages)add(new Date(a.created_at).toLocaleDateString("zh-TW")+" · "+(a.reply?"已回覆":"待回覆"),a.body+(a.reply?" ／ 客服回覆："+a.reply:""));
+   for(const a of data.news){
+    add(a.title||"平台公告",a.body);
+    if(!a.seen){
+     const mark=document.createElement("button");mark.type="button";mark.textContent="標為已讀";
+     mark.onclick=async()=>{if(inboxSession!==uid)return;mark.disabled=true;
+      const result=await client.rpc("center_inbox",{p_seen:a.id});
+      if(!result.error)mark.remove();else mark.disabled=false;};
+     list.append(mark);
+    }
+   }
+   for(const a of data.messages)add(new Date(a.created_at).toLocaleDateString("zh-TW")+" · "+({working:"處理中",open:"待處理",waiting:"等待補充",done:"已結案"}[a.stage]||"待回覆"),a.body+(a.reply?" ／ 客服回覆："+a.reply:""));
    if(!list.children.length)add("暫無通知","客服回覆會出現在這裡。");
    if(message)form.reset();
    hint.textContent=message?"已送出，請在這裡查看回覆。":"每小時最多送出五則。";
