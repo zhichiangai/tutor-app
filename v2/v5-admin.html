@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <meta name="robots" content="noindex,nofollow,noarchive">
- <title>V5.1 內部管理｜好好上課</title>
+ <title>系統管理｜好好上課</title>
  <style>
  :root{color-scheme:light;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif;color:#172b35;background:#f5f7fa}
  *{box-sizing:border-box}body{margin:0;line-height:1.55}
@@ -31,31 +31,75 @@
  .alert{color:#9a3e2e}
  .hidden{display:none!important}
  @media(max-width:700px){.grid{grid-template-columns:1fr}.summary{grid-template-columns:1fr}h1{font-size:1.45rem}}
+ #overview{grid-column:1/-1;background:#173b41;color:white}
+ #overview .summary{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
+ #overview .metric{background:#ffffff12}
+ #overview b{font-size:1.7rem}
+ #overview p{color:#c2dfda;font-size:.9rem}
+ #usage-note{font-weight:700;color:#924128}
+ input,select,textarea,label{min-width:0}
  </style>
+<link rel="stylesheet" href="./ops.css">
 </head>
 <body>
- <main class="wrap">
-  <header><div><div class="eyebrow">好好上課 / V5.1 INTERNAL</div><h1>方案與測試名額管理</h1>
-   <p class="muted">僅限系統管理者。可查看方案與使用量，並核對後調整方案。</p></div>
-   <div class="toolbar"><a href="./index.html">返回好好上課</a><button id="reload" class="secondary" type="button">重新整理</button></div>
+ <aside>
+   <div class="brand">✳　好好上課</div><small>平台管理中心</small>
+   <nav aria-label="系統管理" id="rail" hidden>
+    <a href="#home">▦　營運總覽</a><a href="#people">◎　使用者</a>
+    <a href="#spaces">◇　工作空間</a><a href="#finance">▥　訂閱與財務</a>
+    <a href="#support">◌　客服與公告</a><a href="#health">◉　系統健康</a>
+    <a href="#audit">≡　授權紀錄</a><a href="#tools">⚙　進階維護</a>
+   </nav>
+   <a href="./index.html" class="back">←　返回好好上課</a>
+  </aside>
+  <main class="wrap">
+  <header><div><div class="eyebrow">系統管理　 /　封閉測試</div><h1>營運總覽</h1>
+   <p class="muted">正式扣款已關閉 · 僅限授權管理員</p></div>
+   <div class="toolbar"><button id="reload" class="secondary" type="button">重新整理</button></div>
   </header>
   <p id="status" role="status" aria-live="polite">正在核對安全環境及登入狀態…</p>
   <div id="console" class="grid hidden">
-   <section class="panel">
+   <section data-page="home" class="wide" id="pulse"></section>
+   <section data-page="home" class="panel" id="overview">
+    <h2>全站名額使用情形</h2>
+    <div id="totals" class="summary"></div>
+    <p id="stamp"></p>
+    <p>個人方案按學生名額計算，Team 取學生與老師使用率較高者。各空間分開計算，同一人可能占用多個席次。</p>
+   </section>
+   <section data-page="home" class="panel" id="distribution"></section>
+   <section data-page="home" class="panel" id="tasks"></section>
+   <section data-page="people" class="panel wide"><h2>使用者查詢</h2>
+    <label>搜尋遮罩信箱或帳號代碼<input id="lookup" type="search"></label><div id="accounts"></div></section>
+   <section data-page="finance" class="wide" id="money"></section>
+   <section data-page="health" class="panel wide" id="health-data"></section>
+   <section data-page="audit" class="panel wide" id="history"></section>
+   <section data-page="support" class="panel wide"><h2>客服信箱</h2><div id="tickets"></div></section>
+   <section data-page="support" class="panel wide"><h2>全站公告</h2><div id="news"></div>
+    <form id="notice"><label>公告內容（刊登七天）<textarea required minlength="2" maxlength="500"></textarea></label>
+    <button>發布公告</button></form></section>
+   <section data-page="spaces tools" class="panel">
     <h2>工作空間與使用量</h2>
     <p class="muted">所有數字均由伺服器提供，只計算目前使用中的學生。</p>
     <label>搜尋工作空間
-     <input id="workspace-search" type="search" placeholder="輸入工作空間名稱" autocomplete="off">
+     <input id="workspace-search" type="search" placeholder="輸入名稱或識別碼" autocomplete="off">
     </label>
+    <div class="summary">
+     <label>方案篩選<select id="filter-plan"><option value="">所有方案</option><option value="free">Free</option><option value="pro">Plus</option><option value="team">Team</option></select></label>
+     <label>使用狀況<select id="filter-usage"><option value="">全部狀況</option><option value="full">已額滿或超額</option><option value="near">八成至未滿</option><option value="ok">未達八成</option><option value="unknown">待核對</option><option value="qa">可釋放測試名額</option></select></label>
+    </div>
+    <p id="matches" role="status"></p>
     <label>選擇工作空間
      <select id="workspace"><option value="">尚未載入</option></select>
     </label>
-    <div id="current-plan" class="summary" aria-live="polite"></div>
+    <p id="usage-note"></p><div id="current-plan" class="summary" aria-live="polite"></div>
    </section>
-   <section class="panel">
+   <section data-page="spaces" class="panel">
     <h2>方案授權</h2>
     <p class="muted">不會產生訂閱扣款。每次修改都留下操作紀錄。</p>
     <form id="grant-form">
+     <label>授權類別<select id="grant-kind"><option value="manual">手動授權</option><option value="trial">免費試用</option><option value="test">內部測試</option><option value="gift">特別贈送</option><option value="education">教育合作</option><option value="credit">補償授權</option></select></label>
+     <label>有效期限<select id="duration"><option value="7">7 天</option><option value="30">30 天</option><option value="90">90 天</option><option value="365">365 天</option><option value="0">永久</option></select></label>
+     <p>限期授權到期後還原原方案，保留既有學生。</p>
      <label>會員方案
       <select id="plan" required>
        <option value="free">Free｜3 位使用中學生、1 位老師</option>
@@ -64,28 +108,28 @@
       </select>
      </label>
      <label>額外學生名額<input id="extra" type="number" min="0" max="100000" step="1" value="0" required></label>
-     <label>授權理由（至少 10 字）<textarea id="grant-reason" maxlength="500" required placeholder="例：內部 V5.1 測試授權，不產生付款"></textarea></label>
+     <label>授權理由（至少 10 字）<textarea id="grant-reason" minlength="10" maxlength="500" required placeholder="例：內部 V5.1 測試授權，不產生付款"></textarea></label>
      <p class="muted">輸入以下完整確認文字，才能套用：</p>
      <div id="grant-phrase" class="confirm"></div>
      <label>確認文字<input id="grant-confirm" autocomplete="off" spellcheck="false" required></label>
      <button type="submit">套用方案與記錄稽核</button>
     </form>
    </section>
-   <section class="panel">
-    <h2>釋放已刪除 QA 名額</h2>
-    <p class="muted">只釋放「建立時已標記 QA」且「學生紀錄已不存在」的名額。絕不刪除有效學生、課程、付款或 Auth。</p>
+   <section data-page="tools" class="panel">
+    <h2>歷史測試名額清理</h2>
+    <p class="muted">不增加目前可用名額。只釋放「建立時已標記 QA」且「學生紀錄已不存在」的名額。絕不刪除有效學生、課程、付款或 Auth。</p>
     <form id="qa-form">
      <label>本次預期可釋放數量<input id="qa-count" type="number" min="1" readonly required></label>
-     <label>清理理由（至少 10 字）<textarea id="qa-reason" maxlength="500" required placeholder="例：隔離測試完成後釋放已刪除 QA 學生名額"></textarea></label>
+     <label>清理理由（至少 10 字）<textarea id="qa-reason" minlength="10" maxlength="500" required placeholder="例：隔離測試完成後釋放已刪除 QA 學生名額"></textarea></label>
      <p class="muted">請輸入以下完整確認文字：</p>
      <div id="qa-phrase" class="confirm"></div>
      <label>確認文字<input id="qa-confirm" autocomplete="off" spellcheck="false" required></label>
      <button id="qa-submit" type="submit" disabled>釋放 QA 名額並記錄稽核</button>
     </form>
    </section>
-   <section class="panel">
+   <section data-page="tools" class="panel">
     <h2>權限與發布保護</h2>
-    <p>只有授權管理者可以使用此頁的伺服器操作。正式 Production 預設關閉管理 API。</p>
+    <p>只有授權管理者可以使用此頁的伺服器操作。團隊管理員不會自動取得全站權限。</p>
     <p>管理者身分由 Supabase Auth 驗證，另需通過伺服器設定的 UID 白名單。</p>
     <p>所有更改都由伺服器使用受控權限完成，網頁不持有 service_role 密鑰。</p>
    </section>

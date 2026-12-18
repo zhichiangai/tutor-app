@@ -73,5 +73,6 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
   return send(res,200,'1|OK');
  }catch{return send(res,503,'0|ERROR')}
 }
-module.exports=async(req,res)=>handle(req,res);
+// Closed beta: even populated gateway settings must not enable live payment.
+module.exports=async(req,res)=>send(res,503,'0|DISABLED');
 module.exports._test={handle,parseBody,equalMac,cancelPreviousSubscription};

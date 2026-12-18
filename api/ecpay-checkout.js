@@ -74,5 +74,6 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch,now=()=>new Date(
  fields.CheckMacValue=ecpayMac(fields,config.hashKey,config.hashIv);
  return send(res,200,{gateway:gateway,fields:fields});
 }
-module.exports=async(req,res)=>handle(req,res);
+// Closed beta: even populated gateway settings must not enable live payment.
+module.exports=async(req,res)=>send(res,503,{error:'closed_beta'});
 module.exports._test={handle,ecpayMac};

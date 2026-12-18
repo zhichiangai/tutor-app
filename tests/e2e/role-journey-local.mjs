@@ -40,6 +40,15 @@ try{
     await Promise.all([page.waitForResponse(r=>r.url().includes("/rest/v1/profiles")&&r.request().method()==="PATCH"&&r.request().postDataJSON().last_role==="teacher"&&r.ok()),page.locator('[data-role-choice="teacher"]').click()]);
     await expect(page.locator('body')).toHaveAttribute('data-tone','teacher');
    }
+   if(!first&&values.join()==='student'){
+    await page.locator('#ops-inbox').click();
+    await expect(page.locator('#ops-hint')).toContainText('每小時');
+    await page.locator('#ops-report textarea').fill('synthetic support question');
+    await page.locator('#ops-report button').click();
+    await expect(page.locator('#ops-messages')).toContainText('synthetic support question');
+    await page.locator('#ops-dialog [aria-label="關閉通知"]').click();
+    console.log('student inbox PASS');
+   }
    if(!first&&values.join()==='teacher'){
     await page.locator('#workspace-start').click();
     await page.locator('#workspace-name').fill('Synthetic school');

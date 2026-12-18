@@ -41,7 +41,7 @@ test('missing V5 RPC shows read-only Free/Plus/Team prices without claiming curr
   await ui.refresh();
   const text=allText(panel);
   for(const phrase of ['方案後端尚未啟用','目前使用方案及名額尚無法確認',
-   'Free','Plus','Team','NT$99／月','NT$399／月','升級付款由網站安全處理']){
+   'Free','Plus','Team','NT$99／月','NT$399／月','封閉測試期間不扣款']){
    assert.ok(text.includes(phrase),'Missing read-only plan label: '+phrase);
   }
   assert.ok(!text.includes('目前方案：'),'Unavailable backend must not imply an entitlement');

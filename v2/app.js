@@ -832,9 +832,9 @@ function renderPreviewReadOnlyShell(){
  planRoot.replaceChildren();
  if(showPlan){
   const previewPlans=[
-   ["Free","免費","累計學生 3 人 · 老師 1 位"],
-   ["Plus","NT$99／月","累計學生 30 人 · 老師 1 位"],
-   ["Team","NT$399／月","累計學生 100 人 · 老師 10 位"]
+   ["Free","免費","使用中學生 3 人 · 老師 1 位"],
+   ["Plus","NT$99／月","使用中學生 20 人 · 老師 1 位"],
+   ["Team","NT$399／月","使用中學生 100 人 · 老師 10 位"]
   ];
   for(const [name,price,seats] of previewPlans){
    const card=document.createElement("div");
@@ -910,12 +910,50 @@ function canDismissAccountModal(){
  return (authPhase==="ready"&&!!activeUser)||
   (previewBackendUnavailable()&&document.body.classList.contains("preview-readonly"));
 }
+let inboxSession=null;
+function syncInbox(user){
+ const button=$("#ops-inbox"),dialog=$("#ops-dialog");
+ if(typeof HTMLDialogElement==="undefined"||!button||!dialog||typeof dialog.showModal!=="function")return;
+ button.hidden=!user;
+ if(inboxSession===user?.id)return;
+ inboxSession=user?.id;
+ const list=document.getElementById("ops-messages"),form=document.getElementById("ops-report"),hint=document.getElementById("ops-hint");
+ dialog.close();form.reset();list.replaceChildren();hint.textContent="";
+ const uid=user?.id;
+ let run=0;
+ async function load(message=null){
+  if(!uid||uid!==activeUser?.id)return;
+  const n=++run;
+  form.querySelector('button').disabled=true;
+  hint.textContent=message?"正在送出…":"正在讀取…";
+  try{
+   const {data,error}=await client.rpc("ops_inbox",{p_message:message});
+   if(uid!==inboxSession||n!==run)return;
+   if(error||!data)throw Error();
+   list.replaceChildren();
+   const add=(title,body)=>{
+    const label=document.createElement("strong"),text=document.createElement("p");
+    label.textContent=title;text.textContent=body;text.style.overflowWrap="anywhere";list.append(label,text);
+   };
+   if(data.expiry)add("授權到期提醒",new Date(data.expiry).toLocaleDateString("zh-TW"));
+   for(const a of data.news)add("平台公告",a.body);
+   for(const a of data.messages)add(new Date(a.created_at).toLocaleDateString("zh-TW")+" · "+(a.reply?"已回覆":"待回覆"),a.body+(a.reply?" ／ 客服回覆："+a.reply:""));
+   if(!list.children.length)add("暫無通知","客服回覆會出現在這裡。");
+   if(message)form.reset();
+   hint.textContent=message?"已送出，請在這裡查看回覆。":"每小時最多送出五則。";
+  }catch{if(uid===inboxSession&&n===run)hint.textContent="暫時無法確認結果，請稍後重新開啟查看。"}
+  finally{if(uid===inboxSession&&n===run)form.querySelector('button').disabled=false}
+ }
+ button.onclick=()=>{dialog.showModal();void load()};
+ form.onsubmit=e=>{e.preventDefault();const body=form.querySelector('textarea').value.trim();if(body.length>=3)void load(body)};
+}
 function renderAuthUI(){
  const waiting=authPhase==="checking";
  const failed=authPhase==="error";
  const previewUnavailable=previewBackendUnavailable();
  const oauthFailed=!waiting&&!failed&&!!oauthCallbackIssue;
  const identified=authPhase==="ready"&&!!activeUser;
+ syncInbox(identified?activeUser:null);
  $("#login-heading").textContent=waiting?"正在為你準備好好上課":previewUnavailable?
   "預覽環境尚未開放登入":failed?"剛剛沒有成功開啟課程":
   oauthFailed?"Google 登入尚未完成":"歡迎來到好好上課";
