@@ -58,7 +58,21 @@ export function renderOps(data,spaces,metric,mutate){
  row(link('七日內授權到期','spaces'),spaces.filter(w=>w.expires&&Date.parse(w.expires)<=Date.now()+604800000).length),row(link('查看系統狀態 →','health')));
  $('lookup').oninput=()=>{
   const q=$('lookup').value.trim().toLowerCase();
-  list('accounts',accounts.filter(x=>(x.code+' '+x.email).toLowerCase().includes(q)).map(x=>row(x.code,x.email,x.verified?'已驗證':'未驗證',x.roles||'未加入空間',x.last_seen||'尚未登入')),'查無符合的帳號');
+  const found=accounts.filter(x=>(x.code+' '+x.email).toLowerCase().includes(q));
+  let count=0;
+  const more=node('button','繼續顯示');
+  function next(){
+   more.remove();
+   for(const x of found.slice(count,count+50)){
+    const roles=(x.roles||'').split(', ').map(k=>({owner:'擁有者',admin:'管理者',teacher:'老師',student:'學生',parent:'家長'})[k]||k).join('、');
+    $('accounts').append(row(x.code,x.email,x.verified?'已驗證':'未驗證',roles||'未加入空間',x.last_seen||'尚未登入'));
+   }
+   count+=50;
+   if(count<found.length)$('accounts').append(more);
+  }
+  more.onclick=next;
+  $('accounts').replaceChildren(node('small','符合 '+found.length+' 個帳號'));
+  next();
  };
  $('lookup').oninput();
  const cards=node('div',null,'cards');

@@ -14,21 +14,29 @@ try{
    if(path==='api/v5-admin'){
     if(denied)return r.fulfill({status:403,json:{}});
     if(r.request().method()==='POST')return r.fulfill({status:409,json:{}});
-    return r.fulfill({json:{ops:{users:2,orders:[],tickets:[],accounts:[]},workspaces:['alpha','beta'].map((name,i)=>({
+    return r.fulfill({json:{ops:{users:1000,orders:[],tickets:[],accounts:Array.from({length:1000},(_,i)=>({code:'fixture-'+i,email:'a•••@example.test'}))},workspaces:['alpha','beta'].map((name,i)=>({
      workspace_id:name,workspace_name:name,plan:'free',student_used:2+i,student_limit:3,
      teacher_used:1,teacher_limit:1,extra_student_seats:0,qa_deleted_eligible:0
     }))}});
    }
    return r.fulfill({body:'',contentType:'text/javascript'});
   });
+  const start=Date.now();
   await page.goto('https://console-fixture.vercel.app/v5-admin.html');
   const el=id=>page.locator('#'+id);
   await expect(el('console')).toBeVisible();
   await expect(el('pulse')).toContainText('註冊帳號');
+  console.log('dashboard-ms',width,Date.now()-start);
+  await expect(el('accounts').locator('.row')).toHaveCount(50);
+  await expect(el('totals')).not.toContainText('QA');
   for(const key of ['people','finance','support','audit','health','tools','spaces']){
    await page.locator('nav a[href="#'+key+'"]').click();
    await expect(page.locator('nav a[aria-current]')).toHaveAttribute('href','#'+key);
    await expect(page.locator('body')).toHaveJSProperty('scrollWidth',width);
+   if(key==='people'){
+    await el('lookup').fill('fixture-999');
+    await expect(el('accounts').locator('.row')).toHaveCount(1);
+   }
    if(key==='finance'){
     await page.locator('#money summary').click();
     for(const name of ['首次付款','續訂','扣款失敗','重送通知','退還最近款項','取消續訂'])

@@ -42,7 +42,7 @@ function updateView(){
   metric('方案',displayPlan(w.plan)),
   metric('使用中學生',String(w.student_used)+'／'+String(w.student_limit)),
   metric('老師席次',String(w.teacher_used)+'／'+String(w.teacher_limit)),
-  metric('已刪除 QA 可釋放',String(w.qa_deleted_eligible))
+  metric('授權類型',kinds[w.kind]||'既有授權')
  );
  $('duration').querySelector('[value="0"]').disabled=false;
  $('plan').value=w.plan;
@@ -58,8 +58,7 @@ function populate(workspaces){
  const all=state.workspaces;
  const count=k=>all.filter(w=>level(w)===k).length;
  $('totals').replaceChildren(metric('工作空間',all.length),metric('已額滿或超額',count('full')),
-  metric('八成至未滿',count('near')),metric('待核對',count('unknown')),
-  metric('可釋放 QA 名額',all.reduce((n,w)=>n+Number(w.qa_deleted_eligible||0),0)));
+  metric('八成至未滿',count('near')),metric('待核對',count('unknown')));
  $('stamp').textContent=(state.environment==='production'?'正式環境':'隔離預覽')+' · 更新於 '+new Date().toLocaleString('zh-TW');
  renderWorkspaceOptions();
 }
