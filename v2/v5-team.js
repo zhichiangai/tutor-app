@@ -373,5 +373,5 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
    (data.invites||[]).some(i=>i.status==='pending'&&String(i.recipient_email||'').toLowerCase()===email)||
    (data.transfers||[]).some(t=>t.to_user_id===uid&&t.status==='pending');
  }
- return {render,refresh,clear,handleSubmit,handleClick,chooseManagedWorkspace,hasAccess};
+ return {render,refresh,clear,handleSubmit,handleClick,chooseManagedWorkspace,hasAccess,overview:()=>ready?{projects:data.projects.length,members:new Set(data.members.map(x=>x.user_id)).size}:null,isManager:()=>ready&&data?.managed?.some(t=>t.manager_user_id===getUser()?.id)};
 }

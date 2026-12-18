@@ -1,6 +1,6 @@
 // V5.3 Team students, enrollments and shared monthly lessons.
 // Everything is read with current Supabase Auth/JWT; PostgreSQL RLS is authoritative.
-export function createV5LearningUI({getClient,getUser,getRole,isReady,notify}){
+export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onSaved,checkTime}){
  const $=id=>document.getElementById(id);
  const el=(tag,value,cls)=>{
   const x=document.createElement(tag);
@@ -77,10 +77,18 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify}){
   const project=$('v5-learning-project-select');
   project.disabled=!possible.length;
   const studentList=$('v5-learning-students');
+  // Background Team/RLS refreshes can arrive while the manager is editing a
+  // student. Preserve the open editor and any unsaved text across DOM rebuilds.
+  const draftEdits=new Map();
+  studentList.querySelectorAll('details.v5-learning-edit[open]').forEach(details=>{
+   const form=details.querySelector('form[data-v5-learning-edit-student]');
+   const input=form?.querySelector('input[name="display_name"]');
+   if(form&&input)draftEdits.set(form.dataset.v5LearningEditStudent,input.value);
+  });
   studentList.replaceChildren();
   const related=projectStudents();
-  if(!projectId)studentList.append(el('p','請先建立或選擇 Team 專案。','section-sub'));
-  else if(!related.length)studentList.append(el('p','此專案還沒有學生。','section-sub'));
+  if(projectId&&!related.length&&!loading&&ready&&!error)
+   studentList.append(el('p','此專案還沒有學生。','section-sub'));
   for(const s of related){
    const row=el('div',undefined,'v5-learning-row');
    row.append(el('span',s.display_name+(s.is_archived?' · 已封存':'')));
@@ -92,6 +100,10 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify}){
     const label=el('label','學生名稱');
     const input=el('input');
     input.name='display_name';input.value=s.display_name;input.maxLength=100;input.required=true;
+    if(draftEdits.has(s.id)){
+     details.open=true;
+     input.value=draftEdits.get(s.id);
+    }
     label.append(input);
     const save=el('button','儲存名稱','secondary-button');
     save.type='submit';form.append(label,save);details.append(form);
@@ -120,7 +132,9 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify}){
    related.some(s=>!s.is_archived));
   $('v5-learning-lesson-submit').disabled=busy||!canCreateLesson;
   const noData=$('v5-learning-no-project');
-  noData.classList.toggle('hidden',Boolean(projectId));
+  noData.classList.toggle('hidden',Boolean(projectId)||loading||!ready||Boolean(error));
+  noData.textContent=manager?'此 Team 尚未建立可用專案，請先到 Team 團隊與專案建立。':
+   '目前沒有可查看的專案。請聯絡 Team 管理者確認專案指派。';
   $('v5-learning-student-form').querySelector('button[type=submit]').disabled=busy||!manager;
   const availableMonth=new Intl.DateTimeFormat('zh-TW',{year:'numeric',month:'long'}).format(month);
   $('v5-learning-month-label').textContent=availableMonth;
@@ -270,7 +284,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify}){
     const msg=problem.error?.message||'';
     error=/PGRST202|PGRST205|relation .* does not exist|404/i.test(msg)?
      'V5.3 Team 資料庫尚未啟用。':'Team 資料暫時無法讀取，請再試一次。';
-    ready=false;teams=[];projects=[];students=[];enrollments=[];lessons=[];
+    ready=false;teams=[];projects=[];students=[];enrollments=[];lessons=[];managed=[];assignments=[];
    }else{
     [teams,managed,projects,students,enrollments,assignments,lessons]=
      res.map(x=>x.data||[]);
@@ -279,6 +293,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify}){
   }catch{
    if(token!==generation||getUser()?.id!==id||!valid())return;
    error='無法連線 Team 資料，請重新進入設定頁。';ready=false;
+   teams=[];projects=[];students=[];enrollments=[];lessons=[];managed=[];assignments=[];
   }finally{
    if(token===generation&&getUser()?.id===id&&valid()){
     loading=false;render();
@@ -292,7 +307,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify}){
    const result=await fn();
    if(result.error||Array.isArray(result.data)&&result.data.length===0)
     throw result.error||new Error('No rows were changed');
-   notify(message);await refresh();return true;
+   notify(message);await refresh();onSaved?.();return true;
   }catch(err){
    notify('操作未完成，請確認名額、專案指派與權限。');
    return false;
@@ -327,6 +342,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify}){
    if(!subject||subject.length>100||notes.length>1000||
     !Number.isFinite(+startDate)||!Number.isFinite(+endDate)||
     endDate<=startDate)return true;
+   if(checkTime&&!checkTime({teacher_user_id:l.teacher_user_id,lesson_start:startDate,lesson_end:endDate},editLesson))return true;
    await mutation(()=>client.from('v5_team_lessons').update({
     subject,lesson_start:startDate.toISOString(),lesson_end:endDate.toISOString(),notes
    }).eq('id',editLesson).eq('project_id',projectId).select('id'),
@@ -362,6 +378,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify}){
      !Number.isFinite(+startDate)||!Number.isFinite(+endDate)||
      endDate<=startDate)return true;
    const notes=$('v5-learning-lesson-notes').value.trim();
+   if(checkTime&&!checkTime({teacher_user_id,lesson_start:startDate,lesson_end:endDate}))return true;
    const success=await mutation(()=>client.from('v5_team_lessons').insert({
     team_id:teamId,project_id:projectId,student_id,teacher_user_id,
     subject,lesson_start:startDate.toISOString(),lesson_end:endDate.toISOString(),

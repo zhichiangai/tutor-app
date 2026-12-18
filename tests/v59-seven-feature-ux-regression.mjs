@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import {readFileSync} from "node:fs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
-const app=read("v2/app.js"),html=read("v2/index.html"),css=read("v2/style.css");
+const app=read("v2/app.js").replace(/\r\n/g, "\n"),html=read("v2/index.html"),css=read("v2/style.css");
 const adminHtml=read("v2/v5-admin.html"),admin=read("v2/v5-admin-ui.js"),team=read("v2/v5-team.js");
 
 test("admin workspace picker supports search while preserving selectable workspace",()=>{

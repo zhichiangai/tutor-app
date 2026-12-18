@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 const read = file => readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const app=read('v2/app.js');
+const app=read('v2/app.js').replace(/\r\n/g, '\n');
 const config=read('v2/v4-config.js');
 const html=read('v2/index.html');
 const css=read('v2/style.css');

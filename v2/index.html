@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./identity.css">
 </head>
 <body class="auth-pending">
   <div class="auth-loading-screen" role="status" aria-live="polite"><div class="auth-loading-content"><span class="auth-loading-symbol" aria-hidden="true">✳</span><strong>正在確認登入身分</strong><p>正在為你準備課程與學習紀錄。</p></div></div>
@@ -43,9 +44,10 @@
       <div class="topbar"><div class="breadcrumb">我的工作空間 <span>/</span> <strong id="breadcrumb-name">今天</strong></div><div class="top-actions"><div class="role-switcher"><button type="button" id="role-indicator" class="role-indicator" aria-haspopup="true" aria-expanded="false" aria-controls="role-menu"><span id="role-indicator-icon" aria-hidden="true">◌</span><span id="role-indicator-text">正在確認登入身分</span><span class="role-chevron" aria-hidden="true">⌄</span></button><div id="role-menu" class="role-menu hidden" role="group" aria-label="選擇目前使用身分"><button type="button" data-role-choice="teacher">老師模式<small>排課、學生與收款</small></button><button type="button" data-role-choice="parent">家長模式<small>孩子的學習、課程與付款</small></button><button type="button" data-role-choice="student">學生模式<small>我的課程與學習回饋</small></button></div></div><span id="connection-status" class="status-pill"><i></i> 正在確認登入身分</span><a class="round-icon hidden" id="system-admin-shortcut" href="./v5-admin.html" title="系統管理" aria-label="系統管理">⌘</a><button class="round-icon" id="account-action" title="帳號與設定" aria-label="帳號與設定">⚙</button></div></div>
       <div class="content-wrap">
         <section class="greeting" id="greeting"><div><p class="eyebrow">A LITTLE PROGRESS, EVERY DAY <span class="eyebrow-line"></span></p><h1 id="greeting-title">把每一堂課，<em>好好記下來。</em></h1><p id="greeting-copy">從課程到收款，讓重要的小事都有自己的位置。</p></div><button class="primary-button" id="top-add"><span>＋</span> 新增課程</button></section>
+        <section id="course-strip" hidden aria-label="課程速覽"></section>
 
         <div id="workspace-setup" class="card onboarding-card hidden" aria-live="polite">
-          <div><h2>建立你的專屬家教空間</h2><p class="section-sub">每位老師都擁有獨立的學生、課程和帳務資料，不會和其他老師混在一起。</p></div>
+          <div><h2>老師可以建立個人家教空間</h2><p class="section-sub">學生和家長不需要建立空間。請到「設定」中的「角色與帳號」選擇模式。若看不到課程，請聯絡老師確認邀請與綁定。切換模式不會取得團隊權限。</p></div>
           <button type="button" class="primary-button" id="workspace-start">設定我的工作空間</button>
         </div>
         <div id="parent-teacher-bar" class="card parent-workspace-filter hidden">
@@ -56,6 +58,7 @@
           <section id="student-today-panel" class="student-view-panel" aria-label="學生今日首頁">
             <div class="section-row page-head"><div><h2>今天，看看我的課程</h2><p class="section-sub">下一堂課與最近的學習回饋，都在這裡。</p></div></div>
             <div id="student-today-content" class="student-today-grid" aria-live="polite"></div>
+            <article class="card hidden" id="v5-team-student-today-card" aria-label="我的 Team 課程"><h3>我的 Team 課程</h3><div id="v5-team-student-today-list" aria-live="polite"></div></article>
           </section>
           <section id="student-calendar-panel" class="student-view-panel hidden" aria-label="學生課表">
             <div class="section-row page-head"><div><h2>我的課表</h2><p class="section-sub">先看月份月曆，選日期查看課程；再管理後續安排。</p></div></div>
@@ -83,11 +86,13 @@
             </article>
             <article class="card shared-course-card" id="shared-student-card"><div class="section-row"><h2>課程管理與後續安排</h2></div><div id="shared-student-content"></div></article>
             <section id="student-recent-changes" class="recent-changes-card" aria-label="學生最近變更"></section>
+            <article class="card hidden" id="v5-team-student-calendar-card" aria-label="我的 Team 課表"><h3>我的 Team 課表</h3><p class="section-sub">只顯示你本人已接受連結的 Team 課程，課程時間均為臺灣時間。</p><div id="v5-team-student-calendar-list" aria-live="polite"></div></article>
           </section>
           <section id="student-learning-panel" class="student-view-panel hidden" aria-label="學生學習紀錄">
             <div class="section-row page-head"><div><h2>我的學習紀錄</h2><p class="section-sub">只顯示老師授權給我的課程與回饋，不包含帳務資料。</p></div></div>
             <article class="card"><div class="section-row"><h2>課程邀請</h2></div><div id="student-invites"></div></article>
             <article class="card"><div class="section-row"><h2>課程與老師回饋</h2></div><div id="student-portal-content"></div></article>
+            <article class="card hidden" id="v5-team-student-learning-card" aria-label="Team 學生個人課程"><h3>我的 Team 課程與學習</h3><p class="section-sub">只顯示本人獲授權的 Team 課程；不顯示老師私人備註、學費或收付款。</p><div id="v5-team-student-lesson-list" aria-live="polite"></div></article>
           </section>
         </section>
  <section id="view-home" class="page-view">
@@ -182,6 +187,7 @@
             </article>
             <article class="card settings-card team-workspace-intro" id="team-workspace-intro">
               <h3>Team 工作空間</h3>
+              <p id="team-billing-access" role="status" aria-live="polite"></p>
               <p class="section-sub">Team 學生和課程不會覆蓋個人家教紀錄。只有被邀請、指派或具管理權的老師，才能存取對應專案與帳務。</p>
             </article>
             <article class="card settings-card"><h3>個人資料</h3><p class="section-sub">名稱會顯示在目前的使用模式與課程介面。</p>
@@ -190,6 +196,13 @@
                 <label>顯示名稱<input id="profile-display-name" type="text" maxlength="80" placeholder="例如：陳老師" autocomplete="name" required></label>
                 <button class="secondary-button" type="submit">儲存顯示名稱</button>
               </form>
+            </article>
+            <article class="card settings-card hidden" id="v5-student-auth-card" aria-label="我的 Team 學習邀請">
+              <h3>我的 Team 學習邀請</h3>
+              <p class="section-sub">老師或 Team 管理者邀請後，請以受邀的 Email 本人確認。這不會開放任何學費或其他學生的資料。</p>
+              <div id="v5-student-auth-invitations" aria-live="polite"></div>
+              <div id="v5-student-auth-links" aria-live="polite"></div>
+              <button class="secondary-button" type="button" id="v5-student-auth-refresh" data-v5-student-action="refresh">重新檢查邀請</button>
             </article>
             <details class="card settings-card settings-role-disclosure" id="settings-role-card"><summary class="settings-summary"><span><strong>角色與帳號</strong><small>點開選擇你要使用的模式</small></span><span aria-hidden="true">›</span></summary>
               <p class="section-sub">打勾後才會出現在上方模式切換。模式不代表取得其他學生的資料權限。</p>
@@ -268,6 +281,18 @@
                   </form>
                 </div>
               </div>
+            </article>
+            <article class="card settings-card hidden" id="v5-student-auth-admin-card" aria-label="Team 學生帳號邀請管理">
+              <h3>邀請 Team 學生查看自己的課程</h3>
+              <p class="section-sub">只有現任 Team 管理者可以邀請。學生須用本人已確認 Email 登入並接受後，才取得自己的 Team 課程存取權。</p>
+              <form id="v5-team-student-invite-form" class="v5-team-student-invite-form">
+                <label>Team 學生<select id="v5-student-auth-admin-select" required></select></label>
+                <label>學生登入 Email<input type="email" id="v5-student-auth-admin-email" maxlength="254" autocomplete="off" required placeholder="學生本人已確認的電子郵件"></label>
+                <button class="secondary-button" type="submit" id="v5-team-student-invite-submit">發出學生邀請</button>
+              </form>
+              <h4>待接受邀請</h4><div id="v5-student-auth-admin-pending" aria-live="polite"></div>
+              <h4>已連結的學生帳號</h4><div id="v5-student-auth-admin-links" aria-live="polite"></div>
+              <p class="helper-note">解除連結會立即停止後端資料存取，歷史操作仍保留稽核紀錄。</p>
             </article>
             <article class="card settings-card v5-plan-card hidden" id="v5-learning-card" aria-labelledby="v5-learning-heading">
               <div class="section-row">
