@@ -45,16 +45,21 @@ function updateView(){
  $('qa-submit').disabled=state.busy||Number(w.qa_deleted_eligible)<1;
 }
 function populate(workspaces){
- const selected=$('workspace').value,select=$('workspace');
- select.replaceChildren();
  state.workspaces=Array.isArray(workspaces)?workspaces:[];
- for(const w of state.workspaces){
+ renderWorkspaceOptions();
+}
+function renderWorkspaceOptions(){
+ const selected=$('workspace').value,select=$('workspace');
+ const query=$('workspace-search').value.trim().toLocaleLowerCase();
+ const filtered=state.workspaces.filter(w=>String(w.workspace_name||'未命名').toLocaleLowerCase().includes(query));
+ select.replaceChildren();
+ for(const w of filtered){
   const option=document.createElement('option');
   option.value=w.workspace_id;
   option.textContent=String(w.workspace_name||'未命名')+' · '+w.workspace_id.slice(0,8);
   select.append(option);
  }
- if(state.workspaces.some(w=>w.workspace_id===selected))select.value=selected;
+ if(filtered.some(w=>w.workspace_id===selected))select.value=selected;
  updateView();
 }
 async function getToken(){
@@ -113,6 +118,7 @@ async function mutate(payload,form){
  await refresh();
 }
 $('workspace').addEventListener('change',updateView);
+$('workspace-search').addEventListener('input',renderWorkspaceOptions);
 $('plan').addEventListener('change',()=>{
  const w=current();if(!w)return;
  $('grant-phrase').textContent='SET '+confirmationPlan($('plan').value)+' '+w.workspace_id.slice(0,8);

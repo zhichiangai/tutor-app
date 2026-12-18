@@ -164,7 +164,7 @@ test("student Today uses linked lessons only and never displays financial data",
 });
 test("student without linked courses sees useful guidance",()=>{
  const {app,get}=harness();init(app,"student");app.renderStudentToday();
- assert.match(get("#student-today-content").innerHTML,/接受老師的邀請/);
+ assert.match(get("#student-today-content").innerHTML,/接受個人家教邀請後，這裡會顯示個人家教課程/);
 });
 test("student Today private data is immediately cleared on logout",()=>{
  const {app,get}=harness();init(app,"student");

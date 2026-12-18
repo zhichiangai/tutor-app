@@ -42,6 +42,12 @@ test('Free cumulative student quota, manual Pro/Team grants and teacher cap',asy
  const teacherId=f.actors.teacher.id;
  const ws=db("select id from public.workspaces where owner_id='"+teacherId+"'");
  assert.match(ws,/^[a-f0-9-]{36}$/i);
+ // Earlier isolated Team UI suites can grant this same synthetic teacher a
+ // temporary Team entitlement. Establish the intended Free baseline here.
+ db("select tutor_private.v5_admin_grant_entitlement('"+ws+"','free',0,"+
+  "'CI operator','Reset synthetic quota test baseline');");
+ const auditBaseline=Number(db("select count(*) from tutor_private.v5_entitlement_grant_audit "+
+  "where workspace_id='"+ws+"'"));
  const getPlan=async (jwt=teacher)=>rest(jwt,'POST','rpc/v5_my_plan',{});
  let plan=await getPlan();
  assert.equal(plan.status,200);
@@ -121,7 +127,7 @@ test('Free cumulative student quota, manual Pro/Team grants and teacher cap',asy
 
  const audit=db("select count(*) from tutor_private.v5_entitlement_grant_audit "+
    "where workspace_id='"+ws+"'");
- assert.equal(Number(audit),3);
+ assert.equal(Number(audit),auditBaseline+3);
 });
 
 

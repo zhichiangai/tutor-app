@@ -1,7 +1,9 @@
 // V5 personal vs Team mode is a UI preference, not an RLS grant.
 // Uses disposable localhost Auth/PostgREST only. Never contacts Production.
 import {test,expect} from '@playwright/test';
+import {signInLocalApp,openSettings} from './local-auth.mjs';
 import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 if(process.env.V4_E2E_LOCAL!=='1')throw Error('V4_E2E_LOCAL=1 required');
 const path=process.env.V4_E2E_FIXTURE_FILE;
@@ -9,34 +11,40 @@ if(!path?.startsWith('/'))throw Error('Absolute disposable fixture required');
 const f=JSON.parse(readFileSync(path,'utf8'));
 assert.equal(f.apiUrl,'http://127.0.0.1:54321');
 assert.equal(f.baseUrl,'http://127.0.0.1:3000');
+function db(query){
+ return execFileSync('docker',['exec','supabase_db_tutor_v4_isolated','psql',
+  '-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres','-At','-c',query],
+  {encoding:'utf8'}).trim();
+}
+function grantTeacherTeam(){
+ const workspace=db("select id from public.workspaces where owner_id='"+f.actors.teacher.id+"'");
+ assert.match(workspace,/^[a-f0-9-]{36}$/i);
+ db("select tutor_private.v5_admin_grant_entitlement('"+workspace+"','team',0,"+
+  "'CI operator','Synthetic workspace-mode Team entitlement');");
+}
+function resetTeacherFree(){
+ const workspace=db("select id from public.workspaces where owner_id='"+f.actors.teacher.id+"'");
+ assert.match(workspace,/^[a-f0-9-]{36}$/i);
+ db("select tutor_private.v5_admin_grant_entitlement('"+workspace+"','free',0,"+
+  "'CI operator','Reset synthetic workspace-mode entitlement');");
+}
+test.afterEach(()=>resetTeacherFree());
 async function signIn(page,role){
  const actor=f.actors[role];
- await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js',
-  route=>route.fulfill({path:'node_modules/@supabase/supabase-js/dist/umd/supabase.js',
-   contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}}));
- await page.addInitScript(({apiUrl,anonKey})=>{
-  window.V4_LOCAL_BACKEND={environment:'local',isolated:true,projectRef:'local',url:apiUrl,publishableKey:anonKey};
- },{apiUrl:f.apiUrl,anonKey:f.anonKey});
- await page.goto('/v2/index.html');
- await page.waitForFunction(()=>Boolean(window.supabase?.createClient),{timeout:20_000});
- await page.evaluate(async ({apiUrl,anonKey,email,password})=>{
-  const client=window.supabase.createClient(apiUrl,anonKey,{
-   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
-  });
-  const {error}=await client.auth.signInWithPassword({email,password});
-  if(error)throw Error('Synthetic sign-in failed: '+error.message);
-  client.auth.stopAutoRefresh?.();
- },{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password});
- await page.reload();
- await expect(page.locator('body')).not.toHaveClass(/login-required/);
- await expect(page.locator('#account-current')).toHaveText(actor.email);
+ await signInLocalApp(page,{apiUrl:f.apiUrl,anonKey:f.anonKey,email:actor.email,password:actor.password,role});
 }
 async function chooseWorkspace(page,mode){
  const details=page.locator('#workspace-mode-card .workspace-access');
  if(!await details.evaluate(el=>el.open))await details.locator('summary').click();
- await page.locator('#workspace-mode-card [data-workspace-mode="'+mode+'"]').click();
+ const choice=page.locator('#workspace-mode-card [data-workspace-mode="'+mode+'"]');
+ await choice.click();
+ await expect(choice).toHaveAttribute('aria-pressed','true');
+ if(mode==='team')await expect(page.locator(
+  '.side-nav .nav-team[data-team-section="projects"]:visible, '+
+  '.mobile-nav .nav-team[data-team-section="projects"]:visible')).toBeVisible();
 }
 test('teacher changes workspace in Settings and V4 personal navigation remains available',async({page})=>{
+ grantTeacherTeam();
  await signIn(page,'teacher');
  await expect(page.locator('body')).toHaveClass(/teacher-personal-workspace/);
  await page.locator('.side-nav .nav-standard[data-view="settings"]').click();
@@ -50,7 +58,7 @@ test('teacher changes workspace in Settings and V4 personal navigation remains a
  await expect(page.locator('#settings-page-title')).toHaveText('Team 學生與課表');
  await page.locator('.side-nav [data-team-section="billing"]').click();
  await expect(page.locator('#settings-page-title')).toHaveText('Team 帳務');
- await page.locator('#account-action').click();
+ await openSettings(page);
  await expect(page.locator('#settings-page-title')).toHaveText('設定');
  await page.reload();
  await expect(page.locator('body')).toHaveClass(/teacher-team-workspace/);
@@ -92,6 +100,7 @@ test('parent and student keep legacy role navigation without Team switch',async(
 });
 
 test('320/375/390/430 mobile workspace switch keeps distinct personal and Team tabs',async({browser})=>{
+ grantTeacherTeam();
  for(const width of [320,375,390,430]){
   const page=await browser.newPage({viewport:{width,height:760}});
   try{
@@ -181,6 +190,7 @@ async function assertMobilePageFits(page,role,width,view){
 }
 test('QA-RWD-12 teacher: four widths, all personal tabs and three Team sections',async({page})=>{
  test.setTimeout(100_000);
+ grantTeacherTeam();
  await page.setViewportSize({width:430,height:780});
  await signIn(page,'teacher');
  for(const width of [320,375,390,430]){
@@ -262,6 +272,7 @@ test('QA-RWD-12 student: four widths, learning tabs and no billing/Team UI',asyn
 // QA-CONSOLE: isolate the reported MutationObserver error from browser tooling.
 // Passing in disposable Chromium does not attribute an IAB/Production error.
 test('QA-CONSOLE: synthetic three-panel navigation has no MutationObserver Node TypeError',async({page})=>{
+ grantTeacherTeam();
  const errors=[];
  const observe=message=>{
   const detail=String(message||'');
@@ -285,9 +296,9 @@ test('QA-CONSOLE: synthetic three-panel navigation has no MutationObserver Node 
  expect(errors,'Unexpected MutationObserver DOM exception in isolated Chromium').toEqual([]);
 });
 
-// QA-TEAM-01: a missing Production-style Team RPC must never masquerade
-// as a legitimate, empty-but-loaded Team project list.
-test('missing V5 Team backend shows explicit unavailable state, not empty projects',async({page})=>{
+// QA-TEAM-01: if the server cannot verify entitlement, Team stays hidden.
+test('missing V5 plan RPC fails closed and keeps Team controls hidden',async({page})=>{
+ grantTeacherTeam();
  await signIn(page,'teacher');
  await page.route('**/rest/v1/rpc/v5_my_plan',route=>route.fulfill({
   status:404,contentType:'application/json',
@@ -295,14 +306,15 @@ test('missing V5 Team backend shows explicit unavailable state, not empty projec
    message:'Could not find the function public.v5_my_plan in the schema cache'})
  }));
  await page.locator('.side-nav .nav-standard[data-view="settings"]').click();
- await chooseWorkspace(page,'team');
- await expect(page.locator('#v5-team-card')).toBeVisible();
- await expect(page.locator('#v5-team-message')).toContainText('Team 資料庫尚未啟用');
- await expect(page.locator('#v5-team-project-list')).toBeEmpty();
- await expect(page.locator('#v5-team-owner-controls')).toBeHidden();
- await expect(page.locator('#v5-team-card')).not.toContainText('目前沒有可查看的 Team 專案');
- await page.locator('.side-nav [data-team-section="settings"]').click();
- await chooseWorkspace(page,'personal');
+ await expect(page.locator('#view-settings')).toBeVisible();
+ await expect(page.locator('#workspace-mode-card')).toBeVisible();
+ await expect(page.locator('#workspace-mode-card [data-workspace-mode="team"]')).toBeHidden();
+ await expect(page.locator('.side-nav [data-team-section="projects"]')).toBeHidden();
+ await expect(page.locator('.side-nav [data-team-section="learning"]')).toBeHidden();
+ await expect(page.locator('.side-nav [data-team-section="billing"]')).toBeHidden();
+ await expect(page.locator('#v5-team-card')).toBeHidden();
+ await expect(page.locator('#v5-learning-card')).toBeHidden();
+ await expect(page.locator('#v5-billing-card')).toBeHidden();
  await page.locator('.side-nav .nav-standard[data-view="calendar"]').click();
  await expect(page.locator('#view-calendar')).toBeVisible();
 });

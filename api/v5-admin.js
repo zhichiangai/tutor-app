@@ -29,7 +29,7 @@ function adminConfig(req,env){
   ref===PRODUCTION_REF&&url==='https://'+PRODUCTION_REF+'.supabase.co'&&
   host==='tutor.rapid4grad.com';
  if((!isolatedPreview&&!approvedProduction)||!PUBLISHABLE.test(publishable)||
-    !serviceKey||!allowlist.length)return null;
+    !serviceKey||allowlist.length!==1)return null;
  return {url,publishable,serviceKey,allowlist,environment:approvedProduction?'production':'preview'};
 }
 async function jsonFetch(fetchImpl,url,{method='GET',headers={},body}={}){

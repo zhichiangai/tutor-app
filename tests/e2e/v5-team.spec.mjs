@@ -1,5 +1,6 @@
 // V5.2 isolated Team RLS: real local Auth/JWT and PostgREST, no Production.
 import {test,expect} from '@playwright/test';
+import {openSettings} from './local-auth.mjs';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -36,15 +37,27 @@ const rows=(jwt,resource,where='')=>rest(jwt,'GET',resource+'?select=*'+where);
 
 // V5.5: Team panels are deliberately absent in personal mode. Test the
 // actual Settings switch before requesting project, lesson or billing access.
+async function ensureTeacherRole(page){
+ const indicator=page.locator('#role-indicator-text');
+ if((await indicator.innerText()).includes('老師模式'))return;
+ await page.locator('#role-indicator').click();
+ const choice=page.locator('#role-menu [data-role-choice="teacher"]');
+ await expect(choice).toBeVisible();
+ await choice.click();
+ await expect(indicator).toContainText('老師模式');
+}
 async function openTeamSection(page,section){
  assert.ok(['projects','learning','billing'].includes(section));
- await page.locator('#account-action').click();
+ await ensureTeacherRole(page);
+ await openSettings(page);
  const picker=page.locator('#workspace-mode-card .workspace-access');
  if(!await picker.evaluate(el=>el.open))await picker.locator('summary').click();
  const mode=page.locator('#workspace-mode-card [data-workspace-mode="team"]');
  await expect(mode).toBeVisible();
  if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
- await page.locator('.side-nav .nav-team[data-team-section="'+section+'"]').click();
+ const nav=page.locator('.side-nav .nav-team[data-team-section="'+section+'"]');
+ await expect(nav).toBeVisible();
+ await nav.click();
 }
 async function selectBillingMonth(page,targetMonth){
  const label=page.locator('#v5-billing-month-label');
@@ -63,7 +76,7 @@ async function selectBillingMonth(page,targetMonth){
 }
 async function signOutFromTeam(page){
  // Login/security controls are on Team's Settings section, not on its ledgers.
- await page.locator('#account-action').click();
+ await openSettings(page);
  await page.locator('#sign-out').click();
 }
 

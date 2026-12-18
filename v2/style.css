@@ -924,6 +924,10 @@ body.preview-readonly .app-shell [aria-disabled="true"]{cursor:not-allowed}
 
 /* V5.3 Team receivables are isolated from all V4 payment panels. */
 #v5-billing-card{grid-column:1/-1;min-width:0}
+#team-billing-access{display:none}
+.teacher-team-workspace.team-section-billing #team-billing-access:not(:empty){
+ display:block;padding:12px 14px;background:#f0f5fb;color:#243f5c;border-radius:10px;line-height:1.6;
+}
 #v5-billing-card .v5-team-panel{border-top:1px solid var(--line,#e2e8f0);
  padding-top:15px;margin-top:17px}
 #v5-billing-card h4{margin:0 0 11px;font-size:1rem}
@@ -984,7 +988,7 @@ body.preview-readonly .app-shell [aria-disabled="true"]{cursor:not-allowed}
 .teacher-team-workspace #view-settings #workspace-account,
 .teacher-team-workspace #view-settings #v5-plan-card{display:none!important}
 .teacher-team-workspace.team-section-projects #view-settings .settings-grid > :not(#v5-team-card):not(#team-workspace-intro){display:none!important}
-.teacher-team-workspace.team-section-learning #view-settings .settings-grid > :not(#v5-learning-card):not(#team-workspace-intro){display:none!important}
+.teacher-team-workspace.team-section-learning #view-settings .settings-grid > :not(#v5-learning-card):not(#v5-student-auth-admin-card):not(#team-workspace-intro){display:none!important}
 .teacher-team-workspace.team-section-billing #view-settings .settings-grid > :not(#v5-billing-card):not(#team-workspace-intro){display:none!important}
 .teacher-team-workspace.team-section-settings #view-settings #v5-team-card,
 .teacher-team-workspace.team-section-settings #view-settings #v5-learning-card,
@@ -1050,3 +1054,93 @@ body.preview-readonly.preview-team-shell #view-settings .settings-grid{display:n
 .email-login-hint{margin:0;font-size:11px;color:var(--muted);line-height:1.6}
 .email-login-error{margin:0;font-size:12px;color:#af392e;line-height:1.5}
 .email-login-form[hidden]{display:none!important}
+
+/* Mobile preferences requested from the annotated review. */
+@media(max-width:650px){
+ #account-action{display:none}
+ #schedule-modal{width:min(94vw,600px);height:75dvh;max-height:75dvh;margin:auto auto 0;overflow:hidden;border-radius:18px 18px 0 0}
+ #schedule-modal .modal-inner{height:100%;max-height:75dvh;overflow-y:auto;overscroll-behavior:contain}
+}
+
+.reading-size-options{display:flex;gap:10px;margin-top:12px}
+.reading-size-options button{min-height:42px;padding:9px 16px;border:1px solid var(--border);border-radius:10px;background:#fff;color:var(--ink);font-weight:700}
+.reading-size-options button[aria-pressed="true"]{border-color:var(--rose);background:var(--rose-soft);color:var(--rose-dark)}
+html[data-font-size="large"] body{font-size:16px}
+html[data-font-size="large"] .section-sub,html[data-font-size="large"] .helper-note{font-size:calc(1em + 1px)}
+
+.billing-export-tools{display:grid;gap:12px;margin:14px 0}
+.billing-export-actions{display:flex;gap:10px;flex-wrap:wrap}
+.period-export-select{display:flex;align-items:center;gap:9px;padding:10px 12px;margin-bottom:10px;border-radius:10px;background:#f7f4ef;color:var(--ink);font-size:13px;font-weight:650}.period-export-select input{width:18px;height:18px;accent-color:var(--rose)}
+.billing-export-item{position:relative;padding-left:6px;margin-bottom:12px}
+.billing-export-item>label{display:inline-flex;align-items:center;gap:7px;margin:0 0 7px;color:var(--muted);font-size:12px}
+@media(max-width:650px){.billing-export-tools .form-row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.billing-export-tools label{min-width:0}}
+
+.calendar-role-filter{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--muted)}
+.calendar-role-filter select{min-width:112px;border:1px solid var(--border);border-radius:9px;background:#fff;padding:9px 12px;color:var(--ink)}
+.calendar-role-note{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+@media(max-width:650px){.calendar-overview-head{flex-wrap:wrap;gap:12px}.calendar-role-filter{width:100%;justify-content:flex-end}}
+.personal-setup-only #view-home,
+.personal-setup-only #greeting,
+.personal-setup-only [data-view="billing"]{display:none!important}
+
+
+/* RAP-49 Team student Auth cards: readable on 320px and never expose money. */
+#v5-student-auth-card,
+#v5-student-auth-admin-card,
+#v5-team-student-learning-card,
+#v5-team-student-today-card,
+#v5-team-student-calendar-card {
+ min-width:0;
+ overflow-wrap:anywhere;
+}
+.v5-team-student-invite-form {
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));
+ gap:12px;
+ align-items:end;
+ margin:12px 0;
+}
+.v5-team-student-invite-form label {
+ display:grid;
+ gap:6px;
+ min-width:0;
+}
+.v5-team-student-invite-form input,
+.v5-team-student-invite-form select {
+ width:100%;
+ max-width:100%;
+ min-width:0;
+ box-sizing:border-box;
+}
+.v5-team-student-row {
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ flex-wrap:wrap;
+ gap:10px 14px;
+ min-width:0;
+ padding:12px 0;
+ border-bottom:1px solid var(--border, #e8e5df);
+}
+.v5-team-student-row > div {
+ display:grid;
+ gap:4px;
+ flex:1 1 200px;
+ min-width:0;
+ overflow-wrap:anywhere;
+}
+.v5-team-student-row small {
+ display:block;
+ line-height:1.55;
+ color:var(--text-muted,#716c67);
+}
+.v5-team-student-row .secondary-button {
+ flex:0 0 auto;
+ max-width:100%;
+ white-space:normal;
+}
+@media (max-width:390px) {
+ .v5-team-student-row { align-items:stretch; }
+ .v5-team-student-row .secondary-button { width:100%; }
+ .v5-team-student-invite-form { grid-template-columns:minmax(0,1fr); }
+}

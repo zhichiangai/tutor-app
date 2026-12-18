@@ -60,6 +60,8 @@ export function createV5BillingUI({getClient,getUser,getRole,isReady,notify}){
   $('v5-advance-panel')?.classList.add('hidden');
   paymentReference='manual-'+crypto.randomUUID();
   $('v5-billing-card')?.classList.add('hidden');
+  const notice=$('team-billing-access');
+  if(notice)notice.textContent='';
   for(const id of ['v5-billing-message','v5-billing-pending',
     'v5-billing-confirmed','v5-billing-total',
     'v5-payment-pending-reports','v5-payment-confirmed-reports',
@@ -188,11 +190,15 @@ export function createV5BillingUI({getClient,getUser,getRole,isReady,notify}){
  function render(){
   const card=$('v5-billing-card');
   if(!card)return;
+  const notice=$('team-billing-access');
+  if(notice)notice.textContent=!valid()?'':loading?'正在確認 Team 帳務權限…':
+   error?'暫時無法確認帳務權限，請稍後再開啟 Team 帳務。':
+   ready&&!availableTeams.length?'只有 Team 管理者可以查看帳務。你的帳號目前沒有管理權限，如有需要請聯絡團隊管理者。':'';
   if(!valid()||(!ready&&!loading&&!error)){
    card.classList.add('hidden');renderOperations();renderAdjustments(false);return;
   }
   // Never display any amount to users without a current successful manager RPC.
-  const shown=availableTeams.length>0;
+  const shown=ready&&!loading&&!error&&availableTeams.length>0;
   card.classList.toggle('hidden',!shown);
   if(!shown){renderOperations();renderAdjustments(false);return;}
   $('v5-billing-message').textContent=loading?'正在檢查 Team 帳務權限…':

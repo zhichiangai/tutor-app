@@ -1,0 +1,54 @@
+/* Keep brand and status colors separate from identity accents. */
+body[data-tone="teacher"],[data-tone="teacher"]{--accent:#b94432;--tint:#fff0e9}
+[data-tone="student"]{--accent:#245da6;--tint:#eaf3ff}
+[data-tone="parent"]{--accent:#216c55;--tint:#e5f6ed}
+[data-tone="manager"]{--accent:#7044a4;--tint:#f4edff}
+body[data-tone]:not([data-tone=""]){--rose:var(--accent);--rose-dark:var(--accent);--rose-soft:var(--tint);--muted:#666862}
+body[data-tone] .role-indicator,body[data-tone] .nav-item.active,body[data-tone] .mobile-nav button.active{background:var(--tint);color:var(--accent);opacity:1}
+body[data-tone] .role-indicator{border-color:transparent;font-weight:700}
+body.one-role .role-indicator:disabled{cursor:default;opacity:1}
+.one-role .role-chevron,.one-role .calendar-role-filter,.one-role .calendar-role-note{display:none}
+body[data-tone] .greeting{margin-bottom:20px}
+body[data-tone] .greeting h1{font-size:clamp(1.45rem,2.5vw,2.15rem)}
+body[data-tone] .greeting .eyebrow{display:none}
+body[data-tone] .primary-button{background:var(--accent);color:white}
+body[data-tone] :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+body[data-tone] .student-calendar-event,body[data-tone] .team-agenda-row{color:var(--accent);background:var(--tint)}
+.team-agenda-row{padding:14px;border-radius:12px;margin-block:6px;overflow-wrap:anywhere}
+#first-journey{width:min(560px,94vw);max-height:92dvh;padding:0;border:0;border-radius:24px;background:#fffcf8;color:#2f302d;box-shadow:0 24px 90px #34281e30;margin:auto}
+#first-journey::backdrop{background:#28221d66;backdrop-filter:blur(6px)}
+#first-journey form{padding:clamp(20px,4vw,38px);display:grid;gap:16px}
+.journey-brand{color:#ae4434;font-size:.85rem;font-weight:750;letter-spacing:.08em}
+#first-journey h2{font-size:clamp(1.3rem,4vw,1.8rem);margin:0}
+#first-journey p,#first-journey small{color:#65645f;font-size:.9rem;line-height:1.65}
+.identity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.identity-grid label{position:relative;padding:16px;border:2px solid #eee9e2;border-radius:16px;background:white;display:flex;flex-direction:column;align-items:flex-start;gap:6px;cursor:pointer}
+.identity-grid b{background:var(--tint);color:var(--accent);padding:8px 12px;border-radius:12px}
+.identity-grid strong{font-size:1.08rem;color:var(--accent)}
+.identity-grid label:has(:checked){border-color:var(--accent);background:var(--tint)}
+.identity-grid input{position:absolute;right:12px;top:12px;accent-color:var(--accent);width:18px;height:18px;min-height:0}
+#first-journey footer{display:flex;justify-content:space-between;align-items:center}
+#first-journey button{padding:12px 20px;border-radius:12px;border:none;cursor:pointer}
+#first-journey .primary-button{background:#ae4434;color:white}
+#first-journey select{width:100%;margin:8px 0 18px}
+#first-journey [hidden]{display:none!important}
+#first-journey [role=alert]{color:#a32d25}
+#first-journey [role=alert]:empty{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .page-view:not(.hidden),#first-journey[open]{animation:role-arrive .16s ease-out}
+ @keyframes role-arrive{from{opacity:.45;transform:translateY(3px)}to{opacity:1;transform:none}}
+}
+@media(max-width:600px){
+ .identity-grid label{padding:12px}
+ #first-journey form{gap:10px}
+ #first-journey small{font-size:.8rem}
+ body[data-tone] .greeting{margin-bottom:12px}
+}
+
+#course-strip:not([hidden]){display:block;padding:18px 22px;border-radius:18px;background:linear-gradient(105deg,var(--tint),#fff 99%);margin-bottom:22px;border:1px solid var(--border);overflow-wrap:anywhere}
+#course-strip p{font-size:.94rem;line-height:1.65;margin:10px 0;color:var(--ink)}
+#course-strip button{font:inherit;font-size:.86rem;font-weight:650;color:var(--accent);border:1px solid var(--border);background:#fff;border-radius:12px;padding:10px 13px;cursor:pointer;margin:3px 4px 3px 0}
+.strip-head{display:flex;align-items:center;flex-wrap:wrap;gap:5px;color:var(--accent)}
+.strip-head strong{margin-right:auto}
+.strip-list{max-height:190px;overflow:auto}
+@media(max-width:600px){#course-strip:not([hidden]){padding:14px}.strip-head strong{flex-basis:100%}#course-strip button{min-height:44px}}

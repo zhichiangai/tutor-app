@@ -2,7 +2,9 @@
 // This test must never navigate Google or access Production URL/credentials.
 // Report DOM geometry and synthetic screenshot artifacts; no OAuth callback URL output.
 import {test,expect} from '@playwright/test';
+import {signInLocalApp,openSettings} from './local-auth.mjs';
 import {readFileSync,mkdirSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
@@ -16,43 +18,28 @@ assert.equal(fixture.baseUrl,'http://127.0.0.1:3000');
 const widths=[320,375,390,430,768,1440],height=844;
 const evidenceDir=fileURLToPath(new URL('./test-results/v4-e2e-artifacts/',import.meta.url));
 
+function db(query){
+ return execFileSync('docker',['exec','supabase_db_tutor_v4_isolated','psql',
+  '-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres','-At','-c',query],
+  {encoding:'utf8'}).trim();
+}
+function grantTeamFor(actorId){
+ const workspace=db("select id from public.workspaces where owner_id='"+actorId+"'");
+ assert.match(workspace,/^[a-f0-9-]{36}$/i);
+ db("select tutor_private.v5_admin_grant_entitlement('"+workspace+"','team',0,"+
+  "'CI operator','Synthetic RWD Team entitlement');");
+}
+function resetTeacherFree(){
+ const workspace=db("select id from public.workspaces where owner_id='"+fixture.actors.teacher.id+"'");
+ assert.match(workspace,/^[a-f0-9-]{36}$/i);
+ db("select tutor_private.v5_admin_grant_entitlement('"+workspace+"','free',0,"+
+  "'CI operator','Reset synthetic RWD entitlement');");
+}
+test.afterEach(()=>resetTeacherFree());
 async function localLogin(page,role){
  const actor=fixture.actors[role];
  assert.ok(actor,'Synthetic QA actor missing: '+role);
- await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js',
-  route=>route.fulfill({
-   path:'node_modules/@supabase/supabase-js/dist/umd/supabase.js',
-   contentType:'text/javascript',headers:{'access-control-allow-origin':'*'}
-  }));
- await page.addInitScript(({apiUrl,anonKey})=>{
-  window.V4_LOCAL_BACKEND={
-   environment:'local',isolated:true,projectRef:'local',url:apiUrl,publishableKey:anonKey
-  };
- },{apiUrl:fixture.apiUrl,anonKey:fixture.anonKey});
- await page.goto('/v2/index.html');
- await page.waitForFunction(()=>Boolean(window.supabase?.createClient),{timeout:20_000});
- await page.evaluate(async ({apiUrl,anonKey,email,password})=>{
-  const db=window.supabase.createClient(apiUrl,anonKey,{
-   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
-  });
-  const {error}=await db.auth.signInWithPassword({email,password});
-  if(error)throw Error('Disposable local QA sign-in failed');
-  db.auth.stopAutoRefresh?.();
- },{apiUrl:fixture.apiUrl,anonKey:fixture.anonKey,
-   email:actor.email,password:actor.password});
- await page.evaluate(()=>localStorage.setItem('tutor_v4_explicit_logout','0'));
- await page.reload();
- await expect(page.locator('body')).not.toHaveClass(/login-required/);
- await expect(page.locator('#account-current')).toHaveText(actor.email);
- if(role==='parent'){
-  const current=await page.locator('#role-indicator-text').textContent();
-  if(!current.includes('家長模式')){
-   await page.locator('#role-indicator').click();
-   await page.locator('#role-menu [data-role-choice="parent"]').click();
-   await expect(page.locator('#role-indicator-text')).toContainText('家長模式');
-  }
- }
- if(role==='student')await expect(page.locator('body')).toHaveClass(/student-mode/);
+ await signInLocalApp(page,{apiUrl:fixture.apiUrl,anonKey:fixture.anonKey,email:actor.email,password:actor.password,role:role==='team'?'teacher':role});
 }
 
 async function openReadOnlySection(page,role){
@@ -120,13 +107,15 @@ for(const role of ['teacher','parent','student']){
 
 test('synthetic Team settings and project navigation across six viewports',async({page})=>{
  test.setTimeout(150_000);
+ grantTeamFor(fixture.actors.teacher.id);
  await localLogin(page,'teacher');
- await page.locator('#account-action').click();
+ await openSettings(page);
  await expect(page.locator('#workspace-mode-card')).toBeVisible();
  await page.locator('#workspace-mode-card .workspace-access > summary').click();
  const mode=page.locator('#workspace-mode-card [data-workspace-mode="team"]');
  if(await mode.getAttribute('aria-pressed')!=='true')await mode.click();
  await expect(page.locator('body')).toHaveClass(/teacher-team-workspace/);
+ await expect(page.locator('.side-nav .nav-team[data-team-section="projects"]')).toBeVisible();
  for(const width of widths)await assertViewport(page,'team',width);
 });
 

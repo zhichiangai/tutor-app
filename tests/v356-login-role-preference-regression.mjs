@@ -9,7 +9,7 @@ const source=readFileSync(new URL("../v2/app.js",import.meta.url),"utf8")
  .replace(/^import .* from "\.\/[^"]+";/gm,"")
  .replace(/\nmain\(\);\s*$/,"");
 
-function harness({role=null,cached=null,pending=false,roles=["teacher","student"],
+function harness({configured=true,role=null,cached=null,pending=false,roles=["teacher","student"],
  student=true,parent=false,teacherWorkspace=true,account="qa-student"}={}){
  const store=new Map();
  const roleKey="tutor_v2_role_"+account;
@@ -32,7 +32,7 @@ function harness({role=null,cached=null,pending=false,roles=["teacher","student"
  const doc={querySelector:element,querySelectorAll:()=>[],body:{classList:{toggle(){}}}};
  const updates=[];
  const user={id:account,email:account+"@example.test",user_metadata:{name:"QA"}};
- const profile={id:account,roles_configured:true,enabled_roles:roles,last_role:role};
+ const profile={id:account,roles_configured:configured,enabled_roles:roles,last_role:role};
  const client={
   auth:{getSession:async()=>({data:{session:{user}},error:null})},
   from(table){
@@ -70,6 +70,25 @@ async function boot(config){
  await fixture.app.initializeLive();
  return fixture;
 }
+test("unlinked first login leaves role configuration open for a later student link",async()=>{
+ const config={configured:false,teacherWorkspace:false,roles:[]};
+ const first=await boot({...config,student:false});
+ assert.deepEqual(first.updates,[]);
+ const linked=await boot({...config,student:true,cached:first.store.get(first.roleKey)});
+ assert.equal(linked.app.state.role,"student");
+ assert.deepEqual(linked.updates,[{enabled_roles:["student"],roles_configured:true}]);
+});
+test("a linked student without a workspace outgrows the cached teacher fallback",async()=>{
+ const config={teacherWorkspace:false,cached:"teacher",student:true};
+ const linked=await boot(config);
+ assert.equal(linked.app.state.role,"student");
+ assert.equal(linked.app.state.view,"student-today");
+ assert.deepEqual(linked.updates,[]);
+ for(const preference of [{pending:true},{role:"teacher"},{teacherWorkspace:true},{student:false},{roles:["teacher"]}]){
+  const f=await boot({...config,...preference});
+  assert.equal(f.app.state.role,"teacher");
+ }
+});
 test("new linked student with an empty teacher workspace lands on Student Today",async()=>{
  const f=await boot();
  assert.equal(f.app.state.role,"student");

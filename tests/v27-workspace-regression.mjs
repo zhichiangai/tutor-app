@@ -28,7 +28,7 @@ function createApp(){
  };
  const values=new Map(),localStorage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
  const app=new Function("document","localStorage","crypto","confirm","console","window",...Object.keys(modules),
- appSource+"\nreturn {state,loadDemo,visibleStudents,visiblePaymentBatches,renderWorkspaceUI,ensureMyProfile,requireTeacherWorkspace,"+
+ appSource+"\nreturn {state,loadDemo,visibleStudents,visiblePaymentBatches,renderWorkspaceUI,ensureMyProfile,requireTeacherWorkspace,needsPersonalSetup,"+
  "setActiveUser(v){activeUser=v},setClient(v){client=v}}")(
  document,localStorage,{randomUUID:()=> "fixture-id"},()=>true,console,{},...Object.values(modules));
  return {app,element:id=>document.querySelector("#"+id)};
@@ -38,6 +38,18 @@ test("Archived preview fixtures can still load explicitly in tests without tenan
  const {app}=createApp();app.state.mode="demo";app.loadDemo();assert.equal(app.visibleStudents().length,3);
 });
 
+test("empty personal setup excludes teams, students, owners and legacy billing records",()=>{
+ const {app}=createApp();
+ app.setActiveUser({id:"x"});
+ Object.assign(app.state,{mode:"live",role:"teacher",workspaceMode:"personal",workspaces:[],students:[],lessons:[],requests:[],paymentBatches:[]});
+ assert.equal(app.needsPersonalSetup(),true);
+ for(const patch of [{role:"student"},{workspaceMode:"team"},{workspaces:[{owner_id:"x"}]},{paymentBatches:[{teacher_id:"x"}]},{students:[{teacher_id:"x"}]},{lessons:[{owner_id:"x"}]},{requests:[{teacher_id:"x"}]}]){
+  const key=Object.keys(patch)[0],before=app.state[key];
+  Object.assign(app.state,patch);
+  assert.equal(app.needsPersonalSetup(),false,key);
+  app.state[key]=before;
+ }
+});
 test("New teacher sees setup; existing owner sees their own students",()=>{
  const {app,element}=createApp();
  app.state.mode="live";app.state.role="teacher";app.setActiveUser({id:"a",email:"a@example.test"});
@@ -51,6 +63,17 @@ test("New teacher sees setup; existing owner sees their own students",()=>{
  app.renderWorkspaceUI();
  assert.equal(element("workspace-setup").classList.contains("hidden"),true);
  assert.equal(app.requireTeacherWorkspace(),true);
+});
+
+test("Team teachers without a personal workspace only see setup in personal mode",()=>{
+ const {app,element}=createApp();
+ app.state.mode="live";app.state.role="teacher";app.setActiveUser({id:"member"});
+ app.state.workspaces=[];app.state.guardians=[];
+ for(const mode of ["personal","team","personal"]){
+  app.state.workspaceMode=mode;
+  app.renderWorkspaceUI();
+  assert.equal(element("workspace-setup").classList.contains("hidden"),mode==="team");
+ }
 });
 
 test("Guardian may filter courses and payments by teacher while using one login",()=>{
