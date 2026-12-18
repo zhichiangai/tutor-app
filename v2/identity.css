@@ -79,3 +79,7 @@ body.journey-parent-empty #journey-actions:not([hidden])::before{content:"先連
 body.teacher-team-workspace:not(.preview-readonly) .nav-team.hidden[data-team-section=billing]{display:none!important}
 #journey-actions[hidden],body.login-required #journey-actions{display:none!important}
 body[data-tone=student] #student-today-content{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+
+@media(max-width:480px){body:not(.login-required) .topbar .breadcrumb{display:none}body:not(.login-required) .topbar .top-actions{width:100%;justify-content:flex-end}body:not(.login-required) .topbar .role-indicator{margin-right:auto}}
+body[data-tone=student] #student-today-content>.student-today-card:nth-child(2){display:none}
+#v5-student-auth-card:focus,#student-invites:focus,#guardian-invite-card:focus,#v4-connection-card:focus{outline:2px solid var(--accent);outline-offset:4px;border-radius:14px}

@@ -113,7 +113,8 @@ export function createV5TeamStudentAuthUI({
   const teacherAdmin=hasState&&ctx.role==='teacher'&&ctx.workspaceMode==='team'&&
    ctx.teamSection==='learning'&&manager.students.length>0;
   const studentMode=hasState&&ctx.role==='student'&&links.length>0;
-  account.classList.toggle('hidden',!(hasState&&viewSettings&&
+  const learningSettings=current()&&viewSettings&&ctx.role==='student';
+  account.classList.toggle('hidden',!learningSettings&&!(hasState&&viewSettings&&
    (invitations.length>0||links.length>0)));
   admin.classList.toggle('hidden',!teacherAdmin);
   studentLearning.classList.toggle('hidden',!(studentMode&&ctx.view==='student-learning'));
@@ -121,6 +122,8 @@ export function createV5TeamStudentAuthUI({
   studentCalendar.classList.toggle('hidden',!(studentMode&&ctx.view==='student-calendar'));
   const pending=$('v5-student-auth-invitations'),connected=$('v5-student-auth-links');
   pending.replaceChildren();connected.replaceChildren();
+  if(learningSettings&&!invitations.length)pending.textContent=loading?'正在確認邀請…':
+   !hasState?'暫時無法確認，請重新檢查邀請。':'目前沒有待接受的團隊邀請。';
   for(const invite of invitations){
    addItem(pending,'來自 '+invite.team_name+' 的學習邀請',
     invite.student_name+' · 截止 '+dateLabel(invite.expires_at),

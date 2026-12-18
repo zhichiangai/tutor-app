@@ -371,7 +371,7 @@ function courseStrip(){
   if(studyLoading&&enabledRoles().includes("student"))slot.append(element("p","正在同步課程…"));
   else if(studyError&&enabledRoles().includes("student"))slot.append(element("p","部分課程無法同步，請重新整理"));
   else if(next)slot.append(element("p",next.lesson_date+"　"+timeLabel(next.start_time)+"–"+timeLabel(next.end_time)+"　"+name(next)));
-  else slot.append(element("p","目前沒有接下來的課程"));
+  else slot.append(element("p",state.role==="student"&&!dual?"目前沒有下一堂課，請查看邀請或課表。":"目前沒有接下來的課程"));
   slot.append(action(team?"開啟團隊課表 →":"查看課表 →",()=>{
    if(next){state.selected=next.lesson_date;state.month=parseDate(next.lesson_date);state.calendarRoleFilter="all"}
    if(team)setTeamSection("learning");else setView(state.role==="student"?"student-calendar":"calendar");
