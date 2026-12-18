@@ -225,7 +225,7 @@ async function loadTeaching(){
 function launchJourney(id){
  if(!id||id!==activeUser?.id||journeyOwner===id)return;
  journeyOwner=id;
- beginJourney({defaults:[],exit:()=>{document.getElementById("first-journey")?.close();void signOut()},save:async({roles,role,team})=>{
+ beginJourney({defaults:pendingJoin()?[pendingJoin().role]:[],exit:()=>{document.getElementById("first-journey")?.close();void signOut()},save:async({roles,role,team})=>{
   if(activeUser?.id!==id||authPhase!=="ready")throw Error("session");
   const result=await client.from("profiles").update({enabled_roles:roles,roles_configured:true,last_role:role}).eq("id",id).select("id").single();
   assertResult(result);
@@ -237,7 +237,96 @@ function launchJourney(id){
   if(role==="teacher"&&team)setView("settings");
   if(role!=="teacher")toast("在首頁接受邀請，連結後就能看到課程");
   void loadTeaching();
+  setTimeout(nextInvite,0);
  }});
+}
+// A fragment identifies a row. Only a recipient's RLS-scoped inbox can resolve it.
+const joinKey="hh.pendingInvitation.v1";
+function captureJoin(){
+ const match=/^#join-(student|parent)-([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.exec(location.hash);
+ if(!match)return;
+ try{sessionStorage.setItem(joinKey,JSON.stringify({role:match[1].toLowerCase(),id:match[2].toLowerCase(),at:Date.now()}))}catch{return}
+ history.replaceState(history.state,"",location.pathname+location.search);
+}
+function pendingJoin(){
+ try{
+  const x=JSON.parse(sessionStorage.getItem(joinKey));
+  if(x&&["student","parent"].includes(x.role)&&Date.now()-x.at<3600000)return x;
+ }catch{}
+ return null;
+}
+function inviteRows(role){return role==="student"?state.studentInvites:state.invites}
+function linkedInvite(role,item){
+ return role==="student"?state.studentLinks.some(x=>x.user_id===activeUser.id&&x.student_id===item.student_id):
+ state.guardians.some(x=>x.guardian_id===activeUser.id&&x.invite_id===item.id);
+}
+function deliverInvite(role,invite){
+ if(!invite||!activeUser||invite.teacher_id!==activeUser.id||state.role!=="teacher")return;
+ const d=$("#invite-share"),url=new URL(location.pathname,location.origin);
+ url.hash="join-"+role+"-"+invite.id;
+ const box=$("#invite-link");box.value=url.href;
+ $("#invite-recipient").textContent=(role==="student"?"學生":"家長")+" · "+invite.email;
+ const qr=$("#invite-qr");qr.replaceChildren();
+ try{new window.QRCode(qr,{text:url.href,width:196,height:196,correctLevel:window.QRCode.CorrectLevel.M})}
+ catch{qr.textContent="目前無法產生 QR Code，請複製連結。"}
+ $("#invite-copy").onclick=async()=>{
+  try{await navigator.clipboard.writeText(url.href);$("#share-status").textContent="已複製，可貼到 LINE 傳給對方。"}
+  catch{box.focus();box.select();$("#share-status").textContent="請手動複製選取的連結。"}
+ };
+ $("#share-status").textContent="對方須用受邀信箱登入，再親自確認。";
+ const share=$("#invite-native");share.hidden=!navigator.share;
+ share.onclick=async()=>{try{await navigator.share({title:"好好上課",text:"請用受邀帳號登入，確認課程連結。",url:url.href})}catch(e){if(e.name!=="AbortError")$("#share-status").textContent="請改用複製連結"}};
+ d.onclose=()=>{box.value="";qr.replaceChildren();$("#invite-recipient").textContent="";share.onclick=null;$("#invite-copy").onclick=null};
+ if(!d.open)d.showModal();
+}
+function nextInvite(){
+ const x=pendingJoin(),user=activeUser;
+ if(!x||!user||authPhase!=="ready"||document.querySelector("#first-journey[open]"))return;
+ const item=inviteRows(x.role).find(i=>i.id===x.id&&i.email===user.email?.toLowerCase());
+ const d=$("#join-review"),accept=$("#join-confirm"),status=$("#join-result");
+ const role=x.role==="student"?"學生":"家長";
+ $("#join-title").textContent="以"+role+"身分連結課程";
+ accept.hidden=true;accept.disabled=false;
+ const done=()=>{sessionStorage.removeItem(joinKey);d.close()};
+ d.oncancel=()=>sessionStorage.removeItem(joinKey);
+ $("#join-dismiss").onclick=done;
+ if(!item)status.textContent="這個帳號查不到邀請。請確認登入信箱，或請老師確認邀請是否已撤銷。";
+ else if(linkedInvite(x.role,item))status.textContent="已完成連結，不需要重複接受。";
+ else if(!enabledRoles().includes(x.role)){
+  status.textContent="請先在設定開啟"+role+"模式，再回到首頁查看邀請。";
+  accept.hidden=false;accept.textContent="前往角色設定";accept.onclick=()=>{done();setView("settings");const card=$("#settings-role-card");if(card){card.closest("details")?.setAttribute("open","");card.scrollIntoView({block:"center"})}};
+ }else{
+  status.textContent="受邀信箱 "+item.email+"。請只接受認識的老師傳來的邀請。"+(x.role==="parent"?"連結後可查看孩子的課程與付款。":"連結後可查看自己的課程與回饋。");
+  accept.hidden=false;accept.textContent="確認接受邀請";
+  accept.onclick=async()=>{
+   if(user.id!==activeUser?.id||accept.disabled)return;
+   accept.disabled=true;
+   if(state.role!==x.role)setRole(x.role);
+   if(x.role==="student")await acceptStudentInvite(item.id);else await acceptInvite(item.id);
+   if(user.id!==activeUser?.id)return;
+   if(linkedInvite(x.role,item)){done();setView(x.role==="student"?"student-today":"home");toast("課程已連結")}
+   else{accept.disabled=false;status.textContent="暫時無法確認連結，請重新整理並查看邀請狀態。"}
+  };
+ }
+ if(!d.open)d.showModal();
+}
+function openLastSlot(){
+ const student=$("#record-student").value;
+ const prior=visibleLessons().filter(l=>l.student_id===student&&l.lesson_date<=dateKey(tick())&&!["leave","moved"].includes(l.type)&&l.start_time&&l.end_time)
+ .sort((a,b)=>b.lesson_date.localeCompare(a.lesson_date))[0];
+ if(!prior){toast("這位學生還沒有可沿用的課程");return}
+ $("#record-start").value=timeLabel(prior.start_time);$("#record-end").value=timeLabel(prior.end_time);
+ $("#record-subject").value=prior.subject||$("#record-subject").value;
+ $("#record-start").dispatchEvent(new Event("input",{bubbles:true}));
+ toast("已帶入最近一筆課程的科目和時間，請確認日期");
+}
+function setMinutes(n){
+ const start=$("#record-start").value;
+ if(!start){toast("請先選擇開始時間");return}
+ const [h,m]=start.split(":").map(Number),end=h*60+m+n;
+ if(end>=1440){toast("結束時間超過當天，請調整開始時間");return}
+ $("#record-end").value=String(Math.floor(end/60)).padStart(2,"0")+":"+String(end%60).padStart(2,"0");
+ $("#record-end").dispatchEvent(new Event("input",{bubbles:true}));
 }
 function journeyActions(){
  const bar=document.getElementById("journey-actions");
@@ -312,11 +401,18 @@ function openConnection(){
    const check=document.createElement("input");check.type="email";check.value=emails[0]||"";
    const email=check.value.toLowerCase();
    if(emails.length!==1||!check.validity.valid||email===activeUser.email?.toLowerCase()){note.textContent="請提供一個學生本人的登入信箱";return}
-   if(teacherStudentAccountRows(student.id).some(x=>x.email.toLowerCase()===email)){note.textContent="這個帳號已邀請或已連結";return}
+   const previous=teacherStudentAccountRows(student.id).find(x=>x.email.toLowerCase()===email);
+   if(previous){
+    if(!previous.connected&&!previous.unresolved&&previous.currentId){
+     d.close();deliverInvite("student",state.studentInvites.find(x=>x.id===previous.currentId));return;
+    }
+    note.textContent="這個帳號已邀請或已連結";return;
+   }
    if(!confirm("邀請 "+email+" 查看「"+student.name+"」的課程與學習紀錄？"))return;
    send.disabled=true;
    const ok=await persist(async()=>assertResult(await client.from("student_invites").insert({teacher_id:owner,student_id:student.id,email})));
    if(owner!==activeUser?.id||!d.open)return;
+   if(ok){d.close();deliverInvite("student",state.studentInvites.find(i=>i.student_id===student.id&&i.email===email))}
    send.disabled=!!ok;note.textContent=ok?"已建立站內邀請。請學生登入後在首頁查看課程邀請。":"建立失敗，請確認連線後重試";
   };
   el("button","管理連結與邀請家長").onclick=()=>{
@@ -1048,6 +1144,16 @@ function syncInbox(user){
     const label=document.createElement("strong"),text=document.createElement("p");
     label.textContent=title;text.textContent=body;text.style.overflowWrap="anywhere";list.append(label,text);
    };
+   const now=dateKey(tick()),tomorrow=new Date(tick());tomorrow.setDate(tomorrow.getDate()+1);
+   const until=dateKey(tomorrow);
+   const soon=calendarLessons("all").filter(l=>l.type==="planned"&&l.lesson_date>=now&&l.lesson_date<=until).sort((a,b)=>(a.lesson_date+a.start_time).localeCompare(b.lesson_date+b.start_time));
+   if(soon.length)add("今明兩天 · "+soon.length+" 堂預排",soon.map(l=>(l.lesson_date===now?"今天":"明天")+" "+timeLabel(l.start_time)+" "+(l.subject||"課程")).join(" ／ "));
+   const pending=["student","parent"].flatMap(role=>inviteRows(role).filter(i=>i.email===activeUser.email?.toLowerCase()&&!linkedInvite(role,i)).map(i=>({role,id:i.id})));
+   for(const i of pending){
+    const link=document.createElement("button");link.className="secondary-button";link.type="button";
+    link.textContent=i.role==="student"?"查看學生邀請":"查看家長邀請";
+    link.onclick=()=>{dialog.close();sessionStorage.setItem(joinKey,JSON.stringify({...i,at:Date.now()}));nextInvite()};list.append(link);
+   }
    if(data.expiry)add("授權到期提醒",new Date(data.expiry).toLocaleDateString("zh-TW"));
    for(const a of data.news){
     add(a.title||"平台公告",a.body);
@@ -2036,7 +2142,7 @@ function managedAccountList(studentId){
    (item.connected?"解除連結":"撤銷邀請")+'</button>';
   return '<div class="student-account-row"><div><strong>'+esc(item.email)+'</strong>'+
    accountStatusMarkup(stateLabel,item.connected)+'<small>'+esc(item.unresolved?"請確認登入帳號與原邀請紀錄。":info)+'</small></div>'+
-   button+'</div>';
+   (!item.connected&&item.currentId?'<button class="secondary-button" type="button" data-resend="student" data-invitation="'+esc(item.currentId)+'">分享邀請</button>':'')+button+'</div>';
  }).join("")+'</div>':'<div class="student-account-empty">尚未邀請學生登入。請輸入學生自己的 Google Email。</div>';
 }
 function managedGuardianList(studentId){
@@ -2049,7 +2155,7 @@ function managedGuardianList(studentId){
   return '<div class="student-account-row"><div><strong>'+esc(item.email)+'</strong>'+
    accountStatusMarkup(item.connected?"已連結":"等待接受",item.connected)+
    '<small>'+(item.connected?"這位家長目前可以查看孩子的課程與付款。":"對方還沒接受這封邀請。")+'</small></div>'+
-   '<div class="student-account-actions">'+buttons+'</div></div>';
+   '<div class="student-account-actions">'+(!item.connected?'<button class="secondary-button" type="button" data-resend="parent" data-invitation="'+esc(item.id)+'">分享邀請</button>':'')+buttons+'</div></div>';
  }).join("")+'</div>':'<div class="student-account-empty">還沒有家長帳號。可以邀請一位或多位家長。</div>';
 }
 function renderStudentManagerDetail(){
@@ -2174,7 +2280,7 @@ async function submitManagedStudentInvite(ev){
   if(state.mode==="demo")state.studentInvites.push({id:uid(),teacher_id:teacherId,student_id:studentId,email});
   else assertResult(await client.from("student_invites").insert({teacher_id:teacherId,student_id:studentId,email}));
  });
- if(ok){$("#managed-student-email").value="";toast("已建立學生邀請，請對方使用這個 Google 帳號接受。")}
+ if(ok){if(typeof deliverInvite==="function")deliverInvite("student",state.studentInvites.find(i=>i.student_id===studentId&&i.email===email));$("#managed-student-email").value="";toast("已建立學生邀請，請對方使用這個 Google 帳號接受。")}
 }
 async function submitManagedGuardianInvite(ev){
  ev.preventDefault();
@@ -2187,7 +2293,7 @@ async function submitManagedGuardianInvite(ev){
   if(state.mode==="demo")state.invites.push({id:uid(),student_id:studentId,teacher_id:activeUser.id,email});
   else assertResult(await client.from("guardian_invites").insert({student_id:studentId,teacher_id:activeUser.id,email}));
  });
- if(ok){$("#managed-guardian-email").value="";toast("已建立家長邀請，請家長使用這個 Google 帳號接受。")}
+ if(ok){if(typeof deliverInvite==="function")deliverInvite("parent",state.invites.find(i=>i.student_id===studentId&&i.email===email));$("#managed-guardian-email").value="";toast("已建立家長邀請，請家長使用這個 Google 帳號接受。")}
 }
 async function revokeManagedStudentAccount(studentId,email){
  if(state.role!=="teacher"||!activeUser)return;
@@ -3369,6 +3475,10 @@ const SESSION_PRIVATE_DOM_IDS=[
  "profile-display-name","workspace-name","invite-edit-email"
 ];
 function clearUserSessionState(){
+ if(document.getElementById?.("join-review")){
+  for(const id of ["invite-share","join-review"])document.getElementById(id)?.close?.();
+  $("#join-result").textContent="";$("#join-confirm").onclick=null;$("#invite-recipient").textContent="";$("#invite-link").value="";$("#invite-qr").replaceChildren();
+ }
  if(typeof resetJourney==="function"&&typeof beginJourney==="function")resetJourney();
  authDataGeneration++;
  workspaceAccessGeneration++;
@@ -3605,7 +3715,7 @@ async function initializeLive(){
    void v4ConnectionUI.refresh();void v4ContactsUI.refresh();
    void v5TeamStudentAuthUI.refresh();
    if(state.role==="teacher")refreshWorkspacePanels();
-   if(typeof beginJourney==="function"){void loadTeaching();if(needsJourneyForSession)launchJourney(activeUser.id)}
+   if(typeof beginJourney==="function"){void loadTeaching();if(needsJourneyForSession)launchJourney(activeUser.id);else if(typeof nextInvite==="function")nextInvite()}
   }
   if(!activeUser)showModal("account-modal");
  }catch(err){
@@ -4017,6 +4127,18 @@ function bindEvents(){
 }
 function moveMonth(offset){state.month=new Date(state.month.getFullYear(),state.month.getMonth()+offset,1);state.selected=dateKey(state.month);render();applyPreviewReadOnlyControls()}
 function main(){
+ if(document.getElementById?.("join-review")){
+  captureJoin();
+  window.addEventListener("hashchange",()=>{if(location.hash.startsWith("#join-")){captureJoin();nextInvite()}});
+  $("#last-slot").onclick=openLastSlot;
+  for(const b of document.querySelectorAll("[data-mins]"))b.onclick=()=>setMinutes(Number(b.dataset.mins));
+  document.addEventListener("click",e=>{
+   const b=e.target.closest("[data-resend]");
+   if(!b)return;
+   const role=b.dataset.resend;
+   deliverInvite(role,inviteRows(role).find(i=>i.id===b.dataset.invitation));
+  });
+ }
  let lastCheck=Date.now();
  document.addEventListener("visibilitychange",()=>{
   if(document.hidden||Date.now()-lastCheck<30000||!activeUser||authPhase!=="ready")return;

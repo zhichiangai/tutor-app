@@ -142,10 +142,10 @@ function home(){
  const u=data.accounts,w=data.workspaces,t=days(2),today=t.at(-1);
  const pendingCount=data.tickets.filter(pending).length,failed=data.orders.filter(badOrder).length,dueCount=w.filter(due).length;
  const latest=data.backups[0]?.created_at;
- const stale=!latest||!recent(latest,1.5);
+ const stale=!latest||!recent(latest,1.5)||data.backups[0]?.table_count!==88;
  const issues=failed+pendingCount+dueCount+Number(stale);
  const quick=(title,count,target)=>'<a class="line" href="#'+target+'"><span>'+title+'</span><strong>'+count+'　→</strong></a>';
- return '<div class="hero"><div><small>'+esc(data.date)+'　／　每日摘要</small><h2>'+(issues?'有 '+issues+' 項值得留意':'目前沒有待處理事項')+'</h2><p>昨天新增 '+t[0].joined+' 個帳號，完成 '+t[0].done+' 堂課。今天還有 '+today.planned+' 堂預排。</p></div>'+go('health',stale?'檢查備份':'查看系統狀態')+'</div>'+
+ return '<div class="hero"><div><small>'+esc(data.date)+'　／　每日摘要</small><h2>'+(issues?'有 '+issues+' 項值得留意':'目前沒有待處理事項')+'</h2><p>昨天新增 '+t[0].joined+' 個帳號，完成 '+t[0].done+' 堂課。今天還有 '+today.planned+' 堂預排。</p></div>'+go(stale?'backup':'health',stale?'檢查備份':'查看系統狀態')+'</div>'+
  cards([['註冊帳號',u.length,'people'],['近 30 天登入',u.filter(x=>recent(x.last_seen)).length,'people','recent'],['今日課程',today.lessons,'courses','today'],['教學團隊',w.filter(x=>x.team).length,'teams']])+
  '<div class="split">'+panel('近 14 日課程',chart(days(14),'lessons')+go('courses','查看課程明細'))+
  panel('需要處理',quick('客服待回覆',pendingCount,'support?pending')+quick('訂單待核對',failed,'orders?attention')+quick('七日內授權到期',dueCount,'spaces?due')+quick('已額滿或超額',w.filter(x=>level(x)==='full').length,'spaces?full'))+'</div>'+
@@ -161,7 +161,14 @@ function analysis(key,q){
   chart(rows,'lessons')+table(['日期','授課老師','預排','含週期','完成','請假','取消'],rows.reverse().map(x=>[x.d,x.teachers,x.planned,x.recurring,x.done,x.absent,x.cancelled])));
  const u=data.accounts,cohort=u.filter(x=>x.joined&&Date.parse(x.joined)<=Date.now()-7*86400000);
  const back=cohort.filter(x=>Date.parse(x.last_seen)>=Date.parse(x.joined)+7*86400000);
- return panel('新帳號趨勢',select+row('區間新增',total('joined')+' 人')+chart(rows,'joined'))+
+ const teachers=u.filter(x=>x.configured&&x.roles?.includes('teacher')),started=teachers.filter(x=>x.students>0),taught=started.filter(x=>x.taught);
+ const active=u.filter(x=>recent(x.last_seen)).length;
+ const monthCost=data.scope==='test'?[]:data.costs.filter(c=>c.month.startsWith(data.date.slice(0,7)));
+ return panel('封閉試用進度',muted('目前資料範圍 · 依現有學生與歷史授課紀錄估算，未追蹤匿名訪客。')+
+  row('已確認老師模式',teachers.length+' 人')+bar('已有使用中學生',started.length,teachers.length)+bar('有學生且完成過課程',taught.length,teachers.length)+
+  row('已連結學生帳號',u.filter(x=>x.learning?.length).length+' 人')+row('已連結家長帳號',u.filter(x=>x.family?.length).length+' 人')+
+  row('本月已登錄成本 ÷ 近 30 天登入人數',monthCost.length&&active?money(Math.round(monthCost.reduce((n,c)=>n+c.amount,0)/active)):'資料不足')+go('support','查看試用回饋與客服'))+
+  panel('新帳號趨勢',select+row('區間新增',total('joined')+' 人')+chart(rows,'joined'))+
  '<div class="split">'+panel('啟用情形',muted('各項獨立計算，並非每個身分都需要建立學生。')+bar('完成身分設定',u.filter(x=>x.configured).length,u.length)+bar('有使用中學生',u.filter(x=>x.students).length,u.length)+bar('曾完成教學',u.filter(x=>x.taught).length,u.length))+
  panel('七日後曾回訪',bar('符合條件',back.length,cohort.length)+muted('分母為註冊滿七天的帳號。最後登入距註冊至少七天即計入，不代表持續七天使用。')+go('people','查詢新帳號','new'))+'</div>';
 }
@@ -252,7 +259,9 @@ function content(k,q){
   row('網站、登入與備份','<span id="check">檢查中…</span>')+muted('外部監控由 GitHub Actions 每小時排程執行。失敗通知依 GitHub 個人設定。')+
   '<a class="jump" target="_blank" rel="noopener" href="https://github.com/zhichiangai/tutor-app/actions/workflows/center-health.yml">檢視監控紀錄 ↗</a>')+
   panel('資料檢查',row('用量待核對',w.filter(x=>level(x)==='unknown').length)+row('有過期團隊邀請的帳號',users.filter(u=>u.expired).length)+go('backup','查看備份'));
-  case 'backup':return panel('加密快照',row('台灣時間每天 03:15',tag(recent(data.backups[0]?.created_at,1.5)?'近 36 小時正常':'需要檢查'))+
+  case 'backup':return panel('加密快照',row('台灣時間每天 03:15',tag(recent(data.backups[0]?.created_at,1.5)?'36 小時內已建立':'需要檢查'))+
+   row('本版基準 88 張應用表',tag(data.backups[0]?.table_count===88?'表數符合，仍須還原驗證':'表數待核對'))+
+   muted('排程時間為台灣時間。上次備份未滿 20 小時會跳過。表數只核對本版基準，不代表資料完整。')+
    table(['建立時間','資料表','密文大小','SHA-256 前綴'],data.backups.map(b=>[time(b.created_at),b.table_count,Math.ceil(b.bytes/1024)+' KB',esc(b.fingerprint)])))+
    panel('復原程序',muted('同庫保留最近七份。Windows 另存發布前備份。請先核對雜湊，在獨立環境還原並比對，再核准必要的復原範圍。此頁不提供直接覆寫。'));
   case 'settings':return panel('使用偏好',row('畫面外觀',action('theme','切換深淺色'))+row('全站搜尋',action('search','Ctrl + K'))+

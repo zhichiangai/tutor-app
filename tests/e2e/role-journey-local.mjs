@@ -8,10 +8,12 @@ assert.equal(fixture.apiUrl,'http://127.0.0.1:54321');
 assert.equal(fixture.baseUrl,'http://127.0.0.1:3000');
 const browser=await chromium.launch({executablePath:process.env.TMPDIR+'/chromium',args:['--disable-gpu']});
 try{
+ const accounts={};
  for(const values of [['student'],['parent'],['teacher'],['teacher','student'],['manager']]){
   const email=randomUUID()+'@local.invalid',password=randomUUID()+'Aa1';
   const res=await fetch(fixture.apiUrl+'/auth/v1/signup',{method:'POST',headers:{apikey:fixture.anonKey,'content-type':'application/json'},body:JSON.stringify({email,password})});
   assert.equal(res.status,200);
+  if(values.length===1)accounts[values[0]]={email,password};
   const role=values[0]==='manager'?'teacher':values[0];
   for(const first of [true,false]){
    const page=await browser.newPage({viewport:{width:first?390:1440,height:844}});
@@ -73,7 +75,8 @@ try{
     await page.locator('#record-date').fill(day);
     await page.locator('#record-subject').fill('QA lesson');
     await page.locator('#record-start').fill('13:00');
-    await page.locator('#record-end').fill('14:00');
+    await page.click('[data-mins="90"]');
+    await expect(page.locator('#record-end')).toHaveValue('14:30');
     await page.locator('#record-repeat').selectOption('none');
     await page.locator('#save-record').click();
     await expect(page.locator('#record-modal')).toBeHidden();
@@ -91,6 +94,53 @@ try{
   }
   console.log(values.join('+'),'first and returning PASS');
  }
+ // Use independent contexts so a forwarded link cannot borrow the recipient's login.
+ const signIn=async (page,account)=>{
+  await page.fill('#email-login-email',account.email);
+  await page.fill('#email-login-password',account.password);
+  await page.click('#email-login-submit');
+  await expect(page.locator('#connection-status')).toContainText('已登入');
+ };
+ const teacher=await browser.newPage({viewport:{width:390,height:844}});
+ await teacher.goto(fixture.baseUrl+'/v2/index.html');
+ await signIn(teacher,accounts.teacher);
+ teacher.on('dialog',d=>d.accept());
+ for(const role of ['student','parent']){
+  await teacher.locator('#journey-actions').getByText('邀請學生或家長').click();
+  await teacher.selectOption('#connect-now select',{index:1});
+  if(role==='student'){
+   await teacher.fill('#connect-now input',accounts.student.email);
+   await teacher.getByText('建立站內邀請',{exact:true}).click();
+  }else{
+   await teacher.getByText('管理連結與邀請家長').click();
+   await teacher.fill('#managed-guardian-email',accounts.parent.email);
+   await teacher.click('#managed-guardian-invite-form button');
+  }
+  await expect(teacher.locator('#invite-share')).toBeVisible();
+  const link=await teacher.inputValue('#invite-link');
+  assert.equal(new URL(link).origin,fixture.baseUrl);
+  assert.match(new URL(link).hash,new RegExp('^#join-'+role+'-[a-f0-9-]{36}$'));
+  assert.ok(!link.includes('@'));
+  await teacher.click('#invite-share form button');
+  await teacher.reload();
+  const wrong=await browser.newPage();
+  await wrong.goto(link);
+  await signIn(wrong,accounts[role==='student'?'parent':'student']);
+  await expect(wrong.locator('#join-result')).toContainText('查不到');
+  await expect(wrong.locator('#join-confirm')).toBeHidden();
+  await wrong.close();
+  const person=await browser.newPage({viewport:{width:320,height:780}});
+  await person.goto(link);
+  await signIn(person,accounts[role]);
+  await expect(person.locator('#join-confirm')).toBeVisible();
+  await person.click('#join-confirm');
+  await expect(person.locator('#course-strip')).toContainText('QA lesson');
+  await person.goto(link);
+  await expect(person.locator('#join-result')).toContainText('已完成連結');
+  await person.close();
+  console.log(role,'invite, wrong account, login, acceptance, replay PASS');
+ }
+ await teacher.close();
  const p=await browser.newPage({viewport:{width:390,height:844}});
  await p.goto(fixture.baseUrl+'/__rap12/');
  await p.locator('button[data-role="studentA1"]').click();
