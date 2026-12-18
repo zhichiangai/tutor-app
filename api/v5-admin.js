@@ -97,6 +97,12 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
   if(String(req.url||'').split('?')[1]?.split('&').includes('access=1'))
    return send(res,200,{authorized:true,environment:cfg.environment});
   try{
+   const scope=/[?]center=(live|test|all)$/.exec(String(req.url||''))?.[1];
+   if(scope){
+    const data=await privilegedRpc(fetchImpl,cfg,'center_data',{p_scope:scope});
+    if(data?.scope!==scope||!Array.isArray(data.workspaces))throw Error();
+    return send(res,200,data);
+   }
    if(String(req.url||'').endsWith('?ops=1')){
     const [workspaces,ops]=await Promise.all(['v5_admin_snapshot','ops_dashboard'].map(name=>privilegedRpc(fetchImpl,cfg,name,{})));
     if(!Array.isArray(workspaces)||!ops?.checked_at)throw Error();
@@ -108,6 +114,14 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
  }
  const input=decodeBody(req.body);
  if(!input)return send(res,400,{error:'invalid_body'});
+ if(['cost','ticket','notice','publish','withdraw','note','proposal'].includes(input.action)){
+  if(input.confirm!=='CENTER '+input.action||JSON.stringify(input).length>8000)
+   return send(res,400,{error:'confirmation_mismatch'});
+  try{
+   await privilegedRpc(fetchImpl,cfg,'center_action',{p_actor:caller.id,p_action:input.action,p_data:input});
+   return send(res,200,{ok:true});
+  }catch{return send(res,409,{error:'conflict'})}
+ }
  if(['reply','announce'].includes(input.action)){
   const announcement=input.action==='announce';
   if(!announcement&&!UUID.test(String(input.id)))return send(res,400,{error:'invalid_ticket'});
@@ -158,4 +172,4 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
  }catch{return send(res,409,{error:'operator_action_not_applied_check_state'})}
 }
 module.exports=async function v5Admin(req,res){return handle(req,res)};
-module.exports._test={handle,adminConfig};
+module.exports._test={handle,adminConfig,privilegedRpc};

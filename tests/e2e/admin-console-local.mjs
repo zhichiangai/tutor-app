@@ -3,6 +3,8 @@ const browser=await chromium.launch({executablePath:process.env.TMPDIR+'/chromiu
 try{
  for(const width of [320,390,1440]){
   const page=await browser.newPage({viewport:{width,height:780},serviceWorkers:'block'});
+  page.on('pageerror',e=>console.log(e.message,e.stack?.slice(0,180)));
+  page.on('dialog',d=>d.accept());
   let denied=false;
   await page.route('**/*',r=>{
    const path=new URL(r.request().url()).pathname.slice(1);
@@ -14,7 +16,7 @@ try{
    if(path==='api/v5-admin'){
     if(denied)return r.fulfill({status:403,json:{}});
     if(r.request().method()==='POST')return r.fulfill({status:409,json:{}});
-    return r.fulfill({json:{ops:{users:1000,orders:[],tickets:[],accounts:Array.from({length:1000},(_,i)=>({code:'fixture-'+i,tester:i===2?'A':null,email:'a•••@example.test'}))},workspaces:['alpha','beta'].map((name,i)=>({
+    return r.fulfill({json:{scope:new URL(r.request().url()).searchParams.get('center'),date:'2026-12-18',checked_at:new Date().toISOString(),audit:[],news:[],costs:[],calendar:[],backups:[],users:1000,orders:[],tickets:[],accounts:Array.from({length:1000},(_,i)=>({id:String(i),code:'fixture-'+i,tester:i===2?'A':null,email:'a•••@example.test'})),workspaces:['alpha','beta'].map((name,i)=>({
      workspace_id:name,workspace_name:name,plan:'free',student_used:2+i,student_limit:3,
      teacher_used:1,teacher_limit:1,extra_student_seats:0,qa_deleted_eligible:0
     }))}});
@@ -25,25 +27,26 @@ try{
   await page.goto('https://console-fixture.vercel.app/v5-admin.html');
   const el=id=>page.locator('#'+id);
   await expect(el('console')).toBeVisible();
-  await expect(el('pulse')).toContainText('非測試帳號');
   console.log('dashboard-ms',width,Date.now()-start);
-  await expect(el('accounts').locator('.row')).toHaveCount(50);
-  await expect(el('totals')).not.toContainText('QA');
-  for(const key of ['people','finance','support','audit','health','tools','spaces']){
+  const links=await page.locator('nav a').evaluateAll(a=>a.map(x=>x.hash.slice(1)));
+  for(const key of [...new Set(links),'spaces']){
+   if(await el('menu').isVisible())await el('menu').click();
    await page.locator('nav a[href="#'+key+'"]').click();
    await expect(page.locator('nav a[aria-current]')).toHaveAttribute('href','#'+key);
    await expect(page.locator('body')).toHaveJSProperty('scrollWidth',width);
+   console.log(key);
    if(key==='people'){
+    await expect(el('accounts').locator('tbody tr')).toHaveCount(50);
     await el('lookup').fill('測試 A');
     await expect(el('accounts')).toContainText('fixture-2');
     await el('lookup').fill('fixture-999');
-    await expect(el('accounts').locator('.row')).toHaveCount(1);
+    await expect(el('accounts').locator('tbody tr')).toHaveCount(1);
    }
-   if(key==='finance'){
-    await page.locator('#money summary').click();
+   if(key==='tools'){
+    await page.locator('#sim summary').click();
     for(const name of ['首次付款','續訂','扣款失敗','重送通知','退還最近款項','取消續訂'])
      await page.getByRole('button',{name,exact:true}).click();
-    await expect(el('money')).toContainText('淨額 NT$ 99 · 未訂閱 · 失敗 1 次');
+    await expect(el('sim')).toContainText('淨額 NT$ 99 · 未訂閱 · 失敗 1 次');
    }
   }
   await expect(el('grant-form')).toBeHidden();

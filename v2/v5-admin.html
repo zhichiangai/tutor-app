@@ -42,59 +42,49 @@
 <link rel="stylesheet" href="./ops.css">
 </head>
 <body>
- <aside>
-   <div class="brand">✳　好好上課</div><small>平台管理中心</small>
-   <nav aria-label="系統管理" id="rail" hidden>
-    <a href="#home">▦　營運總覽</a><a href="#people">◎　使用者</a>
-    <a href="#spaces">◇　工作空間</a><a href="#finance">▥　訂閱與財務</a>
-    <a href="#support">◌　客服與公告</a><a href="#health">◉　系統健康</a>
-    <a href="#audit">≡　授權紀錄</a><a href="#tools">⚙　進階維護</a>
-   </nav>
-   <a href="./index.html" class="back">←　返回好好上課</a>
-  </aside>
-  <main class="wrap">
-  <header><div><div class="eyebrow">系統管理　 /　封閉測試</div><h1>營運總覽</h1>
-   <p class="muted">正式扣款已關閉 · 僅限授權管理員</p></div>
-   <div class="toolbar"><button id="reload" class="secondary" type="button">重新整理</button></div>
-  </header>
-  <p id="status" role="status" aria-live="polite">正在核對安全環境及登入狀態…</p>
-  <div id="console" class="grid hidden">
-   <section data-page="home" class="wide" id="pulse"></section>
-   <section data-page="home" class="panel" id="overview">
-    <h2>全站名額使用情形</h2>
-    <div id="totals" class="summary"></div>
-    <p id="stamp"></p>
-    <p>個人方案按學生名額計算，Team 取學生與老師使用率較高者。各空間分開計算，同一人可能占用多個席次。</p>
-   </section>
-   <section data-page="home" class="panel" id="distribution"></section>
-   <section data-page="home" class="panel" id="tasks"></section>
-   <section data-page="people" class="panel wide"><h2>使用者查詢</h2>
-    <label>搜尋遮罩信箱或帳號代碼<input id="lookup" type="search"></label><div id="accounts"></div></section>
-   <section data-page="finance" class="wide" id="money"></section>
-   <section data-page="health" class="panel wide" id="health-data"></section>
-   <section data-page="audit" class="panel wide" id="history"></section>
-   <section data-page="support" class="panel wide"><h2>客服信箱</h2><div id="tickets"></div></section>
-   <section data-page="support" class="panel wide"><h2>全站公告</h2><div id="news"></div>
-    <form id="notice"><label>公告內容（刊登七天）<textarea required minlength="2" maxlength="500"></textarea></label>
-    <button>發布公告</button></form></section>
-   <section data-page="spaces tools" class="panel">
-    <h2>工作空間與使用量</h2>
-    <p class="muted">所有數字均由伺服器提供，只計算目前使用中的學生。</p>
+ <aside id="sidebar">
+ <div class="brand"><b>✳</b> 好好上課</div>
+ <small>營運管理中心　V2</small>
+ <nav id="rail" aria-label="管理導覽" hidden></nav>
+ <a class="back" href="./index.html">←　返回教學網站</a>
+ </aside>
+ <main class="wrap">
+ <header>
+  <div class="bar">
+   <button id="menu" aria-controls="sidebar" aria-expanded="false" aria-label="功能選單">☰</button>
+   <button id="finder" disabled>搜尋　<kbd>Ctrl K</kbd></button>
+   <small class="badge">封閉測試 · 扣款關閉</small>
+   <button id="mode" aria-label="切換深淺色">◐</button><button id="reload" aria-label="重新整理">↻</button>
+  </div>
+  <div class="titlebar"><div><div class="eyebrow" id="crumb">管理中心</div><h1>營運總覽</h1></div>
+  <label id="scope-label" hidden>資料範圍<select id="scope"><option value="live">正式營運</option><option value="test">內部測試</option><option value="all">全部資料</option></select></label></div>
+ </header>
+ <p id="status" role="status" aria-live="polite">正在確認管理員身分…</p>
+ <div id="console" class="grid hidden">
+ <section id="view" class="wide"></section>
+ <section class="panel wide" data-page="people">
+  <div class="toolbar"><input id="lookup" type="search" placeholder="搜尋代碼、遮罩信箱、測試標籤" aria-label="搜尋使用者">
+  <select id="roleFilter" aria-label="身分"><option value="">全部身分</option><option value="teacher">老師</option><option value="parent">家長</option><option value="student">學生</option><option value="manager">管理者</option></select>
+  <select id="userFilter" aria-label="帳號狀態"><option value="">全部狀態</option><option value="verified">已驗證</option><option value="pending">未驗證</option><option value="new">近 30 天註冊</option><option value="recent">近 30 天登入</option><option value="paused">已暫停</option></select></div>
+  <div id="accounts"></div></section>
+ <section data-page="spaces tools" class="panel wide">
+   <h2>工作空間與使用量</h2>
+    <p class="muted">選取工作空間查看名額與目前授權。只有未封存學生會計入用量。</p>
     <label>搜尋工作空間
      <input id="workspace-search" type="search" placeholder="輸入名稱或識別碼" autocomplete="off">
     </label>
     <div class="summary">
      <label>方案篩選<select id="filter-plan"><option value="">所有方案</option><option value="free">Free</option><option value="pro">Plus</option><option value="team">Team</option></select></label>
-     <label>使用狀況<select id="filter-usage"><option value="">全部狀況</option><option value="full">已額滿或超額</option><option value="near">八成至未滿</option><option value="ok">未達八成</option><option value="unknown">待核對</option><option value="qa">可釋放測試名額</option></select></label>
+     <label>使用狀況<select id="filter-usage"><option value="">全部狀況</option><option value="full">已額滿或超額</option><option value="near">八成至未滿</option><option value="ok">未達八成</option><option value="unknown">待核對</option><option value="due">七日內到期</option><option value="qa">可釋放測試名額</option></select></label>
     </div>
     <p id="matches" role="status"></p>
-    <label>選擇工作空間
+    <div id="spaceList"></div><label>選擇工作空間
      <select id="workspace"><option value="">尚未載入</option></select>
     </label>
     <p id="usage-note"></p><div id="current-plan" class="summary" aria-live="polite"></div>
    </section>
-   <section data-page="spaces" class="panel">
-    <h2>方案授權</h2>
+   <section data-page="spaces" class="panel wide" id="grantBox">
+    <h2>調整授權</h2><div id="grantTarget"></div>
     <p class="muted">不會產生訂閱扣款。每次修改都留下操作紀錄。</p>
     <form id="grant-form">
      <label>授權類別<select id="grant-kind"><option value="manual">手動授權</option><option value="trial">免費試用</option><option value="test">內部測試</option><option value="gift">特別贈送</option><option value="education">教育合作</option><option value="credit">補償授權</option></select></label>
@@ -108,7 +98,7 @@
       </select>
      </label>
      <label>額外學生名額<input id="extra" type="number" min="0" max="100000" step="1" value="0" required></label>
-     <label>授權理由（至少 10 字）<textarea id="grant-reason" minlength="10" maxlength="500" required placeholder="例：內部 V5.1 測試授權，不產生付款"></textarea></label>
+     <label>授權理由（至少 10 字）<textarea id="grant-reason" minlength="10" maxlength="500" required placeholder="例：贈送體驗授權，不產生付款"></textarea></label>
      <p class="muted">輸入以下完整確認文字，才能套用：</p>
      <div id="grant-phrase" class="confirm"></div>
      <label>確認文字<input id="grant-confirm" autocomplete="off" spellcheck="false" required></label>
@@ -135,6 +125,8 @@
    </section>
   </div>
  </main>
+ <div id="dock" hidden></div>
+ <dialog id="drawer" aria-label="詳細資訊"><button class="close" aria-label="關閉">✕</button><div id="details"></div></dialog>
  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.76.1/dist/umd/supabase.js" crossorigin="anonymous"></script>
  <script src="./v4-config.js"></script>
  <script type="module" src="./v5-admin-ui.js"></script>

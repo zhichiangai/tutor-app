@@ -9,6 +9,6 @@ export function level(w) {
 }
 export const labels={full:'已額滿或超額',near:'使用達八成',unknown:'用量待核對',ok:'尚有餘裕'};
 export function matches(w,q,plan,usage){
- return (!plan||w.plan===plan)&&(!usage||(usage==='qa'?w.qa_deleted_eligible>0:level(w)===usage))&&
+ return (!plan||w.plan===plan)&&(!usage||(usage==='due'?w.expires&&Date.parse(w.expires)>=Date.now()&&Date.parse(w.expires)<=Date.now()+604800000:usage==='qa'?w.qa_deleted_eligible>0:level(w)===usage))&&
  [w.workspace_name||'未命名',w.workspace_id].some(v=>v.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase()));
 }

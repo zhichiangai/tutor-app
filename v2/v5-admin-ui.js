@@ -1,4 +1,4 @@
-import {renderOps,resetOps,route,kinds} from './ops-ui.js';
+import {renderOps,resetOps,route,kinds,spaceRows,reviewGrant} from './ops-ui.js';
 window.addEventListener('hashchange',route);
 // V5.1 operator UI: public credentials only; privileged actions stay server-side.
 import {level,labels,matches} from './admin-capacity.js';
@@ -24,12 +24,13 @@ function current(){
 }
 function updateView(){
  const w=current();state.selected=w;
+ $('grantTarget').textContent=w?w.workspace_name+' · '+w.workspace_id.slice(0,8):'';
  for(const id of ['grant-form','qa-form']){
   $(id).reset();
   $(id).toggleAttribute('data-locked',!w||(id==='grant-form'&&w.kind==='founder'));
  }
  route();
- $('usage-note').textContent=w?[labels[level(w)],kinds[w.kind]||'既有授權',w.expires?'到期 '+new Date(w.expires).toLocaleDateString('zh-TW'):''].join(' · '):'';
+ $('usage-note').textContent=w?[labels[level(w)],w.kind==='founder'?'創辦人永久授權，受到系統保護':kinds[w.kind]||'既有授權',w.expires?'到期 '+new Date(w.expires).toLocaleDateString('zh-TW'):''].join(' · '):'';
  const root=$('current-plan');
  root.replaceChildren();
  if(!w){
@@ -55,17 +56,14 @@ function updateView(){
 }
 function populate(workspaces){
  state.workspaces=Array.isArray(workspaces)?workspaces:[];
- const all=state.workspaces;
- const count=k=>all.filter(w=>level(w)===k).length;
- $('totals').replaceChildren(metric('工作空間',all.length),metric('已額滿或超額',count('full')),
-  metric('八成至未滿',count('near')),metric('待核對',count('unknown')));
- $('stamp').textContent=(state.environment==='production'?'正式環境':'隔離預覽')+' · 更新於 '+new Date().toLocaleString('zh-TW');
+ /* scope is enforced by the database */
  renderWorkspaceOptions();
 }
 function renderWorkspaceOptions(){
  const selected=$('workspace').value,select=$('workspace');
  const query=$('workspace-search').value.trim().toLocaleLowerCase();
  const filtered=state.workspaces.filter(w=>matches(w,query,$('filter-plan').value,$('filter-usage').value));
+ spaceRows(filtered);
  $('matches').textContent=filtered.length?'符合 '+filtered.length+' 個工作空間':'查無符合條件的工作空間';
  select.replaceChildren(new Option('請選擇工作空間',''));
  for(const w of filtered){
@@ -84,7 +82,7 @@ async function getToken(){
 }
 async function request(method,payload){
  const token=await getToken();
- const response=await fetch('/api/v5-admin'+(method==='GET'?'?ops=1':''),{
+ const response=await fetch('/api/v5-admin'+(method==='GET'?'?center='+$('scope').value:''),{
   method,credentials:'omit',cache:'no-store',redirect:'error',
   headers:{authorization:'Bearer '+token,
    ...(payload?{'content-type':'application/json'}:{})},
@@ -107,7 +105,7 @@ function clearConsole(){
  state.workspaces=[];
  $('workspace').replaceChildren();
  $('workspace-search').value='';
- $('totals').replaceChildren();
+ $('spaceList').replaceChildren();
  updateView();
 }
 async function refresh(outcome='',failed=false){
@@ -115,21 +113,23 @@ async function refresh(outcome='',failed=false){
  if(state.busy)return;
  state.busy=true;
  $('console').inert=true;
+ $('scope').disabled=true;
  showStatus('正在讀取工作空間及名額…');
  try{
   const result=await request('GET');
   if(!Array.isArray(result?.workspaces))throw Error('管理資料格式錯誤');
-  if(!result.ops)throw Error('尚未取得營運資料');
-  populate(result.workspaces.map(w=>({...w,...result.ops.access?.[w.workspace_id]})));
-  renderOps(result.ops,state.workspaces,metric,mutate);
+  if(result.scope!==$('scope').value||!result.checked_at)throw Error('尚未取得營運資料');
+  populate(result.workspaces);
+  renderOps(result,state.workspaces,metric,mutate);
   $('console').classList.remove('hidden');
-  showStatus(outcome||'已核對系統管理者身分。',failed);
+  showStatus(outcome,failed);
  }catch(err){
   clearConsole();
   showStatus([outcome,err.message||'無法讀取管理資料'].filter(Boolean).join(' '),true);
  }finally{
   state.busy=false;
   $('console').inert=false;
+  $('scope').disabled=false;
   $('qa-submit').disabled=!(current()?.qa_deleted_eligible>0);
  }
 }
@@ -137,6 +137,7 @@ async function mutate(payload,form){
  if(state.busy)return;
  state.busy=true;
  $('console').inert=true;
+ $('scope').disabled=true;
  showStatus('正在處理管理操作，請勿重複提交…');
  let outcome='伺服器已受理，請核對最新用量。',failed=false;
  try{await request('POST',payload)}
@@ -159,6 +160,11 @@ $('plan').addEventListener('change',()=>{
  $('grant-phrase').textContent='SET '+confirmationPlan($('plan').value)+' '+w.workspace_id.slice(0,8);
  $('grant-confirm').value='';
 });
+$('scope').onchange=()=>{
+ clearConsole();
+ for(const id of ['filter-plan','filter-usage','userFilter','roleFilter'])$(id).value='';
+ void refresh();
+};
 $('reload').addEventListener('click',()=>void refresh());
 $('grant-form').addEventListener('submit',event=>{
  event.preventDefault();
@@ -167,6 +173,7 @@ $('grant-form').addEventListener('submit',event=>{
  const phrase=$('grant-phrase').textContent;
  if($('grant-confirm').value!==phrase){showStatus('確認文字不符，尚未提交',true);return}
  if($('grant-kind').value==='trial'&&Number($('duration').value)===0){showStatus('試用必須選擇期限',true);return}
+ if(!reviewGrant(w,plan,extra))return;
  void mutate({
   action:'grant',workspace_id:w.workspace_id,plan,revision:w.revision,kind:$('grant-kind').value,days:Number($('duration').value),
   extra_students:extra,reason:$('grant-reason').value,
@@ -179,6 +186,7 @@ $('qa-form').addEventListener('submit',event=>{
  if(expected<1||$('qa-confirm').value!==phrase){
   showStatus('沒有可釋放名額，或確認文字不符',true);return;
  }
+ if(!confirm('清理 '+w.workspace_name+' 的 '+expected+' 筆歷史測試紀錄？此操作無法從網頁復原。'))return;
  void mutate({
   action:'release_qa',workspace_id:w.workspace_id,
   expected_count:expected,reason:$('qa-reason').value,
