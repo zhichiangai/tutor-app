@@ -82,3 +82,14 @@ body[data-tone=student] #student-today-content{grid-template-columns:repeat(auto
 @media(max-width:480px){body:not(.login-required) .topbar .breadcrumb{display:none}body:not(.login-required) .topbar .top-actions{width:100%;justify-content:flex-end}body:not(.login-required) .topbar .role-indicator{margin-right:auto}}
 body[data-tone=student] #student-today-content>.student-today-card:nth-child(2){display:none}
 #v5-student-auth-card:focus,#student-invites:focus,#guardian-invite-card:focus,#v4-connection-card:focus{outline:2px solid var(--accent);outline-offset:4px;border-radius:14px}
+
+.join-sheet{width:min(420px,94vw);max-height:90dvh;overflow:auto;padding:22px;border:none;border-radius:22px;color:#18372f;box-shadow:0 24px 75px #0f302633;overflow-wrap:anywhere}
+.join-sheet::backdrop{background:#10272175}
+.join-sheet form{float:right}.join-sheet h2{margin:8px 0 16px;font-size:1.18rem}
+.join-sheet input{width:100%;border:1px solid #c5d5cf;padding:12px;border-radius:12px}
+.join-sheet button,.speed-time button{min-height:44px;margin:4px 2px}
+.join-sheet button[hidden]{display:none!important}
+#invite-qr{width:100%;display:grid;place-items:center;margin:12px auto;background:#fff;padding:14px}
+#invite-qr :is(canvas,img){max-width:100%;height:auto}
+.speed-time{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.speed-time button{background:var(--tint);color:var(--accent);border:0;border-radius:12px;padding:8px 12px;font-weight:650;cursor:pointer}

@@ -737,6 +737,7 @@
     <label>科目<input name="subject" id="record-subject" required maxlength="80" list="record-subject-options" placeholder="例如：數學"><datalist id="record-subject-options"></datalist></label>
     <div class="form-row"><label>日期<input type="date" name="date" id="record-date" required></label><label>鐘點費（NT$）<input type="number" name="rate" id="record-rate" min="0" step="1" list="record-rate-options" required><datalist id="record-rate-options"></datalist><small class="helper-note">可直接輸入，或選擇這位學生最近使用的金額。</small></label></div>
     <div class="form-row"><label>開始時間<input type="time" name="start" id="record-start" required></label><label>結束時間<input type="time" name="end" id="record-end" required></label></div>
+    <div class="speed-time" aria-label="快速設定課程長度"><button type="button" data-mins="60">60 分</button><button type="button" data-mins="90">90 分</button><button type="button" data-mins="120">120 分</button><button type="button" id="last-slot">沿用科目與時段</button></div>
     <div class="form-row"><label>專注程度（選填）<select id="record-focus"><option value="">不填寫</option><option value="5">★★★★★ 非常投入</option><option value="4">★★★★☆ 不錯</option><option value="3">★★★☆☆ 普通</option><option value="2">★★☆☆☆ 待加強</option><option value="1">★☆☆☆☆ 需協助</option></select></label><label>學習態度（選填）<select id="record-attitude"><option value="">不填寫</option><option value="5">★★★★★ 非常積極</option><option value="4">★★★★☆ 不錯</option><option value="3">★★★☆☆ 普通</option><option value="2">★★☆☆☆ 待加強</option><option value="1">★☆☆☆☆ 需協助</option></select></label></div><label><input id="record-estimated" type="checkbox"> 這堂課的開始及結束時間是估計的</label><label>課程備註（選填）<textarea name="remarks" id="record-remarks" rows="2" placeholder="今天上了哪些內容？"></textarea></label>
     <label id="repeat-label">重複排課<select name="repeat" id="record-repeat"><option value="none">僅這一堂</option><option value="weekly">每週（可複選星期）</option><option value="biweekly">每兩週（可複選星期）</option><option value="monthly">每月（依當月日期）</option></select></label>
     <div class="record-weekdays hidden" id="record-weekdays-wrap"><span class="form-label">上課星期（可複選）</span><div class="weekday-selector" id="record-weekdays">
@@ -809,9 +810,23 @@
  <form method="dialog"><button style="float:right" aria-label="關閉通知">✕</button></form>
  <h2 id="ops-title">通知與客服</h2>
  <div id="ops-messages" aria-live="polite"></div>
- <form id="ops-report"><label>問題類型<select id="ops-topic"><option>使用操作</option><option>登入與綁定</option><option>課程與排課</option><option>會員與帳務</option><option>其他</option></select></label><label>回報問題<textarea style="width:100%;min-height:94px" placeholder="請描述遇到的問題，勿填寫學生個資、密碼或付款資料。" required minlength="3" maxlength="800"></textarea></label>
+ <form id="ops-report"><label>問題類型<select id="ops-topic"><option>使用操作</option><option>試用回饋</option><option>登入與綁定</option><option>課程與排課</option><option>會員與帳務</option><option>其他</option></select></label><label>回報問題<textarea style="width:100%;min-height:94px" placeholder="請描述遇到的問題，勿填寫學生個資、密碼或付款資料。" required minlength="3" maxlength="800"></textarea></label>
  <p id="ops-hint" role="status"></p><button class="primary-button">送出問題</button></form>
 </dialog>
 <dialog id="connect-now" aria-label="師生連結"></dialog>
+<dialog class="join-sheet" id="invite-share" aria-labelledby="invite-heading">
+ <form method="dialog"><button class="secondary-button">關閉</button></form>
+ <h2 id="invite-heading">分享課程邀請</h2><strong id="invite-recipient"></strong>
+ <div id="invite-qr"></div>
+ <input readonly id="invite-link" aria-label="課程邀請連結">
+ <p id="share-status" role="status"></p>
+ <button class="primary-button" id="invite-copy">複製連結</button>
+ <button class="secondary-button" id="invite-native">分享給對方</button>
+</dialog>
+<dialog class="join-sheet" id="join-review" aria-labelledby="join-title">
+ <h2 id="join-title">確認課程邀請</h2><p id="join-result" role="status"></p>
+ <button class="primary-button" id="join-confirm">確認接受邀請</button>
+ <button class="secondary-button" id="join-dismiss">稍後處理</button>
+</dialog>
 </body>
 </html>
