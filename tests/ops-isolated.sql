@@ -60,6 +60,8 @@ begin
  insert into tutor_private.ops_testers(user_id,label) values(u,'A');
  if (public.ops_dashboard()->'accounts'->0->>'tester') is distinct from 'A' then raise exception 'QA label';end if;
  if (public.ops_dashboard()->>'users')::int<>0 then raise exception 'QA count';end if;
+ if jsonb_array_length(public.center_data('test')->'accounts')<>1 or jsonb_array_length(public.center_data('live')->'accounts')<>0 then raise exception 'scope';end if;
+ if has_function_privilege('authenticated','public.center_action(uuid,text,jsonb)','EXECUTE') or has_function_privilege('anon','public.center_data(text)','EXECUTE') then raise exception 'permission';end if;
 end;$$;
 rollback;
 select 'PASS ops grants, expiry, notices, RLS, overlap';
