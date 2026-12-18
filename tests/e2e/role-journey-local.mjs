@@ -41,7 +41,9 @@ try{
     await expect(page.locator('body')).toHaveAttribute('data-tone','teacher');
    }
    if(!first&&values.join()==='parent'){
-    await expect(page.locator('#home-focus')).toBeHidden();
+    await expect(page.locator('#home-focus')).toBeVisible();
+    await expect(page.locator('#home-focus')).toContainText('請先接受老師的邀請');
+    await expect(page.locator('#home-focus .home-parent-grid')).toBeHidden();
     await page.getByText('連結孩子・接受邀請').click();
     await expect(page.locator('#guardian-invite-card')).toBeVisible();
    }
