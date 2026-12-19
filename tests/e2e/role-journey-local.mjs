@@ -200,9 +200,12 @@ try{
    await teacher.fill('#connect-now input',accounts.student.email);
    await teacher.getByText('建立站內邀請',{exact:true}).click();
   }else{
-   await teacher.getByText('管理連結與邀請家長').click();
-   await teacher.fill('#managed-guardian-email',accounts.parent.email);
-   await teacher.click('#managed-guardian-invite-form button');
+   await teacher.fill('#connect-now input',accounts.student.email);
+   await teacher.locator('#connect-now').getByText('邀請家長',{exact:true}).click();
+   await expect(teacher.locator('#connect-now input')).toHaveValue('');
+   await expect(teacher.locator('#connect-now')).toContainText('課程與付款');
+   await teacher.fill('#connect-now input',accounts.parent.email);
+   await teacher.locator('#connect-now').getByText('建立家長邀請',{exact:true}).click();
   }
   await expect(teacher.locator('#invite-share')).toBeVisible();
   const link=await teacher.inputValue('#invite-link');

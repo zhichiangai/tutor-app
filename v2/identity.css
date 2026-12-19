@@ -113,3 +113,7 @@ body[data-tone=student] #student-today-content>.student-today-card:nth-child(2){
 #invite-qr :is(canvas,img){max-width:100%;height:auto}
 .speed-time{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
 .speed-time button{background:var(--tint);color:var(--accent);border:0;border-radius:12px;padding:8px 12px;font-weight:650;cursor:pointer}
+#connect-now .invite-targets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 8px}
+#connect-now .invite-targets button[aria-pressed=false]{background:white;color:#43534f}
+#connect-now .invite-targets button[aria-pressed=true],#connect-now button.invite-primary{background:var(--accent);color:white}
+#connect-now .invite-targets button[aria-pressed=true]::before{content:"✓ ";font-weight:800}
