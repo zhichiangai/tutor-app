@@ -1,5 +1,27 @@
 const {timingSafeEqual}=require('node:crypto');
 const UUID=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+// Only forward the fields needed by the delivery script for this operation.
+function deliveryResult(action,channel,data){
+ if(action!=='claim'&&action!=='check'){
+  if(typeof data!=='boolean')throw Error();
+  return data;
+ }
+ if(data===null)return null;
+ const {recipient,attempt,day,free_on,kind,invite,role}=data;
+ if(typeof recipient!=='string'||recipient.length>254||!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(recipient))throw Error();
+ if(action==='check'){
+  if(channel!=='event'||(role===undefined&&invite===undefined))return {recipient};
+  if(!['student','parent'].includes(role)||typeof invite!=='string'||!UUID.test(invite))throw Error();
+  return {recipient,role,invite};
+ }
+ if(typeof attempt!=='string'||!UUID.test(attempt))throw Error();
+ if(channel==='event'){
+  if(!['student','parent','request','turn','change','hour','day','month'].includes(kind))throw Error();
+  return {recipient,attempt,kind};
+ }
+ if(![1,3,7,30,60].includes(day)||typeof free_on!=='string'||!/^\d{4}-\d\d-\d\d$/.test(free_on))throw Error();
+ return {recipient,attempt,day,free_on};
+}
 async function handle(req,res,env,request){
  const reply=(code,data=null)=>{
   res.statusCode=code;
@@ -30,7 +52,7 @@ async function handle(req,res,env,request){
    body:JSON.stringify({action,ticket})
   });
   if(!rpc.ok)return reply(503);
-  return reply(200,{result:await rpc.json()});
+  return reply(200,{result:deliveryResult(action,channel,await rpc.json())});
  }catch{return reply(503)}
 }
 module.exports=(req,res)=>handle(req,res,process.env,fetch);

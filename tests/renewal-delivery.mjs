@@ -28,6 +28,24 @@ test('寄件 API 預設停用，拒絕瀏覽器來源、未授權與指定收件
  assert.equal(await invoke(headers,{...claim,channel:'anything'}),400);
 });
 const invite='01234567-1234-1234-1234-0123456789ab';
+test('通知 API 依動作限制回傳欄位，拒絕錯誤收件人與非預期回報',async()=>{
+ const invoke=async(action,channel,data)=>{
+  const res={setHeader(){},end(body){this.data=JSON.parse(body)}};
+  await api._test.handle({headers,method:'POST',body:{action,channel,ticket:action==='claim'?null:invite}},
+   res,{...env,EVENT_QA_ENABLED:'true'},async()=>({ok:true,json:async()=>data}));
+  return [res.statusCode,res.data];
+ };
+ const event={recipient:address,kind:'parent',attempt:invite};
+ const renewal={recipient:address,day:60,free_on:'2027-02-01',attempt:invite};
+ const extra={...event,...renewal,role:'parent',invite,notes:'private'};
+ assert.deepEqual(await invoke('claim','event',extra),[200,{result:event}]);
+ assert.deepEqual(await invoke('claim','renewal',extra),[200,{result:renewal}]);
+ assert.deepEqual(await invoke('check','renewal',extra),[200,{result:{recipient:address}}]);
+ assert.deepEqual(await invoke('check','event',extra),[200,{result:{recipient:address,role:'parent',invite}}]);
+ assert.deepEqual(await invoke('claim','event',{...event,recipient:address+','+address}),[503,null]);
+ assert.deepEqual(await invoke('sent','event',extra),[503,null]);
+ assert.deepEqual(await invoke('sent','event',false),[200,{result:false}]);
+});
 test('老師的申請提醒不包含申請人資料及邀請網址',()=>{
  const {event,mails}=fixture('ok','request');
  event();
