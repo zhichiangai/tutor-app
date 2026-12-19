@@ -63,13 +63,23 @@ export async function classroom(db,teaching,code=null){
     finally{save.disabled=false;input.disabled=false}
    },card);
    if(!row.available||row.checked_at)continue;
-   const issue=button('產生簽到 QR Code',async()=>{
+   const issue=button('產生簽到連結與 QR Code',async()=>{
     issue.disabled=true;qr.replaceChildren();
     try{
      const ticket=await rpc('configure_room',{lid:row.lesson,issue:true});
      const url=new URL('/v2/index.html',location.origin);url.hash='attend-'+ticket;
-     new window.QRCode(qr,{text:url.href,width:176,height:176,correctLevel:window.QRCode.CorrectLevel.M});
-     note.textContent='限本人登入後確認，10 分鐘內有效，課程結束即失效。';
+     const hint='請私訊這堂課的學生。限本人登入，10 分鐘內有效，課程結束或重新產生後失效。';
+     const field=el('input','',el('label','學生簽到連結',qr));
+     field.readOnly=true;field.value=url.href;
+     const copy=button('複製簽到連結',async()=>{
+      try{await navigator.clipboard.writeText(url.href);copy.textContent='已複製簽到連結'}
+      catch{field.focus();field.select();copy.textContent='已選取，請手動複製'}
+     },qr);
+     note.textContent=hint;
+     issue.textContent='重新產生並停用舊連結';
+     const image=el('div','',qr);
+     try{new window.QRCode(image,{text:url.href,width:176,height:176,correctLevel:window.QRCode.CorrectLevel.M})}
+     catch{image.remove();note.textContent='QR Code 暫時無法顯示，仍可複製連結。'+hint}
     }catch{note.textContent='無法產生簽到碼，請重新確認課程時間。'}
     finally{issue.disabled=false}
    },card);

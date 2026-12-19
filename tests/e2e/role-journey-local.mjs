@@ -334,6 +334,54 @@ try{
   await person.close();
   console.log(role,'simulated mail link, wrong account, login, acceptance, replay PASS');
  }
+ // Only the disposable WSL kit has the private database socket for moving a lesson into the attendance window.
+ if(/^\/home\/ubuntu\/tutor-qa-1218\/temp\/qa\.\w{8}$/.test(process.env.QA_DIR||'')){
+  const {execFileSync}=await import('node:child_process');
+  execFileSync(process.execPath,['../role-tools/sql.mjs'],{input:`
+   do $$ declare t timestamp:=now() at time zone 'Asia/Taipei'; n int;
+   begin
+    if inet_server_addr() is not null or current_setting('data_directory')<>'${process.env.QA_DIR}/db' then raise exception 'local only';end if;
+    update public.lesson_records set lesson_date=t::date,start_time=to_char(t,'HH24:MI'),
+      end_time=to_char(least(t+interval '45 min',t::date+time '23:59'),'HH24:MI')
+      where subject='QA 預約' and type='planned';
+    get diagnostics n=row_count;
+    if n<>1 then raise exception 'fixture mismatch';end if;
+   end;$$;`});
+  await teacher.route('**/qrcode.min.js',r=>r.abort());
+  await teacher.reload();
+  await teacher.locator('#journey-actions').getByText('教室與簽到').click();
+  const card=teacher.locator('#connect-now article').filter({hasText:'QA 預約'});
+  await card.getByText('產生簽到連結與 QR Code').click();
+  await expect(card).toContainText('仍可複製連結');
+  const field=card.getByLabel('學生簽到連結');
+  const old=await field.inputValue();
+  await card.getByText('重新產生並停用舊連結').click();
+  await expect(field).toHaveValue(/#attend-/);
+  const current=await field.inputValue();
+  assert.notEqual(old,current);
+  assert.ok(current.startsWith(fixture.baseUrl+'/v2/index.html#attend-'));
+  await card.getByText('複製簽到連結').click();
+  await expect(card).toContainText(/已複製簽到連結|已選取，請手動複製/);
+  const attendee=await browser.newPage({viewport:{width:320,height:780}});
+  await attendee.goto(fixture.baseUrl+'/v2/index.html');
+  await signIn(attendee,accounts.student);
+  const dialog=attendee.locator('#connect-now');
+  for(const url of [old,current,current]){
+   await attendee.goto(url);
+   if(url===old||await card.getByText('已簽到',{exact:false}).count()){
+    await expect(dialog).toContainText('簽到碼失效');
+   }else{
+    await dialog.getByText('確認本人簽到').click();
+    await expect(dialog).toContainText('簽到完成');
+    await teacher.locator('#connect-now .connect-close').click();
+    await teacher.locator('#journey-actions').getByText('教室與簽到').click();
+    await expect(card).toContainText('已簽到');
+   }
+   await dialog.locator('.connect-close').click();
+  }
+  await attendee.close();
+  console.log('attendance QR fallback, replacement, student confirmation, teacher readback and replay PASS');
+ }
  await teacher.close();
  const p=await browser.newPage({viewport:{width:390,height:844}});
  await p.goto(fixture.baseUrl+'/__rap12/');
