@@ -179,6 +179,18 @@ try{
   assert.ok(!link.includes('@'));
   const mailLink=invitationFromMail(role,accounts[role].email,new URL(link).hash.slice(('#join-'+role+'-').length));
   assert.equal(mailLink,link);
+  const newcomer=await browser.newPage({viewport:{width:360,height:820}});
+  newcomer.setDefaultTimeout(8000);
+  await newcomer.goto(mailLink);
+  await newcomer.click('#email-mode');
+  await newcomer.fill('#email-login-email',randomUUID()+'@local.invalid');
+  await newcomer.fill('#email-login-password',randomUUID()+'Aa1');
+  await newcomer.click('#email-login-submit');
+  await expect(newcomer.locator('#first-journey')).toBeVisible();
+  await expect(newcomer.locator('#first-journey input:checked')).toHaveCount(0);
+  await expect(newcomer.locator('#first-journey')).not.toContainText('已為你預選');
+  await newcomer.close();
+  console.log(role,'wrong new account no suggested role PASS');
   await teacher.click('#invite-share form button');
   await teacher.reload();
   const wrong=await browser.newPage();

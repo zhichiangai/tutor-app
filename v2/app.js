@@ -228,7 +228,10 @@ async function loadTeaching(){
 function launchJourney(id){
  if(!id||id!==activeUser?.id||journeyOwner===id)return;
  journeyOwner=id;
- beginJourney({defaults:pendingJoin()?[pendingJoin().role]:[],exit:()=>{document.getElementById("first-journey")?.close();void signOut()},save:async({roles,role,team})=>{
+ const requested=pendingJoin(),pending=unlinkedInvites();
+ const suggestion=requested?pending.find(i=>i.role===requested.role&&i.id===requested.id):
+  pending.length===1?pending[0]:null;
+ beginJourney({defaults:suggestion?[suggestion.role]:[],exit:()=>{document.getElementById("first-journey")?.close();void signOut()},save:async({roles,role,team})=>{
   if(activeUser?.id!==id||authPhase!=="ready")throw Error("session");
   const result=await client.from("profiles").update({enabled_roles:roles,roles_configured:true,last_role:role}).eq("id",id).select("id").single();
   assertResult(result);
@@ -239,6 +242,9 @@ function launchJourney(id){
   setRole(role);
   if(role==="teacher"&&team)setView("settings");
   if(role!=="teacher")toast("在首頁接受邀請，連結後就能看到課程");
+  if(!requested&&suggestion&&roles.includes(suggestion.role)&&!pendingJoin()){
+   try{sessionStorage.setItem(joinKey,JSON.stringify({...suggestion,at:Date.now()}))}catch{}
+  }
   void loadTeaching();
   setTimeout(nextInvite,0);
  }});
@@ -259,6 +265,12 @@ function pendingJoin(){
  return null;
 }
 function inviteRows(role){return role==="student"?state.studentInvites:state.invites}
+function unlinkedInvites(){
+ const email=activeUser?.email?.toLowerCase();
+ if(!email)return [];
+ return ["student","parent"].flatMap(role=>inviteRows(role)
+  .filter(i=>i.email===email&&!linkedInvite(role,i)).map(i=>({role,id:i.id})));
+}
 function linkedInvite(role,item){
  return role==="student"?state.studentLinks.some(x=>x.user_id===activeUser.id&&x.student_id===item.student_id):
  state.guardians.some(x=>x.guardian_id===activeUser.id&&x.invite_id===item.id);
@@ -1302,7 +1314,7 @@ function syncInbox(user){
    const until=dateKey(tomorrow);
    const soon=calendarLessons("all").filter(l=>l.type==="planned"&&l.lesson_date>=now&&l.lesson_date<=until).sort((a,b)=>(a.lesson_date+a.start_time).localeCompare(b.lesson_date+b.start_time));
    if(soon.length)add("今明兩天 · "+soon.length+" 堂預排",soon.map(l=>(l.lesson_date===now?"今天":"明天")+" "+timeLabel(l.start_time)+" "+(l.subject||"課程")).join(" ／ "));
-   const pending=["student","parent"].flatMap(role=>inviteRows(role).filter(i=>i.email===activeUser.email?.toLowerCase()&&!linkedInvite(role,i)).map(i=>({role,id:i.id})));
+   const pending=unlinkedInvites();
    for(const i of pending){
     const link=document.createElement("button");link.className="secondary-button";link.type="button";
     link.textContent=i.role==="student"?"查看學生邀請":"查看家長邀請";
