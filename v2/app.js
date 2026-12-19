@@ -3862,7 +3862,9 @@ async function initializeLive(){
    const cached=localStorage.getItem(roleKey);
    const pending=localStorage.getItem(pendingKey)==="1";
    const remote=profile?.last_role;
-   needsJourneyForSession=!profile?.roles_configured&&!myWorkspace()&&!guardian&&!invited&&!isStudent&&!remote;
+   // A pending invitation suggests a role. Only an existing membership counts as onboarding.
+   needsJourneyForSession=!profile?.roles_configured&&!myWorkspace()&&!guardian&&!isTeamStudent&&
+    !state.studentLinks.some(l=>l.user_id===activeUser.id)&&!remote;
    if(!profile?.roles_configured){
     const initial=normalizedRoles([
       ...(myWorkspace()?["teacher"]:[]),
@@ -3870,7 +3872,7 @@ async function initializeLive(){
       ...(isStudent?["student"]:[])]);
     state.enabledRoles=initial;
     // Leave the fallback local so a later invitation can establish the first role.
-    if(initial.length){
+    if(initial.length&&!needsJourneyForSession){
      const {error}=await client.from("profiles")
        .update({enabled_roles:state.enabledRoles,roles_configured:true})
        .eq("id",activeUser.id).select("id").single();
