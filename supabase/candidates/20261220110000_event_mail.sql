@@ -28,6 +28,12 @@ select r.uid,r.email,i.kind,i.id::text ref from invites i join recipients r usin
 join public.students s on s.id=i.student_id and s.teacher_id=i.teacher_id and not s.is_archived
 where i.created_at>=greatest(r.events_since,now()-interval '48 hours')
 union all
+select r.uid,r.email,'turn',s.id::text||':'||extract(epoch from q.priority_until)::text
+from tutor_private.active_queue q join recipients r on r.uid=q.user_id
+join tutor_private.open_slots s on s.id=q.slot
+where not s.closed and s.lesson is null and q.place=1 and q.priority_until>now()
+and (s.day+s.starts) at time zone 'Asia/Taipei'>now()
+union all
 select uid,email,'change',id::text||':'||extract(epoch from updated_at)::text from lessons
 where updated_at>=greatest(events_since,now()-interval '1 day') and type in ('planned','leave','moved')
 and lesson_date>=(now() at time zone 'Asia/Taipei')::date
@@ -59,7 +65,7 @@ begin
   select c.* into candidate from tutor_private.event_candidates c
   left join tutor_private.event_delivery d using(uid,kind,ref)
   where d.uid is null or (d.state='retry' and d.tried<=now()-interval '10 minutes'*d.tries)
-  order by (c.kind='hour') desc,c.uid,c.kind,c.ref limit 1;
+  order by (c.kind='turn') desc,(c.kind='hour') desc,c.uid,c.kind,c.ref limit 1;
   if not found then return null;end if;
   insert into tutor_private.event_delivery as d values(candidate.uid,candidate.kind,candidate.ref,gen_random_uuid(),now(),1,'sending')
   on conflict(uid,kind,ref) do update set attempt=excluded.attempt,tried=now(),tries=d.tries+1,state='sending'

@@ -48,7 +48,10 @@ begin
  or (select total_amount from public.lesson_records where id=a)<>0 then raise exception 'double charge';end if;
  for i in 2..3 loop
   perform set_config('request.jwt.claim.sub',us[i]::text,true);
+  update auth.users set email_confirmed_at=now() where id=us[i];
+  insert into tutor_private.renew_qa values(us[i],us[i]::text||'@local.invalid',now()+interval '1 day',now());
   perform public.choose_time(sid,'wait',kids[i]);
+  if (select queue_position from public.my_open_times(false)) is distinct from (i-1)::bigint then raise exception 'position';end if;
  end loop;
  update public.lesson_records set type='leave',leave_source='student' where student_id=kids[1];
  perform set_config('request.jwt.claim.sub',t::text,true);
@@ -58,8 +61,44 @@ begin
  begin perform public.choose_time(sid,'book',kids[3]);raise exception 'jump';exception when others then if sqlerrm<>'reserved' then raise;end if;end;
  perform set_config('request.jwt.claim.sub',us[2]::text,true);
  if (select availability from public.my_open_times(false)) is distinct from 'open' then raise exception 'first';end if;
- perform public.choose_time(sid,'book',kids[2]);
- update public.lesson_records set type='leave',leave_source='teacher' where student_id=kids[2];
+ if (select priority_until from public.my_open_times(false)) is distinct from now()+interval '2 hours' then raise exception 'deadline';end if;
+ if (select uid from tutor_private.event_candidates where kind='turn') is distinct from us[2] then raise exception 'turn mail';end if;
+ begin
+  update tutor_private.open_slots set lesson=a where id=sid;
+  -- Simulate release one hour before class, avoiding the midnight boundary.
+  update tutor_private.open_slots set day=((now() at time zone 'Asia/Taipei')+interval '1 hour')::date,
+   starts=date_trunc('minute',(now() at time zone 'Asia/Taipei')+interval '1 hour')::time,
+   ends=date_trunc('minute',(now() at time zone 'Asia/Taipei')+interval '75 minutes')::time,lesson=null
+   where id=sid and ((now() at time zone 'Asia/Taipei')+interval '1 hour')::time<time '23:45';
+  if found and (select count(*) from tutor_private.active_queue where slot=sid and
+   priority_until between now()+interval '19 minutes'*place and now()+interval '20 minutes'*place)<>2
+   then raise exception 'short release';end if;
+  raise sqlstate 'Z0001';
+ exception when sqlstate 'Z0001' then null;end;
+ begin
+  perform public.choose_time(sid,'withdraw',kids[2]);
+  if (select uid from tutor_private.event_candidates where kind='turn') is distinct from us[3] then raise exception 'withdrawal';end if;
+  perform set_config('request.jwt.claim.sub',us[3]::text,true);
+  perform public.choose_time(sid,'withdraw',kids[3]);
+  if exists(select from tutor_private.event_candidates where kind='turn') or
+   (select availability from public.my_open_times(false)) is distinct from 'open' then raise exception 'queue empty';end if;
+  raise sqlstate 'Z0001';
+ exception when sqlstate 'Z0001' then null;end;
+ begin
+  perform public.choose_time(sid,'book',kids[2]);
+  if not exists(select from tutor_private.active_queue where slot=sid and user_id=us[3] and priority_until is null)
+   then raise exception 'reset after rebooking';end if;
+  update public.lesson_records set type='leave',leave_source='teacher' where student_id=kids[2];
+  if exists(select from public.my_open_times(false)) then raise exception 'teacher closed';end if;
+  raise sqlstate 'Z0001';
+ exception when sqlstate 'Z0001' then null;end;
+ update tutor_private.slot_queue set priority_until=now() where slot=sid and link in (select id from public.student_links where user_id=us[2]);
+ if (select availability from public.my_open_times(false)) is distinct from 'reserved' then raise exception 'elapsed';end if;
+ if (select uid from tutor_private.event_candidates where kind='turn') is distinct from us[3] then raise exception 'promotion';end if;
+ perform set_config('request.jwt.claim.sub',us[3]::text,true);
+ perform public.choose_time(sid,'book',kids[3]);
+ if exists(select from tutor_private.event_candidates where kind='turn') then raise exception 'stale mail';end if;
+ update public.lesson_records set type='leave',leave_source='teacher' where student_id=kids[3];
  if exists(select from public.my_open_times(false)) then raise exception 'teacher cancelled';end if;
  perform set_config('request.jwt.claim.sub',t::text,true);
  insert into public.lesson_records(owner_id,student_id,workspace_id,student,lesson_date,subject,start_time,end_time,type)

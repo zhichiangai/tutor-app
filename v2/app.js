@@ -431,7 +431,7 @@ function openTimeSlots(){
  d.setAttribute("aria-label",teacher?"開放預約時段":"預約課程");
  const close=make("button","關閉");close.className="connect-close";close.onclick=()=>d.close();
  make("h2",teacher?"開放預約時段":"預約課程");
- make("p",teacher?"已連結的學生都能預約。每個時段限一人，採用學生原有的費率。":"時間以台灣為準。預約成功會加入課表，額滿可候補，輪到你時請回來確認。");
+ make("p",teacher?"已連結的學生都能預約。每個時段限一人，採用學生原有的費率。":"時間以台灣為準。額滿可候補，請按「更新時段」查看順位。名額釋出後依序保留，接近開課時會縮短期限。確認預約後才會加入課表。");
  const status=make("p","正在查詢時段…");status.setAttribute("role","status");
  const valid=()=>d.open&&d.contains(status)&&activeUser?.id===owner&&state.role===role&&stamp===authDataGeneration;
  let busy=false;
@@ -463,13 +463,18 @@ function openTimeSlots(){
     const title=row.subject+" · "+row.day+" "+row.starts.slice(0,5)+"–"+row.ends.slice(0,5);
     make("strong",title,card);
     const stateLabel={open:"可預約",taken:"已額滿",mine:"已預約",waiting:"候補中",reserved:"候補優先"}[row.availability];
-    make("p",(teacher?"":row.display_name+" · ")+stateLabel,card);
+    const turn=!teacher&&row.availability==="open"&&row.priority_until;
+    const until=turn?new Date(row.priority_until).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):"";
+    make("p",(teacher?"":row.display_name+" · ")+(turn?"輪到你了，請在 "+until+" 前確認":row.availability==="waiting"&&row.queue_position?"候補第 "+row.queue_position+" 位":stateLabel),card);
     const action=teacher?"close":({open:"book",taken:"wait",waiting:"withdraw"})[row.availability];
     if(!action)continue;
     const label={book:"確認預約",wait:"加入候補",withdraw:"退出候補",close:"停止開放"}[action];
     make("button",label,card).onclick=()=>{
      if(confirm(title+"\n"+label+"？"+(action==="close"?"已預約的課程不會取消。":"")))
       run("choose_time",{sid:row.slot_id,student:row.student_id,action});
+    };
+    if(turn)make("button","放棄優先名額",card).onclick=()=>{
+     if(confirm(title+"\n確定讓出這個名額？"))run("choose_time",{sid:row.slot_id,student:row.student_id,action:"withdraw"});
     };
    }
   }catch(error){

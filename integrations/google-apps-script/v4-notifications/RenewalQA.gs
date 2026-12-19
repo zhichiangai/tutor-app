@@ -55,7 +55,7 @@ function deliverTutorQA_(channel,scheduled=false){
   let subject,body;
   if(channel==='event'){
    const templates=new Map([['student','您有新的學生邀請'],['parent','您有新的家長邀請'],
-    ['change','課表有更新'],['hour','課程將於一小時內開始'],['day','明天有課程'],['month','上個月的學習月報已可查看']]);
+    ['turn','候補名額已釋出，請到預約時段確認期限'],['change','課表有更新'],['hour','課程將於一小時內開始'],['day','明天有課程'],['month','上個月的學習月報已可查看']]);
    if(!templates.has(item.kind))return;
    subject='【測試】好好上課｜'+templates.get(item.kind);
    body=templates.get(item.kind)+'。請使用收到這封信的帳號登入網站查看最新內容。\nhttps://tutor.rapid4grad.com/v2/index.html';

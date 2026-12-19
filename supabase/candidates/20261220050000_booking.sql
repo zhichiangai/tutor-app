@@ -13,11 +13,37 @@ create index on tutor_private.open_slots(teacher,day);
 create table tutor_private.slot_queue(
  slot uuid references tutor_private.open_slots on delete cascade,
  link uuid references public.student_links on delete cascade,
- joined timestamptz not null default clock_timestamp(), primary key(slot,link)
+ joined timestamptz not null default clock_timestamp(), priority_until timestamptz, primary key(slot,link)
 );
 alter table tutor_private.open_slots enable row level security;
 alter table tutor_private.slot_queue enable row level security;
 revoke all on tutor_private.open_slots,tutor_private.slot_queue from public,anon,authenticated;
+create view tutor_private.active_queue as
+ select q.*,l.user_id,row_number() over(partition by q.slot order by q.joined,q.link) as place
+ from tutor_private.slot_queue q join public.student_links l on l.id=q.link
+ join public.students x on x.id=l.student_id and not x.is_archived
+ where q.priority_until is null or q.priority_until>now();
+revoke all on tutor_private.active_queue from public,anon,authenticated;
+
+-- Set fixed deadlines once on release. A withdrawal promotes the next person immediately.
+create function tutor_private.slot_turns() returns trigger language plpgsql security definer set search_path='' as $$
+declare remaining interval:=((new.day+new.starts) at time zone 'Asia/Taipei')-now();
+begin
+ if new.closed then return new;end if;
+ delete from tutor_private.slot_queue where slot=new.id and priority_until<=now();
+ if new.lesson is not null then
+  update tutor_private.slot_queue set priority_until=null where slot=new.id;
+ else
+  with turns as (select q.link,q.place,count(*) over() n from tutor_private.active_queue q where q.slot=new.id)
+  update tutor_private.slot_queue q set priority_until=now()+least(interval '2 hours',remaining/(t.n+1))*t.place
+  from turns t where q.slot=new.id and q.link=t.link;
+  update tutor_private.slot_queue set priority_until=now() where slot=new.id and priority_until is null;
+ end if;
+ return new;
+end;$$;
+revoke all on function tutor_private.slot_turns() from public,anon,authenticated;
+create trigger slot_turns after update of lesson on tutor_private.open_slots
+ for each row when(old.lesson is distinct from new.lesson) execute function tutor_private.slot_turns();
 
 create function tutor_private.slot_busy(person uuid,d date,a time,b time)
 returns boolean language sql stable set search_path='' as $$
@@ -81,9 +107,7 @@ begin
   return 'waiting';
  end if;
  if action is distinct from 'book' or s.lesson is not null then raise exception 'unavailable';end if;
- select q.link into first_link from tutor_private.slot_queue q join public.student_links l on l.id=q.link
- join public.students x on x.id=l.student_id and not x.is_archived
- where q.slot=sid order by q.joined,q.link limit 1;
+ select q.link into first_link from tutor_private.active_queue q where q.slot=sid and q.place=1;
  if first_link is not null and first_link<>link_id then raise exception 'reserved';end if;
  perform pg_advisory_xact_lock(hashtext(least(u,s.teacher)::text),s.day-date '2000-01-01');
  perform pg_advisory_xact_lock(hashtext(greatest(u,s.teacher)::text),s.day-date '2000-01-01');
@@ -111,20 +135,20 @@ create trigger release_booked_time after update of type,lesson_date,start_time,e
  for each row execute function tutor_private.release_time();
 
 create function public.my_open_times(as_teacher boolean)
-returns table(slot_id uuid,student_id uuid,display_name text,day date,starts time,ends time,subject text,availability text)
+returns table(slot_id uuid,student_id uuid,display_name text,day date,starts time,ends time,subject text,availability text,
+ queue_position bigint,priority_until timestamptz)
 language sql stable security definer set search_path='' as $$
  select s.id,l.student_id,coalesce(p.display_name,'老師')::text,s.day,s.starts,s.ends,s.subject,
- case when as_teacher then case when s.lesson is null then 'open' else 'taken' end
+ case when as_teacher then case when s.lesson is not null then 'taken' when f.link is not null then 'reserved' else 'open' end
   when r.student_id=l.student_id then 'mine'
   when s.lesson is null and (f.link is null or f.link=l.id) then 'open'
-  when exists(select from tutor_private.slot_queue q where q.slot=s.id and q.link=l.id) then 'waiting'
-  when s.lesson is null then 'reserved' else 'taken' end
+  when mine.link is not null then 'waiting'
+  when s.lesson is null then 'reserved' else 'taken' end,mine.place,mine.priority_until
  from tutor_private.open_slots s join public.profiles p on p.id=s.teacher
  left join public.student_links l on not as_teacher and l.teacher_id=s.teacher and l.user_id=auth.uid()
  left join public.lesson_records r on r.id=s.lesson
- left join lateral (select q.link from tutor_private.slot_queue q join public.student_links z on z.id=q.link
-  join public.students x on x.id=z.student_id and not x.is_archived
-  where q.slot=s.id order by q.joined,q.link limit 1) f on true
+ left join tutor_private.active_queue f on f.slot=s.id and f.place=1
+ left join tutor_private.active_queue mine on mine.slot=s.id and mine.link=l.id
  where not s.closed and (s.day+s.starts) at time zone 'Asia/Taipei'>now()
  and ((as_teacher and s.teacher=auth.uid()) or (not as_teacher and exists(
   select from public.students st where st.id=l.student_id and not st.is_archived)))

@@ -207,10 +207,30 @@ try{
    await expect(offer.locator('.slot-list')).toContainText('可預約');
    await offer.locator('.connect-close').click();
    person.on('dialog',d=>d.accept());
+   const mockTimes='**/rpc/my_open_times*',mockChoose='**/rpc/choose_time*';
+   let stage=0;
+   await person.route(mockTimes,route=>route.fulfill({json:[{slot_id:'queue',student_id:'mine',subject:'候補驗收',
+    display_name:'QA',day:firstDay,starts:'14:00',ends:'15:00',availability:['waiting','open','reserved'][stage],
+    queue_position:stage===0?2:1,priority_until:stage===1?firstDay+'T12:30:00+08:00':null}]}));
+   await person.route(mockChoose,route=>{
+    assert.deepEqual(route.request().postDataJSON(),{sid:'queue',student:'mine',action:'withdraw'});
+    stage=2;return route.fulfill({json:'withdrawn'});
+   });
+   await person.locator('#journey-actions').getByText('預約課程').click();
+   const queue=person.locator('#connect-now');
+   await expect(queue.locator('article')).toContainText('候補第 2 位');
+   stage=1;
+   await queue.getByRole('button',{name:'更新時段'}).click();
+   await expect(queue.locator('article')).toContainText('12:30');
+   await queue.getByRole('button',{name:'放棄優先名額'}).click();
+   await expect(queue.locator('article')).toContainText('候補優先');
+   await queue.locator('.connect-close').click();
+   await person.unroute(mockTimes);await person.unroute(mockChoose);
+   console.log('student waitlist position, deadline, withdrawal (mock RPC) PASS');
    await person.locator('#journey-actions').getByText('預約課程').click();
    const book=person.locator('#connect-now');
    await expect(book.locator('.slot-list')).toContainText('QA 預約');
-   await book.getByText('確認預約').click();
+   await book.getByRole('button',{name:'確認預約'}).click();
    await expect(book.locator('.slot-list')).toContainText('已預約');
    await book.locator('.connect-close').click();
    await expect(person.locator('#course-strip')).toContainText('QA 預約');

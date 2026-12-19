@@ -28,6 +28,13 @@ test('寄件 API 預設停用，拒絕瀏覽器來源、未授權與指定收件
  assert.equal(await invoke(headers,{...claim,channel:'anything'}),400);
 });
 const invite='01234567-1234-1234-1234-0123456789ab';
+test('候補通知只提示回站確認，不會自動預約或附邀請編號',()=>{
+ const {event,mails}=fixture('ok','turn');
+ event();
+ assert.match(mails[0][1],/候補名額已釋出/);
+ assert.ok(!mails[0][2].includes(invite));
+ assert.ok(!mails[0][2].includes('預約成功'));
+});
 function fixture(mode,kind='parent',verified={role:kind,invite}){
  const events=[],mails=[];
  const props=new Map([['RENEWAL_QA_KEY',secret],['RENEWAL_QA_ENABLED','true'],['RENEWAL_QA_RECIPIENT',address]]);
