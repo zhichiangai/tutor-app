@@ -26,7 +26,7 @@ function createApp(){
  const localStorage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
  const window={__tutorSiteConfirm:async options=>{await options.action();return true}};
  const app=new Function("document","localStorage","crypto","confirm","console","setTimeout","FormData","window",...Object.keys(modules),
-  appSource+"\nrender=()=>{};return {state,statusLabel,visibleLessons,renderStudentBilling,renderParentLearning,openCancel,submitCancel,submitInviteEdit,revokeInvite,setRole,"+
+  appSource+"\nrender=()=>{};return {state,sharedLessonState,statusLabel,visibleLessons,renderStudentBilling,renderParentLearning,openCancel,submitCancel,submitInviteEdit,revokeInvite,setRole,"+
   "setUser(v){activeUser=v},setClient(v){client=v}}")(
   document,localStorage,{randomUUID:()=> "fixture-"+Math.random()},()=>true,console,()=>0,FormData,window,...Object.values(modules));
  return {app,get};
@@ -161,4 +161,11 @@ test("Only explicitly zero completed lessons require no payment",()=>{
  for(const total_amount of [0,"0.00"])assert.equal(app.statusLabel({...row,total_amount}),"已完成・免付款");
  for(const total_amount of [null,undefined,"",650])assert.equal(app.statusLabel({...row,total_amount}),"未付款");
  assert.equal(app.statusLabel({...row,type:"planned"}),"預計上課");
+});
+
+test("Shared calendar identifies leave only when source is known",()=>{
+ const {app}=fixture();
+ for(const [leave_source,label] of [["student","學生請假"],["teacher","老師停課"],[null,"已取消"]]){
+  assert.equal(app.sharedLessonState({type:"leave",leave_source}),label);
+ }
 });

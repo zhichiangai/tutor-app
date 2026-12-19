@@ -1664,7 +1664,7 @@ function renderSharedPlanner(){
  '<button type="button" class="mini-action" data-action="shared-cancel-future" data-id="'+esc(r.id)+'">取消未來</button>'+
  '<button type="button" class="mini-action" data-action="shared-cancel-all" data-id="'+esc(r.id)+'">停止剩餘課程</button></div></div>').join("");
  const lessonRows=lessons.map(l=>'<div class="shared-course-line"><div><strong>'+esc(students.get(l.student_id)?.name||"學生")+' · '+esc(l.subject||"課程")+'</strong><small>'+
- esc(l.lesson_date)+' '+esc(timeLabel(l.start_time))+'–'+esc(timeLabel(l.end_time))+' · '+(l.type==="lesson"?"已完成":l.type==="leave"?"已取消":"已安排")+'</small></div>'+
+ esc(l.lesson_date)+' '+esc(timeLabel(l.start_time))+'–'+esc(timeLabel(l.end_time))+' · '+(sharedLessonState(l))+'</small></div>'+
  (l.type==="planned"?'<div class="shared-course-actions"><button type="button" class="mini-action" data-action="shared-edit-lesson" data-id="'+esc(l.id)+'">改期／修改</button>'+
  '<button type="button" class="mini-action" data-action="shared-cancel-lesson" data-id="'+esc(l.id)+'">取消這堂</button></div>':"")+'</div>').join("");
  const courseNotice=state.role==="student"?
@@ -1829,6 +1829,11 @@ async function cancelSharedCourse(kind,id){
    teacher-only fields. Linked student_portal_data is the only data source. */
 /* V3.5.8 student calendar uses the authorized student portal (not teacher
  * lesson tables). This renderer intentionally never displays payment fields. */
+function sharedLessonState(l){
+ if(l.type==="lesson")return "已完成";
+ if(l.type!=="leave")return "已安排";
+ return l.leave_source==="student"?"學生請假":l.leave_source==="teacher"?"老師停課":"已取消";
+}
 function studentCalendarLessons(){
  return sharedCourseLessons().concat(typeof asCourse==="function"?teamStudy:[])
   .filter(l=>l.type!=="moved"&&/^\d{4}-\d{2}-\d{2}$/.test(String(l.lesson_date||"")))
@@ -1837,7 +1842,7 @@ function studentCalendarLessons(){
 }
 function studentLessonSummary(l){
  return esc(l.subject||"課程")+" · "+esc(timeLabel(l.start_time))+"–"+
-  esc(timeLabel(l.end_time))+" · "+esc(l.type==="lesson"?"已完成":l.type==="leave"?"已取消":"已安排");
+  esc(timeLabel(l.end_time))+" · "+esc(sharedLessonState(l));
 }
 function renderStudentCalendar(){
  if(state.role!=="student")return;
@@ -1882,9 +1887,9 @@ function renderStudentCalendar(){
  $("#student-day-lessons").innerHTML=dayItems.length?dayItems.map(l=>
   '<details class="student-day-lesson"><summary><span><strong>'+esc(l.subject||"課程")+
   '</strong><small>'+esc(timeLabel(l.start_time))+'–'+esc(timeLabel(l.end_time))+
-  ' · '+esc(l.type==="lesson"?"已完成":l.type==="leave"?"已取消":"已安排")+
+  ' · '+esc(sharedLessonState(l))+
   '</small></span><span aria-hidden="true">⌄</span></summary><div class="student-day-detail">'+
-  '<p>'+esc(l.teachingOnly?"請切到老師模式管理這堂課":l.type==="lesson"?(l.lesson_content||l.remarks||"已完成課程"):l.type==="leave"?"這堂課已取消":"課程已安排")+'</p>'+
+  '<p>'+esc(l.teachingOnly?"請切到老師模式管理這堂課":l.type==="lesson"?(l.lesson_content||l.remarks||"已完成課程"):l.type==="leave"?sharedLessonState(l):"課程已安排")+'</p>'+
   (l.type==="planned"&&!l.teachingOnly&&l.source!=="team"?'<p class="muted-small">如需改期或取消，請使用下方的課程管理。</p>':"")+
   '</div></details>').join(""):'<p class="empty">這一天沒有課程。</p>';
 }
@@ -1999,7 +2004,7 @@ function renderStudentPortal(){
  ' · 每'+(Number(r.every_weeks)===2?"兩週":"週")+' '+esc((r.weekdays||[]).map(d=>["","一","二","三","四","五","六","日"][d]).join("、"))+
  ' · '+esc(String(r.start_time).slice(0,5))+'–'+esc(String(r.end_time).slice(0,5))+(r.cancelled_from?' · '+esc(r.cancelled_from)+' 起停止':'')+'</span></div>').join(""):'')+
  '<h3>上課與課後回饋</h3>'+(entries.length?entries.slice(0,120).map(l=>'<div class="student-portal-lesson"><strong>'+esc(studentsById.get(l.student_id)?.name||"學生")+' · '+esc(l.subject||"課程")+'</strong><small>'+
- esc(l.lesson_date)+' · '+esc(String(l.start_time||"").slice(0,5))+'–'+esc(String(l.end_time||"").slice(0,5))+' · '+(l.type==="lesson"?"已完成":l.type==="leave"?"已取消":"已安排")+'</small>'+
+ esc(l.lesson_date)+' · '+esc(String(l.start_time||"").slice(0,5))+'–'+esc(String(l.end_time||"").slice(0,5))+' · '+(sharedLessonState(l))+'</small>'+
  (l.type==="lesson"?'<p>'+esc(l.lesson_content||"尚未填寫上課內容")+'</p>'+
   '<div class="student-portal-ratings">專注度：'+learningRating(l.focus_rating)+' · 學生心情：'+learningRating(l.mood_rating)+'</div>'+
   '<p>'+esc(l.remarks||"老師尚未填寫課後回饋")+'</p>':"")+
