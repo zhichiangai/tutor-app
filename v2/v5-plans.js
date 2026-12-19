@@ -1,7 +1,7 @@
 // V5.1: read-only plan and cumulative quota display.
 // Plan changes are ONLY allowed through privileged audited backend operations.
 const PLAN_TEXT={
- free:{name:'Free',price:'免費',student:3,teacher:1},
+ free:{name:'Free',price:'免費',student:2,teacher:1},
  pro:{name:'Plus',price:'NT$99／月',student:20,teacher:1},
  team:{name:'Team',price:'NT$399／月',student:100,teacher:10}
 };

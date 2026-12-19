@@ -12,8 +12,8 @@ const app=read('v2/app.js');
 const plans=read('v2/v5-plans.js');
 const confirm=read('v2/site-confirm.js');
 
-test('plans count active students and enforce Free 3, Plus 20, Team 100',()=>{
- assert.match(plans,/free:\{name:'Free',price:'免費',student:3/);
+test('plans count active students and enforce Free 2, Plus 20, Team 100',()=>{
+ assert.match(plans,/free:\{name:'Free',price:'免費',student:2/);
  assert.match(plans,/pro:\{name:'Plus',price:'NT\$99／月',student:20/);
  assert.match(plans,/team:\{name:'Team',price:'NT\$399／月',student:100/);
  assert.match(plans,/同時使用中的學生/);

@@ -68,7 +68,7 @@ function perform(name,fields,question){
 export function reviewGrant(w,p,n){
  const days=Number($('duration').value);
  return confirm([w.workspace_name+' · '+short(w.workspace_id),plan(w.plan)+' → '+plan(p),
- '學生名額 '+w.student_limit+' → '+({free:3,pro:20,team:100}[p]+n),
+ '學生名額 '+w.student_limit+' → '+({free:2,pro:20,team:100}[p]+n),
  '生效時間 立即 · 收費 NT$0','管理員授權期間不寄平台催繳信，不會自動扣款。',days?days+' 天後還原 '+plan(w.expires?w.prior:w.plan):'永久有效',
  '授權原因 '+$('grant-reason').value,'確認套用此授權？'].join('\n'));
 }
@@ -258,7 +258,7 @@ function content(k,q){
   case 'teams':return panel('團隊與教學專案',table(['團隊','現任主管','進行中專案','老師席次','學生名額','查看'],w.filter(x=>x.team).map(x=>[esc(x.workspace_name),x.manager?person(account(x.manager)):'未指定',x.projects,x.teacher_used+'/'+x.teacher_limit,x.student_used+'/'+x.student_limit,go('spaces','詳情','id='+x.workspace_id)])));
   case 'links':return panel('帳號關係圖',muted('選擇帳號，查看它如何連到教學空間與團隊。邀請數僅含團隊學生邀請。')+
    '<label>帳號<select id="rel">'+options(Object.fromEntries(users.map(u=>[u.id,(u.tester?'測試 '+u.tester+' · ':'')+u.code+' · '+u.email])))+'</select></label><div id="graph"></div>');
-  case 'plans':return panel('現行方案',table(['方案','月費','規劃年費','學生','老師'],[['Free','免費','—',3,1],['Plus','NT$ 99','NT$ 990',20,1],['Team','NT$ 399','NT$ 3,990',100,10]])+
+  case 'plans':return panel('現行方案',table(['方案','月費','規劃年費','學生','老師'],[['Free','免費','—',2,1],['Plus','NT$ 99','NT$ 990',20,1],['Team','NT$ 399','NT$ 3,990',100,10]])+
   muted('封閉測試期間只能規劃價格，草案不會自動生效，不影響現有授權與交易。')+action('proposal','新增價格草案'))+
   panel('版本紀錄',table(['建立時間','方案草案'],data.audit.filter(l=>l.event==='proposal').map(l=>[time(l.at),details(l)])));
   case 'orders':case 'finance':return financial(k,q);

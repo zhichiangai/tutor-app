@@ -28,7 +28,7 @@ test('full Free quota renders a safe next step and upgrade choices',async()=>{
  globalThis.document={getElementById:id=>id==='v5-plan-content'?root:id==='v5-plan-card'?card:null,
   createElement:()=>element()};
  try{
-  let result={plan:'free',student_used:3,student_limit:3,teacher_used:1,teacher_limit:1};
+  let result={plan:'free',student_used:2,student_limit:2,teacher_used:1,teacher_limit:1};
   const ui=createV5PlanUI({getClient:()=>({rpc:async()=>({data:result,error:null})}),
    getUser:()=>({id:'synthetic-teacher'}),getRole:()=> 'teacher',isReady:()=>true});
   await ui.refresh();
@@ -39,7 +39,7 @@ test('full Free quota renders a safe next step and upgrade choices',async()=>{
   assert.match(full,/升級方案/);
   assert.match(full,/升級至Plus/);
   assert.equal(ui.canAddStudent(),false);
-  result={...result,student_used:2};
+  result={...result,student_used:1};
   await ui.refresh();
   assert.ok(!textOf(root).includes('下一步：'),'Available quota must not show a quota-full CTA');
   assert.equal(ui.canAddStudent(),true);

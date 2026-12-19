@@ -1255,7 +1255,7 @@ function renderPreviewReadOnlyShell(){
  planRoot.replaceChildren();
  if(showPlan){
   const previewPlans=[
-   ["Free","免費","使用中學生 3 人 · 老師 1 位"],
+   ["Free","免費","使用中學生 2 人 · 老師 1 位"],
    ["Plus","NT$99／月","使用中學生 20 人 · 老師 1 位"],
    ["Team","NT$399／月","使用中學生 100 人 · 老師 10 位"]
   ];
