@@ -1435,7 +1435,7 @@ function renderCalendarDisplay(){
  const helpers={studentName:l=>{
   const roles=(l.calendarRoles||[]).map(role=>ROLE_TITLE[role]||role);
   const prefix=state.calendarRoleFilter==="all"&&roles.length?roles.join("/")+" · ":"";
-  return prefix+(studentFor(l)?.name||l.student||"學生")
+  return prefix+(l.source==="team"?"團隊":studentFor(l)?.name||l.student||"學生")
  },prettyDate,timeLabel,statusLabel,esc};
  const listed=state.calendarMode==="list";
  $("#month-overview").textContent=monthSummary(lessons)+" · 點日期管理當日安排";
@@ -1649,7 +1649,7 @@ function renderSharedPlanner(){
   return;
  }
  const st=sharedCourseStudents();
- if(!st.length){$(dest).innerHTML=typeof asCourse==="function"&&teamStudy.length?"":'<div class="empty">尚未連結個人家教課程。有收到個人家教邀請時，請先接受邀請。</div>';return}
+ if(!st.length){$(dest).innerHTML=typeof asCourse==="function"&&(teamStudy.length||studyLoading||studyError)?"":'<div class="empty">尚未連結個人家教課程。有收到個人家教邀請時，請先接受邀請。</div>';return}
  const students=new Map(st.map(s=>[s.id,s]));
  const rules=sharedCourseRules().filter(r=>!r.cancelled_from||r.cancelled_from>dateKey(tick()))
   .sort((a,b)=>a.starts_on.localeCompare(b.starts_on)).slice(0,18);
@@ -1856,6 +1856,10 @@ function renderStudentCalendar(){
  const selectedDay=String(state.selected||"");
  $("#student-calendar-month").textContent=month.getFullYear()+" 年 "+(month.getMonth()+1)+" 月";
  $("#student-calendar-overview").textContent=studyLoading?"正在同步課程…":studyError?"團隊課程暫時無法讀取":"本月 "+monthItems.length+" 堂課 · 點日期查看詳細安排";
+ if(studyLoading&&!lessons.length){
+  for(const id of ["student-calendar-grid","student-calendar-list-view","student-day-lessons","student-selected-date-title"])$("#"+id).innerHTML="";
+  return;
+ }
  const counts=new Map();
  for(const l of lessons)counts.set(l.lesson_date,(counts.get(l.lesson_date)||0)+1);
  $("#student-calendar-grid").innerHTML=daysForMonth(month).map(d=>{

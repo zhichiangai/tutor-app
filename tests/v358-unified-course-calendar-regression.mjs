@@ -37,7 +37,7 @@ function harness(){
  const overrides=[
   "renderStudentPortal=()=>{};renderSharedPlanner=()=>{};",
   "renderStudentToday=()=>{};renderRoleSettings=()=>{};renderWorkspaceUI=()=>{};",
-  "return {state,renderStudentCalendar,renderRecentChanges,",
+  "return {state,setLoading:v=>studyLoading=v,renderStudentCalendar,renderRecentChanges,",
   "moveStudentMonth,selectStudentDay,clearUserSessionState,",
   "setUser(u){activeUser=u},setPhase(p){authPhase=p}};"
  ].join("\n");
@@ -150,4 +150,17 @@ test("logout erases recent changes disclosure and authorized portal data",()=>{
  assert.equal(app.state.recentChangesOpen,false);
  assert.deepEqual(app.state.sharedCourseHistory,{});
  assert.deepEqual(app.state.studentPortal.students,[]);
+});
+
+test("An empty pending refresh clears stale courses without claiming zero classes",()=>{
+ const {app,el}=harness();
+ app.state.role="student";
+ app.setLoading(true);
+ for(const key of ["student-calendar-grid","student-calendar-list-view","student-day-lessons"])el("#"+key).innerHTML="old";
+ app.renderStudentCalendar();
+ assert.match(el("#student-calendar-overview").textContent,/同步/);
+ for(const key of ["student-calendar-grid","student-calendar-list-view","student-day-lessons"])assert.equal(el("#"+key).innerHTML,"");
+ app.setLoading(false);
+ app.renderStudentCalendar();
+ assert.match(el("#student-calendar-overview").textContent,/0 堂/);
 });
