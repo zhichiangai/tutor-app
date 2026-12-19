@@ -493,9 +493,23 @@ function openTimeSlots(){
     const action=teacher?"close":({open:"book",taken:"wait",waiting:"withdraw"})[row.availability];
     if(!action)continue;
     const label={book:"確認預約",wait:"加入候補",withdraw:"退出候補",close:"停止開放"}[action];
-    make("button",label,card).onclick=()=>{
-     if(confirm(title+"\n"+label+"？"+(action==="close"?"已預約的課程不會取消。":"")))
-      run("choose_time",{sid:row.slot_id,student:row.student_id,action});
+    const trigger=make("button",label,card);
+    trigger.onclick=()=>{
+     const submit=()=>run("choose_time",{sid:row.slot_id,student:row.student_id,action});
+     if(action!=="close"){
+      if(confirm(title+"\n"+label+"？"))submit();
+      return;
+     }
+     const prompt=make("div","",card);
+     prompt.setAttribute("role","group");
+     const warning="停止開放會清空候補名單，已預約的課程會保留。";
+     prompt.setAttribute("aria-label",title+"。"+warning);
+     make("p",warning,prompt);
+     const cancel=make("button","取消",prompt);
+     cancel.onclick=()=>{prompt.remove();card.append(trigger);trigger.focus()};
+     make("button","確認停止",prompt).onclick=submit;
+     trigger.remove();
+     cancel.focus();
     };
     if(turn)make("button","放棄優先名額",card).onclick=()=>{
      if(confirm(title+"\n確定讓出這個名額？"))run("choose_time",{sid:row.slot_id,student:row.student_id,action:"withdraw"});

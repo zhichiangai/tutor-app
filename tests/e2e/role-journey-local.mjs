@@ -283,6 +283,17 @@ try{
    await expect(person.locator('#course-strip')).toContainText('QA 預約');
    await teacher.reload();
    await expect(teacher.locator('#course-strip')).toContainText('QA 預約');
+   await teacher.locator('#journey-actions').getByText('開放預約時段').click();
+   const bookedSlot=offer.locator('.slot-list article').filter({hasText:'QA 預約'});
+   await bookedSlot.getByText('停止開放').click();
+   await expect(bookedSlot).toContainText('已預約的課程會保留');
+   await bookedSlot.getByText('取消',{exact:true}).click();
+   await bookedSlot.getByText('停止開放').click();
+   await bookedSlot.getByText('確認停止').click();
+   await expect(bookedSlot).toHaveCount(0);
+   await offer.locator('.connect-close').click();
+   await teacher.reload();
+   await expect(teacher.locator('#course-strip')).toContainText('QA 預約');
    await teacher.locator('#journey-actions').getByText('教室與簽到').click();
    const room=teacher.locator('#connect-now article').filter({hasText:'QA 預約'});
    await room.locator('input').fill('https://invalid.example/');
