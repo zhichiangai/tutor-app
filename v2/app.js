@@ -125,7 +125,10 @@ const v5TeamUI=typeof createV5TeamUI==="function"?createV5TeamUI({
  getOwnWorkspace:()=>myWorkspace(),notify:message=>toast(message)
 }):{render(){},refresh(){},clear(){},handleSubmit(){return false},handleClick(){return false}};
 const v5LearningUI=typeof createV5LearningUI==="function"?createV5LearningUI({
- onSaved:()=>void loadTeaching(),
+ onSaved:studentsChanged=>{
+  void loadTeaching();
+  if(studentsChanged)void v5TeamStudentAuthUI.refresh();
+ },
  checkTime:(row,ignore)=>{
   if(row.teacher_user_id!==activeUser?.id)return true;
   const item=asCourse(row,"teacher");

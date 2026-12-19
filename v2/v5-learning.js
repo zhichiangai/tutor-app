@@ -300,14 +300,14 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
    }
   }
  }
- async function mutation(fn,message){
+ async function mutation(fn,message,studentsChanged=false){
   if(busy||!valid())return false;
   busy=true;render();
   try{
    const result=await fn();
    if(result.error||Array.isArray(result.data)&&result.data.length===0)
     throw result.error||new Error('No rows were changed');
-   notify(message);await refresh();onSaved?.();return true;
+   notify(message);await refresh();onSaved?.(studentsChanged);return true;
   }catch(err){
    notify('操作未完成，請確認名額、專案指派與權限。');
    return false;
@@ -327,7 +327,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
    if(!name||name.length>100||
     !students.some(s=>s.id===editStudent&&s.team_id===teamId&&!s.is_archived))return true;
    await mutation(()=>client.from('v5_team_students').update({display_name:name})
-    .eq('id',editStudent).eq('team_id',teamId).select('id'),'已更新學生名稱');
+    .eq('id',editStudent).eq('team_id',teamId).select('id'),'已更新學生名稱',true);
    return true;
   }
   if(editLesson){
@@ -355,7 +355,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
    if(name.length<1||name.length>100)return true;
    const success=await mutation(()=>client.from('v5_team_students').insert({
     team_id:teamId,display_name:name,created_by:getUser().id
-   }).select('id'),'已新增 Team 學生，請將學生加入指定專案');
+   }).select('id'),'已新增 Team 學生，請將學生加入指定專案',true);
    if(success)$('v5-learning-student-name').value='';
   }else if(id==='v5-learning-enroll-form'){
    if(!manager||!projectId)return true;
@@ -363,7 +363,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
    if(!student_id||!students.some(s=>s.id===student_id&&s.team_id===teamId))return true;
    await mutation(()=>client.from('v5_team_enrollments').insert({
     team_id:teamId,student_id,project_id:projectId
-   }).select('student_id'),'學生已加入這個 Team 專案');
+   }).select('student_id'),'學生已加入這個 Team 專案',true);
   }else{
    if(!projectId)return true;
    const student_id=$('v5-learning-lesson-student').value;
@@ -399,7 +399,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
   if(action==='archive-student'){
    if(isManager()&&window.confirm('封存後不能再新增此學生的課程，但歷史課程仍保留。')){
     await mutation(()=>client.from('v5_team_students').update({is_archived:true})
-     .eq('id',id).eq('team_id',teamId).select('id'),'學生已封存');
+     .eq('id',id).eq('team_id',teamId).select('id'),'學生已封存',true);
    }
   }else if(action==='update-lesson'){
    if(!['completed','cancelled'].includes(b.dataset.status))return true;
