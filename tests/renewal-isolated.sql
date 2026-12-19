@@ -58,6 +58,21 @@ begin
   end if;
  end loop;
  if (select count(*) from tutor_private.renewal_notices where subscription=sid)<>5 then raise exception 'milestones';end if;
+ if has_function_privilege('authenticated','public.renew_period_receipt(text,text,integer,integer,timestamptz)','execute')
+  or has_function_privilege('service_role','public.renew_period_receipt(text,text,integer,integer,timestamptz)','execute') then raise exception 'payment gate';end if;
+ begin
+  begin
+   perform public.renew_period_receipt('QA1220','101',99,3,'2024-03-01 10:00+08');
+   raise exception 'gap accepted';
+  exception when others then if sqlerrm<>'needs reconciliation' then raise;end if;end;
+  perform public.renew_period_receipt('QA1220','101',99,2,'2024-03-01 10:00+08');
+  perform public.renew_period_receipt('QA1220','101',99,2,'2024-03-01 10:00+08');
+  if (select count(*) from tutor_private.renewal_receipts where subscription=sid)<>1 or
+   exists(select from tutor_private.renewal_notices where subscription=sid and state='queued') then raise exception 'renewal replay';end if;
+  perform public.renew_period_receipt('QA1220','102',99,3,'2024-04-01 00:01+08');
+  if (select due from tutor_private.renew_eligible where id=sid) is distinct from date '2024-05-01' then raise exception 'period timezone';end if;
+  raise sqlstate 'Z0001';
+ exception when sqlstate 'Z0001' then null;end;
  if not tutor_private.renew_paid(sid,'QAreceipt',99,'2024-04-29') or tutor_private.renew_paid(sid,'QAreceipt',99,'2024-04-29') then raise exception 'receipt';end if;
  if exists(select from tutor_private.renewal_notices where subscription=sid and state='queued') then raise exception 'stop';end if;
  perform tutor_private.renew_day(date '2024-05-29'+60);
