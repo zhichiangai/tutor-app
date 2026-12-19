@@ -740,6 +740,7 @@ test('V5.3 manager uses Team student and shared lesson calendar UI without V4 wr
  await page.locator('#v5-learning-enroll-student').selectOption(student);
  await page.locator('#v5-learning-enroll-submit').click();
  await expect(page.locator('#v5-learning-students')).toContainText('GUI Synthetic Student 532');
+ await expect(page.locator('#v5-student-auth-admin-select')).toContainText('GUI Synthetic Student 532');
 
  const current=await page.evaluate(()=>{
   const d=new Date();
