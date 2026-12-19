@@ -228,7 +228,10 @@ async function loadTeaching(){
 function launchJourney(id){
  if(!id||id!==activeUser?.id||journeyOwner===id)return;
  journeyOwner=id;
- beginJourney({defaults:pendingJoin()?[pendingJoin().role]:[],exit:()=>{document.getElementById("first-journey")?.close();void signOut()},save:async({roles,role,team})=>{
+ const requested=pendingJoin(),pending=unlinkedInvites();
+ const suggestion=requested?pending.find(i=>i.role===requested.role&&i.id===requested.id):
+  pending.length===1?pending[0]:null;
+ beginJourney({defaults:suggestion?[suggestion.role]:[],exit:()=>{document.getElementById("first-journey")?.close();void signOut()},save:async({roles,role,team})=>{
   if(activeUser?.id!==id||authPhase!=="ready")throw Error("session");
   const result=await client.from("profiles").update({enabled_roles:roles,roles_configured:true,last_role:role}).eq("id",id).select("id").single();
   assertResult(result);
@@ -239,6 +242,9 @@ function launchJourney(id){
   setRole(role);
   if(role==="teacher"&&team)setView("settings");
   if(role!=="teacher")toast("在首頁接受邀請，連結後就能看到課程");
+  if(!requested&&suggestion&&roles.includes(suggestion.role)&&!pendingJoin()){
+   try{sessionStorage.setItem(joinKey,JSON.stringify({...suggestion,at:Date.now()}))}catch{}
+  }
   void loadTeaching();
   setTimeout(nextInvite,0);
  }});
@@ -259,6 +265,12 @@ function pendingJoin(){
  return null;
 }
 function inviteRows(role){return role==="student"?state.studentInvites:state.invites}
+function unlinkedInvites(){
+ const email=activeUser?.email?.toLowerCase();
+ if(!email)return [];
+ return ["student","parent"].flatMap(role=>inviteRows(role)
+  .filter(i=>i.email===email&&!linkedInvite(role,i)).map(i=>({role,id:i.id})));
+}
 function linkedInvite(role,item){
  return role==="student"?state.studentLinks.some(x=>x.user_id===activeUser.id&&x.student_id===item.student_id):
  state.guardians.some(x=>x.guardian_id===activeUser.id&&x.invite_id===item.id);
@@ -282,7 +294,25 @@ function deliverInvite(role,invite){
  d.onclose=()=>{box.value="";qr.replaceChildren();$("#invite-recipient").textContent="";share.onclick=null;$("#invite-copy").onclick=null};
  if(!d.open)d.showModal();
 }
+function captureAttendance(){
+ const match=/^#attend-([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.exec(location.hash);
+ if(!match)return;
+ sessionStorage.setItem("room-check",match[1]);
+ history.replaceState(history.state,"",location.pathname+location.search);
+}
+async function openClassroom(code=null){
+ const id=activeUser?.id,role=state.role;
+ if(!id||authPhase!=="ready"||state.mode!=="live")return;
+ try{
+  const {classroom}=await import("./classroom.js");
+  if(activeUser?.id===id&&state.role===role)await classroom(client,role==="teacher",code);
+ }catch{toast("教室暫時無法開啟")}
+}
 function nextInvite(){
+ if(activeUser&&authPhase==="ready"&&!document.querySelector("#first-journey[open]")){
+  const ticket=sessionStorage.getItem("room-check");
+  if(ticket){void openClassroom(ticket);return}
+ }
  const x=pendingJoin(),user=activeUser;
  if(!x||!user||authPhase!=="ready"||document.querySelector("#first-journey[open]"))return;
  const item=inviteRows(x.role).find(i=>i.id===x.id&&i.email===user.email?.toLowerCase());
@@ -331,6 +361,28 @@ function setMinutes(n){
  $("#record-end").value=String(Math.floor(end/60)).padStart(2,"0")+":"+String(end%60).padStart(2,"0");
  $("#record-end").dispatchEvent(new Event("input",{bubbles:true}));
 }
+async function launchPages(edit=false,handle=null){
+ const uid=activeUser?.id;
+ try{
+  const {teacherPages}=await import("./teacher-pages.js");
+  const db=await ensureClient();
+  if(uid!==activeUser?.id||edit&&(!uid||state.role!=="teacher"))return;
+  const role=state.role;
+  await teacherPages(db,edit,handle,{role:uid?role:null,email:activeUser?.email,
+   valid:()=>uid===activeUser?.id&&role===state.role&&authPhase==="ready"});
+ }catch{toast("暫時無法開啟老師介紹")}
+}
+async function openPasses(){
+ const id=activeUser?.id,mode=state.role,stamp=authDataGeneration;
+ const valid=()=>id&&id===activeUser?.id&&mode===state.role&&stamp===authDataGeneration&&authPhase==="ready";
+ try{
+  const {lessonPasses}=await import("./lesson-passes.js");
+  if(!valid())return;
+  const students=sharedCourseStudents().filter(s=>mode!=="parent"||!state.childFocus||s.id===state.childFocus);
+  await lessonPasses({client,mode,students,lessons:mode==="teacher"?state.lessons:[],
+   refresh:async()=>{if(valid()){await refreshLive();if(valid())render()}}});
+ }catch{toast("無法開啟套票")}
+}
 function journeyActions(){
  const bar=document.getElementById("journey-actions");
  if(!bar)return;
@@ -352,16 +404,36 @@ function journeyActions(){
   if(!team&&state.view==="home"&&myWorkspace()){
    add("＋ 新增學生",()=>$("#add-student").click());
    if(visibleStudents().length)add("邀請學生或家長",()=>openConnection());
+   add("開放預約時段",openTimeSlots);
+   add("教學品牌頁",()=>launchPages(true));
+   add("連結申請",async()=>{
+    const uid=activeUser?.id,stamp=authDataGeneration;
+    const valid=()=>uid&&uid===activeUser?.id&&state.role==="teacher"&&authPhase==="ready"&&stamp===authDataGeneration;
+    try{
+     const {connectionInbox}=await import("./teacher-pages.js");
+     if(valid())await connectionInbox(client,visibleStudents().filter(s=>!s.is_archived),valid,async()=>{
+      await refreshLive();if(valid())render();
+     });
+    }catch{if(valid())toast("暫時無法讀取申請")}
+   });
+   add("教室與簽到",()=>openClassroom());
+   if(visibleStudents().length)add("課程套票",openPasses);
   }
  }else if(state.role==="student"&&state.view==="student-today"){
   const pending=state.studentInvites.some(i=>i.email===activeUser.email?.toLowerCase()&&!state.studentLinks.some(l=>l.student_id===i.student_id&&l.user_id===activeUser.id));
   add(pending?"查看老師邀請 ●":"查看課程邀請",()=>focus("student-learning","student-invites"));
   add("＋ 連結老師",()=>openConnection());
+  add("找老師",()=>launchPages());
+  if(state.studentPortal?.students?.length)add("預約課程",openTimeSlots);
+  if(state.studentPortal?.students?.length)add("線上教室",()=>openClassroom());
+  if(state.studentPortal?.students?.length)add("課程套票",openPasses);
   add("團隊邀請",()=>focus("settings","v5-student-auth-card"));
  }else if(state.role==="parent"&&state.view==="home"){
   add("連結孩子・接受邀請",()=>focus("students","guardian-invite-card"));
   add("邀請老師",()=>focus("students","v4-connection-card"));
+  add("找老師",()=>launchPages());
   const children=visibleStudents();
+  if(children.length)add("課程套票",openPasses);
   if(children.length>1){
    const select=document.createElement("select");select.setAttribute("aria-label","查看孩子的行程");
    select.add(new Option("所有孩子的行程",""));
@@ -372,8 +444,93 @@ function journeyActions(){
   }
  }
 }
+function openTimeSlots(){
+ const d=document.getElementById("connect-now"),owner=activeUser?.id,role=state.role;
+ if(!owner||state.mode!=="live"||authPhase!=="ready"||!["teacher","student"].includes(role))return;
+ const teacher=role==="teacher",stamp=authDataGeneration;
+ const make=(tag,text,parent=d)=>{
+  const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
+ };
+ d.replaceChildren();
+ d.setAttribute("aria-label",teacher?"開放預約時段":"預約課程");
+ const close=make("button","關閉");close.className="connect-close";close.onclick=()=>d.close();
+ make("h2",teacher?"開放預約時段":"預約課程");
+ make("p",teacher?"已連結的學生都能預約。每個時段限一人，採用學生原有的費率。":"時間以台灣為準。額滿可候補，請按「更新時段」查看順位。名額釋出後依序保留，接近開課時會縮短期限。確認預約後才會加入課表。");
+ const status=make("p","正在查詢時段…");status.setAttribute("role","status");
+ const valid=()=>d.open&&d.contains(status)&&activeUser?.id===owner&&state.role===role&&stamp===authDataGeneration;
+ let busy=false;
+ const form=make("form","");form.hidden=true;
+ const list=make("div","");list.className="slot-list";
+ const reload=make("button","更新時段");
+ async function run(name,args){
+  if(!valid()||busy)return;
+  busy=true;list.inert=true;form.inert=true;reload.disabled=true;
+  let message="";
+  try{
+   if(name){
+    status.textContent="正在確認課表…";
+    const {data,error}=await client.rpc(name,args);
+    if(!valid())return;
+    if(error)throw error;
+    message=name==="offer_time"?"已開放預約。":({booked:"預約成功，已加入課表。",closed:"已停止開放。已預約的課程仍保留。",withdrawn:"已退出候補。",waiting:"已加入候補，請回來查看名額。"})[data];
+    if(data==="booked"){await refreshLive();if(valid())render()}
+   }
+   if(!valid())return;
+   const {data,error}=await client.rpc("my_open_times",{as_teacher:teacher});
+   if(!valid())return;
+   if(error||!Array.isArray(data))throw error;
+   form.hidden=!teacher;
+   list.replaceChildren();
+   status.textContent=message||(data.length?"以下為台灣時間":"目前沒有開放的時段。");
+   for(const row of data){
+    const card=make("article","",list);
+    const title=row.subject+" · "+row.day+" "+row.starts.slice(0,5)+"–"+row.ends.slice(0,5);
+    make("strong",title,card);
+    const stateLabel={open:"可預約",taken:"已額滿",mine:"已預約",waiting:"候補中",reserved:"候補優先"}[row.availability];
+    const turn=!teacher&&row.availability==="open"&&row.priority_until;
+    const until=turn?new Date(row.priority_until).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):"";
+    make("p",(teacher?"":row.display_name+" · ")+(turn?"輪到你了，請在 "+until+" 前確認":row.availability==="waiting"&&row.queue_position?"候補第 "+row.queue_position+" 位":stateLabel),card);
+    const action=teacher?"close":({open:"book",taken:"wait",waiting:"withdraw"})[row.availability];
+    if(!action)continue;
+    const label={book:"確認預約",wait:"加入候補",withdraw:"退出候補",close:"停止開放"}[action];
+    make("button",label,card).onclick=()=>{
+     if(confirm(title+"\n"+label+"？"+(action==="close"?"已預約的課程不會取消。":"")))
+      run("choose_time",{sid:row.slot_id,student:row.student_id,action});
+    };
+    if(turn)make("button","放棄優先名額",card).onclick=()=>{
+     if(confirm(title+"\n確定讓出這個名額？"))run("choose_time",{sid:row.slot_id,student:row.student_id,action:"withdraw"});
+    };
+   }
+  }catch(error){
+   if(!valid())return;
+   status.textContent=message?message+"請重新整理確認課表。":
+    /conflict|unavailable|expired|reserved/.test(error?.message||"")?"時段衝突或已無名額，請更新後再選。":
+    "暫時無法確認結果，請更新時段後再試。";
+  }finally{busy=false;list.inert=false;form.inert=false;reload.disabled=false}
+ }
+ if(teacher){
+  const field=(label,type,value)=>{
+   const input=make("input","",make("label",label,form));
+   input.type=type;input.required=true;input.value=value;return input;
+  };
+  const topic=field("科目","text","");topic.maxLength=60;
+  const tomorrow=new Date(Date.now()+86400000).toLocaleDateString("sv-SE",{timeZone:"Asia/Taipei"});
+  const day=field("日期（台灣時間）","date",tomorrow);
+  const start=field("開始","time","14:00"),end=field("結束","time","15:30");
+  make("button","開放此時段",form).type="submit";
+  form.onsubmit=e=>{
+   e.preventDefault();
+   const mins=(end.valueAsNumber-start.valueAsNumber)/60000;
+   if(!topic.value.trim()||mins<15||mins>240){status.textContent="請填科目並設定同一天 15 至 240 分鐘的時段。";return}
+   run("offer_time",{d:day.value,a:start.value,b:end.value,topic:topic.value.trim()});
+  };
+ }
+ reload.onclick=()=>run();
+ d.showModal();run();
+}
 function openConnection(){
  const d=document.getElementById("connect-now"),teacher=state.role==="teacher";
+ d.setAttribute("aria-label","師生連結");
  const owner=activeUser?.id;
  if(!owner||state.mode!=="live"||authPhase!=="ready")return;
  d.replaceChildren();
@@ -508,6 +665,22 @@ function courseStrip(){
   draw();
  }
  slot.append(head,body);draw();
+ if(V4_CONFIG?.calendarClientId&&activeUser&&state.mode==="live"){
+  slot.append(action("同步 Google 行事曆",async()=>{
+   const uid=activeUser.id,role=state.role,stamp=authDataGeneration;
+   const valid=()=>uid===activeUser?.id&&state.role===role&&stamp===authDataGeneration&&authPhase==="ready";
+   try{
+    const {openCalendar}=await import("./calendar-sync.js");
+    if(valid())await openCalendar({uid,role,valid,clientId:V4_CONFIG.calendarClientId,
+     reviewMissing:()=>role==="parent"?(!state.childFocus&&state.parentTeacherFilter==="all"):role!=="student"||(!studyLoading&&!studyError),
+     lessons:()=>calendarLessons(role).filter(l=>role!=="parent"||!state.childFocus||l.student_id===state.childFocus),
+     move:async args=>{
+      assertResult(await client.rpc("move_calendar_lesson",args));
+      if(valid()){await refreshLive();if(valid())render()}
+     }});
+   }catch{toast("暫時無法載入行事曆")}
+  }));
+ }
 }
 function calendarLessons(){
  const filter=arguments[0]??state.calendarRoleFilter;
@@ -1153,7 +1326,7 @@ function syncInbox(user){
    const until=dateKey(tomorrow);
    const soon=calendarLessons("all").filter(l=>l.type==="planned"&&l.lesson_date>=now&&l.lesson_date<=until).sort((a,b)=>(a.lesson_date+a.start_time).localeCompare(b.lesson_date+b.start_time));
    if(soon.length)add("今明兩天 · "+soon.length+" 堂預排",soon.map(l=>(l.lesson_date===now?"今天":"明天")+" "+timeLabel(l.start_time)+" "+(l.subject||"課程")).join(" ／ "));
-   const pending=["student","parent"].flatMap(role=>inviteRows(role).filter(i=>i.email===activeUser.email?.toLowerCase()&&!linkedInvite(role,i)).map(i=>({role,id:i.id})));
+   const pending=unlinkedInvites();
    for(const i of pending){
     const link=document.createElement("button");link.className="secondary-button";link.type="button";
     link.textContent=i.role==="student"?"查看學生邀請":"查看家長邀請";
@@ -1594,12 +1767,44 @@ function renderBilling(){
  return '<div class="request-row"><span class="lesson-color '+(r.status==="approved"?"sage":"")+'"></span><div class="lesson-main"><strong>'+esc(student?.name||"學生")+' · '+(r.kind==="leave"?"請假申請":r.kind==="time_correction"?"實際時間更正申請":"單堂付款回報")+'</strong><small>'+esc(lesson?.lesson_date||r.scheduled_date||"")+' '+(r.kind==="time_correction"?esc(r.requested_actual_start_time)+"–"+esc(r.requested_actual_end_time)+" · "+esc(r.requested_actual_hours)+" 小時 · ":"")+esc(r.note||"")+'</small></div><span class="pill '+(r.status==="approved"?"paid":r.status==="pending"?"pending":"")+'">'+tag+'</span>'+(state.role==="teacher"&&r.status==="pending"?'<button class="mini-action" data-action="approve-request" data-id="'+esc(r.id)+'">同意</button><button class="mini-action" data-action="decline-request" data-id="'+esc(r.id)+'">不接受</button>':"")+'</div>'}).join(""):'<div class="empty">目前沒有需要處理的單堂請假或付款申請。</div>';
 }
 function learningRating(value){return value==null||value===""?"老師尚未評分":esc(String(value))+"／5"}
+function learningMonthBody(done,names,month){
+ const rows=done.filter(l=>l.lesson_date.slice(0,7)===month);
+ if(!rows.length)return '<p class="section-sub">這個月尚無已完成的個人家教課程。</p>';
+ const subjects=new Map();
+ for(const l of rows){
+  const key=l.subject||"課程";
+  subjects.set(key,(subjects.get(key)||0)+1);
+ }
+ const feedback=rows.filter(l=>l.remarks?.trim()).length;
+ return '<p class="report-count">完成 <strong>'+rows.length+'</strong> 堂 · 收到 '+feedback+' 則課後回饋</p>'+
+  '<div class="learning-subjects">'+Array.from(subjects,([name,count])=>
+   '<span class="learning-subject-chip">'+esc(name)+' · '+count+' 堂</span>').join("")+'</div>'+
+  '<details><summary>逐堂查看進度與回饋</summary>'+rows.map(l=>
+   '<article><strong>'+esc(l.lesson_date.slice(5))+' · '+esc(names.get(l.student_id))+' · '+esc(l.subject||"課程")+'</strong>'+
+   '<p>'+esc(l.lesson_content||"尚未填寫課程內容")+'</p>'+
+   (l.remarks?'<p>老師回饋 · '+esc(l.remarks)+'</p>':"")+'</article>').join("")+'</details>';
+}
+function mountLearningReport(target,students,lessons){
+ const names=new Map(students.map(s=>[s.id,s.name||"學生"]));
+ const done=lessons.filter(l=>names.has(l.student_id)&&l.type==="lesson"&&/^\d{4}-\d{2}-\d{2}$/.test(l.lesson_date))
+  .sort((a,b)=>a.lesson_date.localeCompare(b.lesson_date)||String(a.start_time).localeCompare(String(b.start_time)));
+ const current=dateKey(tick()).slice(0,7);
+ const months=[...new Set([current,...done.map(l=>l.lesson_date.slice(0,7))])].sort().reverse();
+ const selected=done.some(l=>l.lesson_date.startsWith(current))?current:done.at(-1)?.lesson_date.slice(0,7)||current;
+ const option=m=>'<option value="'+m+'"'+(m===selected?' selected':'')+'>'+m.replace("-"," 年 ")+' 月</option>';
+ const report='<section class="learning-report"><label>個人家教學習月報<select aria-label="學習月報月份">'+months.map(option).join("")+
+  '</select></label><div aria-live="polite">'+learningMonthBody(done,names,selected)+'</div></section>';
+ if(target.insertAdjacentHTML)target.insertAdjacentHTML("afterbegin",report);
+ else target.innerHTML=report+target.innerHTML;
+ const select=target.querySelector?.(".learning-report select");
+ if(select)select.onchange=()=>{select.parentElement.nextElementSibling.innerHTML=learningMonthBody(done,names,select.value)};
+}
 function renderParentLearning(){
  const parent=state.role==="parent";
  $("#parent-learning-card").classList.toggle("hidden",!parent);
  // The parent home now has its own next-class/learning/payment overview.
  $("#parent-learning-home").classList.add("hidden");
- if(!parent)return;
+ if(!parent){$("#parent-learning").innerHTML="";return}
  const ids=new Set(visibleStudents().filter(s=>!state.childFocus||s.id===state.childFocus).map(s=>s.id));
  const lessons=state.lessons.filter(l=>ids.has(l.student_id)&&l.type==="lesson").sort((a,b)=>
   (b.lesson_date+" "+(b.start_time||"")).localeCompare(a.lesson_date+" "+(a.start_time||"")));
@@ -1617,6 +1822,7 @@ function renderParentLearning(){
  '<div class="learning-ratings"><span>專注度：'+learningRating(l.focus_rating)+'</span><span>學生心情：'+learningRating(l.mood_rating)+'</span></div>'+
  '<p>'+esc(l.remarks||"老師尚未填寫課後回饋")+'</p></article>').join(""):
  '<div class="empty">目前還沒有已完成課程的學習紀錄。老師填寫課後評語後，會在這裡顯示。</div>';
+ if(ids.size)mountLearningReport($("#parent-learning"),visibleStudents().filter(s=>ids.has(s.id)),lessons);
 }
 
 /* V3.3 shared course planner. Teacher's existing billing and attendance workflows stay unchanged.
@@ -2017,6 +2223,7 @@ function renderStudentPortal(){
   '<p>'+esc(l.remarks||"老師尚未填寫課後回饋")+'</p>':"")+
  '</div>').join(""):'<div class="empty">老師尚未新增課堂紀錄。</div>'):
  '<div class="empty">尚未連結個人家教資料。接受個人家教邀請後，這裡會顯示學習回饋。</div>';
+ if(students.length)mountLearningReport($("#student-portal-content"),students,entries);
 }
 function renderStudentInvitesForTeacher(){
  const card=$("#student-invite-teacher-card");
@@ -3489,6 +3696,7 @@ const SESSION_PRIVATE_DOM_IDS=[
  "profile-display-name","workspace-name","invite-edit-email"
 ];
 function clearUserSessionState(){
+ document.getElementById?.("teacher-pages")?.close?.();
  if(document.getElementById?.("join-review")){
   for(const id of ["invite-share","join-review"])document.getElementById(id)?.close?.();
   $("#join-result").textContent="";$("#join-confirm").onclick=null;$("#invite-recipient").textContent="";$("#invite-link").value="";$("#invite-qr").replaceChildren();
@@ -3666,7 +3874,9 @@ async function initializeLive(){
    const cached=localStorage.getItem(roleKey);
    const pending=localStorage.getItem(pendingKey)==="1";
    const remote=profile?.last_role;
-   needsJourneyForSession=!profile?.roles_configured&&!myWorkspace()&&!guardian&&!invited&&!isStudent&&!remote;
+   // A pending invitation suggests a role. Only an existing membership counts as onboarding.
+   needsJourneyForSession=!profile?.roles_configured&&!myWorkspace()&&!guardian&&!isTeamStudent&&
+    !state.studentLinks.some(l=>l.user_id===activeUser.id)&&!remote;
    if(!profile?.roles_configured){
     const initial=normalizedRoles([
       ...(myWorkspace()?["teacher"]:[]),
@@ -3674,7 +3884,7 @@ async function initializeLive(){
       ...(isStudent?["student"]:[])]);
     state.enabledRoles=initial;
     // Leave the fallback local so a later invitation can establish the first role.
-    if(initial.length){
+    if(initial.length&&!needsJourneyForSession){
      const {error}=await client.from("profiles")
        .update({enabled_roles:state.enabledRoles,roles_configured:true})
        .eq("id",activeUser.id).select("id").single();
@@ -3769,6 +3979,25 @@ async function initializeLive(){
 }
 // Existing-account Email/password sign-in. Supabase Auth verifies passwords.
 let emailLoginBusy=false;
+let emailRegistering=false;
+function canRegister(config){
+ return !!config&&validateV4Backend(config)&&(
+  (config.environment==="local"&&config.isolated===true)||
+  (window.location.hostname===V4_PRODUCTION_HOST&&config.emailSignup===true));
+}
+function emailMode(register){
+ emailRegistering=register;
+ const password=$("#email-login-password");
+ password.value="";
+ password.autocomplete=register?"new-password":"current-password";
+ password.minLength=register?12:8;
+ password.placeholder=register?"設定至少 12 個字元的密碼":"輸入密碼";
+ $("#email-login-email").placeholder=register?"請輸入本人或受邀信箱":"輸入已建立的帳號 Email";
+ $("#email-login-submit").textContent=register?"免費建立帳號":"使用 Email 登入";
+ $("#email-mode").textContent=register?"已有帳號？返回登入":"第一次使用？免費註冊";
+ $("#email-login-error").hidden=true;
+ $("#email-login-hint").textContent=register?"有邀請請用受邀信箱。完成驗證後即可選擇身分，不需信用卡。":"請使用已有的帳號登入。若收到邀請，請用受邀信箱。";
+}
 async function emailPasswordLogin(event){
  event.preventDefault();
  if(emailLoginBusy||authPhase==="checking"||authPhase==="ready")return;
@@ -3783,8 +4012,19 @@ async function emailPasswordLogin(event){
   // A deliberate login unlocks the explicit-logout gate for either provider.
   allowGoogleLogin();signOutRequested=false;oauthCallbackIssue="";
   authPhase="checking";renderAuthUI();
-  const {data,error}=await db.auth.signInWithPassword({email,password});
+  if(emailRegistering&&!canRegister(V4_CONFIG))throw Error("signup_unavailable");
+  const {data,error}=emailRegistering?
+   await db.auth.signUp({email,password,options:{emailRedirectTo:oauthRedirectUrl()}}):
+   await db.auth.signInWithPassword({email,password});
+  if(emailRegistering&&!error&&!data?.session){
+   emailMode(false);
+   authPhase="signedOut";renderAuthUI();
+   $("#email-login-hint").textContent="請在這個瀏覽器開啟驗證信。若已註冊，請直接登入。沒有收到信時，請檢查垃圾郵件。";
+   showModal("account-modal");
+   return;
+  }
   if(error||!data?.session?.user)throw new Error("invalid_credentials");
+  if(emailRegistering)emailMode(false);
   passwordInput.value="";
   state.mode="live";localStorage.setItem(MODE_STORAGE,"live");
   // Password login obtains a session without OAuth redirect: reuse role/RLS bootstrap.
@@ -3793,7 +4033,7 @@ async function emailPasswordLogin(event){
   passwordInput.value="";
   markLogout();activeUser=null;clearUserSessionState();
   authPhase="signedOut";render();
-  status.textContent="登入未完成，請確認 Email、密碼與帳號驗證狀態。";
+  status.textContent=emailRegistering?"註冊未完成，請確認信箱、密碼或稍後再試。":"登入未完成，請確認 Email、密碼與帳號驗證狀態。";
   status.hidden=false;
   showModal("account-modal");
  }finally{
@@ -4124,6 +4364,13 @@ function bindEvents(){
  $("#account-action").onclick=()=>activeUser?(isTeamWorkspace()?setTeamSection("settings"):setView("settings")):showModal("account-modal");
  $("#google-login").onclick=googleLogin;
  $("#email-login-form").addEventListener("submit",emailPasswordLogin);
+ $("#email-mode").addEventListener("click",()=>{
+  if(!emailLoginBusy&&canRegister(window.V4_BACKEND)){
+   emailMode(!emailRegistering);
+   $("#email-login-email").focus();
+  }
+ });
+ window.V4_CONFIG_READY?.then(config=>{$("#email-mode").hidden=!canRegister(config)});
  $("#login-retry").onclick=initializeLive;
  $("#login-preview-dismiss").onclick=()=>{if(!previewBackendUnavailable())return;enterPreviewReadOnly();closeModal("account-modal")};
  $("#preview-personal-shell").onclick=()=>selectPreviewShellMode("personal");
@@ -4142,7 +4389,8 @@ function bindEvents(){
 function moveMonth(offset){state.month=new Date(state.month.getFullYear(),state.month.getMonth()+offset,1);state.selected=dateKey(state.month);render();applyPreviewReadOnlyControls()}
 function main(){
  if(document.getElementById?.("join-review")){
-  captureJoin();
+  captureAttendance();captureJoin();
+  window.addEventListener("hashchange",()=>{if(location.hash.startsWith("#attend-")){captureAttendance();nextInvite()}});
   window.addEventListener("hashchange",()=>{if(location.hash.startsWith("#join-")){captureJoin();nextInvite()}});
   $("#last-slot").onclick=openLastSlot;
   for(const b of document.querySelectorAll("[data-mins]"))b.onclick=()=>setMinutes(Number(b.dataset.mins));
@@ -4165,6 +4413,10 @@ function main(){
  for(const k of LIVE_FIELDS)state[k]=[];
  bindEvents();render();
  showModal("account-modal");
- initializeLive();
+ $("#find-teachers").onclick=()=>launchPages();
+ initializeLive().then(()=>{
+  const handle=new URLSearchParams(location.search).get("teacher");
+  if(/^[a-z][a-z0-9-]{2,39}$/.test(handle||""))void launchPages(false,handle);
+ });
 }
 main();

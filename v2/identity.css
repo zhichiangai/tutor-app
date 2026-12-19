@@ -62,6 +62,26 @@ body[data-tone] .student-calendar-event,body[data-tone] .team-agenda-row{color:v
 #journey-actions button:hover,#connect-now button:hover{box-shadow:0 3px 10px #16332a20}
 #connect-now{width:min(430px,94vw);padding:24px;border:none;border-radius:24px;color:#18372f;box-shadow:0 15px 60px #14372b33;max-height:85dvh;overflow:auto}
 #connect-now::backdrop{background:#10272170}
+#teacher-pages{width:min(520px,94vw);max-height:88dvh;overflow:auto;box-sizing:border-box;border:0;border-radius:22px;padding:22px;background:#fbfaf6;color:#18372f;overflow-wrap:anywhere}
+#teacher-pages::backdrop{background:#10272199}
+#teacher-pages .page-close{float:right}
+#teacher-pages h2{margin:8px 0 22px;font-size:1.25rem}
+#teacher-pages form{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+#teacher-pages label{display:grid;gap:6px;font-size:.9rem;font-weight:600}
+#teacher-pages :is(input,textarea,select){width:100%;min-width:0;box-sizing:border-box;border:1px solid #bed2c7;border-radius:12px;padding:12px;background:white;font:inherit}
+#teacher-pages textarea{min-height:100px}
+#teacher-pages article{margin:16px 0;padding:20px;background:white;border:1px solid #dbe8e0;border-top:4px solid #267663;border-radius:16px}
+#teacher-pages article small,#teacher-pages a{color:#186451;font-weight:650}
+#teacher-pages p{white-space:pre-wrap;line-height:1.65;font-size:.92rem}
+#teacher-pages button,#teacher-pages a{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+#teacher-pages form[hidden]{display:none}
+#teacher-pages article button{display:flex;width:100%;margin-top:12px;white-space:normal}
+#connect-now .slot-list strong{overflow-wrap:anywhere}
+#connect-now .slot-list article{border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:12px;overflow-wrap:anywhere;background:#f7faf8}
+#connect-now .slot-list p{margin:6px 0 12px}
+#connect-now .slot-list article button{margin:0}
+#connect-now form label{display:block;font-weight:600;font-size:.9rem}
+#connect-now form input{min-width:0;box-sizing:border-box}
 #connect-now h2{font-size:1.2rem;margin:10px 0 22px}
 #connect-now p{font-size:.94rem;line-height:1.65}
 #connect-now input,#connect-now textarea,#connect-now select{display:block;border-radius:12px;padding:12px;font:inherit;width:100%;border:1px solid #c5d5cf;margin:12px 0}

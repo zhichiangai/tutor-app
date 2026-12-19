@@ -117,6 +117,26 @@ test("Guardian revocation removes both invitation and connection, but preserves 
  assert.equal(app.state.lessons.length,1);
 });
 
+test("學習月報跨越列表筆數限制，排除未上課、未授權與帳務欄位",()=>{
+ const {app,get}=fixture();
+ app.state.mode="live";app.state.role="parent";app.setUser({id:"parent-a"});
+ app.state.guardians=[{student_id:"student-a",guardian_id:"parent-a",teacher_id:"teacher-a"}];
+ const row={owner_id:"teacher-a",student_id:"student-a",type:"lesson",lesson_date:"2025-10-12",
+  subject:"<數學>",remarks:"練習",payment_note:"不應顯示"};
+ app.state.lessons=Array.from({length:27},(_,i)=>({...row,id:String(i)}));
+ app.state.lessons.push({...row,student_id:"student-b",remarks:"其他孩子"},
+  {...row,type:"leave"},{...row,type:"planned"},{...row,type:"moved"},
+  {...row,lesson_date:"2025-09-12",remarks:"上月"});
+ app.renderParentLearning();
+ const report=get("#parent-learning").innerHTML.split("</section>")[0];
+ assert.match(report,/完成 <strong>27<\/strong> 堂 · 收到 27 則/);
+ assert.match(report,/2025-09/);
+ assert.match(report,/&lt;數學&gt;/);
+ assert.doesNotMatch(report,/不應顯示|其他孩子|上月|<數學>/);
+ app.state.role="teacher";app.renderParentLearning();
+ assert.equal(get("#parent-learning").innerHTML,"");
+});
+
 test("Parent can read feedback only while authorized for that student",()=>{
  const {app,get}=fixture();
  app.state.mode="live";app.state.role="parent";app.setUser({id:"parent-a"});

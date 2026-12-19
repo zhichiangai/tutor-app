@@ -28,6 +28,11 @@ export function beginJourney({defaults,save,exit}){
  const get=s=>dialog.querySelector(s),form=get('form'),pick=get('#first-mode'),step=get('#identity-step'),back=get('footer button'),next=get('.primary-button'),error=get('[role="alert"]');
  const selected=()=>[...dialog.querySelectorAll('input:checked')].map(x=>x.value);
  for(const field of dialog.querySelectorAll('input'))field.checked=defaults.includes(field.value);
+ if(defaults.length===1){
+  const hint=document.createElement('p');
+  hint.textContent='這個信箱有'+(defaults[0]==='parent'?'家長':'學生')+'邀請，已為你預選身分。可以更改，完成設定後再決定是否接受。';
+  step.prepend(hint);
+ }
  dialog.oncancel=e=>e.preventDefault();
  back.onclick=()=>{if(!step.hidden){exit();return}step.hidden=false;get('#preference-step').hidden=true;back.textContent='登出';next.textContent='下一步 →';error.textContent=''};
  form.onsubmit=async e=>{

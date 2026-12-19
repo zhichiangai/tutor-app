@@ -2,23 +2,52 @@ import {chromium,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
 assert.equal(process.env.V4_E2E_LOCAL,'1');
 const fixture=JSON.parse(readFileSync(process.env.RAP12_FIXTURE_FILE,'utf8'));
 assert.equal(fixture.apiUrl,'http://127.0.0.1:54321');
 assert.equal(fixture.baseUrl,'http://127.0.0.1:3000');
+function invitationFromMail(role,recipient,invite){
+ const props=new Map([['RENEWAL_QA_ENABLED','true'],['EVENT_QA_ENABLED','true'],
+  ['RENEWAL_QA_RECIPIENT',recipient],['RENEWAL_QA_KEY','f'.repeat(48)]]);
+ const messages=[];
+ const ctx={
+  LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})},
+  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k),setProperty:(k,v)=>props.set(k,v),deleteProperty:k=>props.delete(k)})},
+  v4InspectSender_:()=>({senderAvailable:true,remainingRecipients:100,sender:'tutor-notify@rapid4grad.com'}),
+  GmailApp:{sendEmail:(to,subject,body)=>{assert.equal(to,recipient);messages.push(body)}},
+  UrlFetchApp:{fetch:(_,opts)=>{
+   const {action,channel}=JSON.parse(opts.payload);
+   assert.equal(channel,'event');
+   const result=action==='claim'?{attempt:randomUUID(),recipient,kind:role}:action==='check'?{recipient,role,invite}:true;
+   return {getResponseCode:()=>200,getContentText:()=>JSON.stringify({result})};
+  }}
+ };
+ vm.runInNewContext(readFileSync(new URL('./RenewalQA.gs',import.meta.url),'utf8'),ctx);
+ ctx.processEventQA();
+ assert.equal(messages.length,1);
+ const url=new URL(messages[0].split('\n').at(-1));
+ assert.equal(url.origin,'https://tutor.rapid4grad.com');
+ assert.equal(url.pathname,'/v2/index.html');assert.equal(url.search,'');
+ return fixture.baseUrl+url.pathname+url.hash;
+}
 const browser=await chromium.launch({executablePath:process.env.TMPDIR+'/chromium',args:['--disable-gpu']});
 try{
  const accounts={};
+ const firstDay=new Date(Date.now()+86400000*3).toLocaleDateString('sv-SE',{timeZone:'Asia/Taipei'});
  for(const values of [['student'],['parent'],['teacher'],['teacher','student'],['manager']]){
   const email=randomUUID()+'@local.invalid',password=randomUUID()+'Aa1';
-  const res=await fetch(fixture.apiUrl+'/auth/v1/signup',{method:'POST',headers:{apikey:fixture.anonKey,'content-type':'application/json'},body:JSON.stringify({email,password})});
-  assert.equal(res.status,200);
   if(values.length===1)accounts[values[0]]={email,password};
   const role=values[0]==='manager'?'teacher':values[0];
   for(const first of [true,false]){
    const page=await browser.newPage({viewport:{width:first?390:1440,height:844}});
    page.setDefaultTimeout(8000);
    await page.goto(fixture.baseUrl+'/v2/index.html');
+   if(first){
+    await page.click('#email-mode');
+    await expect(page.locator('#email-login-password')).toHaveAttribute('autocomplete','new-password');
+    await expect(page.locator('#email-login-submit')).toHaveText('免費建立帳號');
+   }
    await page.locator('#email-login-email').fill(email);
    await page.locator('#email-login-password').fill(password);
    await page.locator('#email-login-submit').click();
@@ -71,7 +100,7 @@ try{
     await page.locator('#student-name').fill('Synthetic learner');
     await page.locator('#student-form [type=submit]').click();
     await expect(page.locator('#record-modal')).toBeVisible();
-    const day=new Date(Date.now()+86400000*2).toISOString().slice(0,10);
+    const day=firstDay;
     await page.locator('#record-date').fill(day);
     await page.locator('#record-subject').fill('QA lesson');
     await page.locator('#record-start').fill('13:00');
@@ -105,6 +134,65 @@ try{
  await teacher.goto(fixture.baseUrl+'/v2/index.html');
  await signIn(teacher,accounts.teacher);
  teacher.on('dialog',d=>d.accept());
+ await teacher.locator('#journey-actions').getByText('教學品牌頁').click();
+ const editor=teacher.locator('#teacher-pages');
+ const handle='qa-'+randomUUID().slice(0,8);
+ for(const [field,value] of Object.entries({slug:handle,title:'QA 教學室',subjects:'幾何',bio:'<b>練習</b>'}))
+  await editor.locator('[name='+field+']').fill(value);
+ const visitor=await browser.newPage({viewport:{width:320,height:740}});
+ const publicUrl=fixture.baseUrl+'/v2/index.html?teacher='+handle;
+ const directory=visitor.locator('#teacher-pages');
+ for(const [mode,text] of [['draft','私人草稿'],['link','可分享'],['listed','已加入'],['draft','私人草稿']]){
+  await editor.locator('select').selectOption(mode);
+  await editor.getByText('儲存設定').click();
+  await expect(editor.locator('form [role=status]')).toContainText(text);
+  await visitor.goto(publicUrl);
+  if(mode==='draft')await expect(directory).toContainText('尚未公開');
+  else{
+   await expect(directory.locator('article')).toContainText('<b>練習</b>');
+   await expect(directory.locator('article b')).toHaveCount(0);
+   await expect(directory).not.toContainText(accounts.teacher.email);
+  }
+  await directory.getByText('搜尋其他老師').click();
+  await directory.locator('input').fill('幾何');
+  await directory.locator('form button').click();
+  await expect(directory).toContainText(mode==='listed'?'QA 教學室':'目前沒有符合');
+  assert.ok(await directory.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  if(mode==='listed'){
+   for(const role of ['parent','student']){
+    const applicant=await browser.newPage({viewport:{width:320,height:780}});
+    applicant.setDefaultTimeout(8000);
+    applicant.on('dialog',d=>d.accept());
+    await applicant.goto(fixture.baseUrl+'/v2/index.html');
+    await signIn(applicant,accounts[role]);
+    await applicant.locator('#journey-actions').getByText('找老師').click();
+    const cards=applicant.locator('#teacher-pages');
+    await cards.getByRole('button',{name:/身分申請連結/}).click();
+    await expect(cards).toContainText('申請中');
+    assert.ok(await cards.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(role==='parent'){
+     await cards.getByText('撤回申請').click();
+     await expect(cards).toContainText('已撤回申請');
+    }
+    await applicant.close();
+   }
+   await editor.locator('.page-close').click();
+   await teacher.locator('#journey-actions').getByText('連結申請').click();
+   const inbox=teacher.locator('#connect-now');
+   await expect(inbox.locator('article')).toHaveCount(1);
+   await expect(inbox).toContainText(accounts.student.email);
+   await expect(inbox).not.toContainText(accounts.parent.email);
+   await expect(inbox.getByText('發出學生邀請')).toBeDisabled();
+   await inbox.locator('select').selectOption({index:1});
+   await inbox.getByText('發出學生邀請').click();
+   await expect(inbox).toContainText('已發出站內邀請');
+   await inbox.locator('.connect-close').click();
+   await teacher.locator('#journey-actions').getByText('教學品牌頁').click();
+   console.log('directory to request, withdrawal and teacher approval PASS');
+  }
+ }
+ await visitor.close();await editor.locator('.page-close').click();
+ console.log('teacher draft, link, search and unpublish PASS');
  for(const role of ['student','parent']){
   await teacher.locator('#journey-actions').getByText('邀請學生或家長').click();
   await teacher.selectOption('#connect-now select',{index:1});
@@ -121,24 +209,116 @@ try{
   assert.equal(new URL(link).origin,fixture.baseUrl);
   assert.match(new URL(link).hash,new RegExp('^#join-'+role+'-[a-f0-9-]{36}$'));
   assert.ok(!link.includes('@'));
+  const mailLink=invitationFromMail(role,accounts[role].email,new URL(link).hash.slice(('#join-'+role+'-').length));
+  assert.equal(mailLink,link);
+  const newcomer=await browser.newPage({viewport:{width:360,height:820}});
+  newcomer.setDefaultTimeout(8000);
+  await newcomer.goto(mailLink);
+  await newcomer.click('#email-mode');
+  await newcomer.fill('#email-login-email',randomUUID()+'@local.invalid');
+  await newcomer.fill('#email-login-password',randomUUID()+'Aa1');
+  await newcomer.click('#email-login-submit');
+  await expect(newcomer.locator('#first-journey')).toBeVisible();
+  await expect(newcomer.locator('#first-journey input:checked')).toHaveCount(0);
+  await expect(newcomer.locator('#first-journey')).not.toContainText('已為你預選');
+  await newcomer.close();
+  console.log(role,'wrong new account no suggested role PASS');
   await teacher.click('#invite-share form button');
   await teacher.reload();
   const wrong=await browser.newPage();
-  await wrong.goto(link);
+  await wrong.goto(mailLink);
   await signIn(wrong,accounts[role==='student'?'parent':'student']);
   await expect(wrong.locator('#join-result')).toContainText('查不到');
   await expect(wrong.locator('#join-confirm')).toBeHidden();
   await wrong.close();
   const person=await browser.newPage({viewport:{width:320,height:780}});
-  await person.goto(link);
+  await person.goto(mailLink);
   await signIn(person,accounts[role]);
   await expect(person.locator('#join-confirm')).toBeVisible();
   await person.click('#join-confirm');
-  await expect(person.locator('#course-strip')).toContainText('QA lesson');
+  await expect(person.locator('#course-strip')).toContainText(role==='student'?'QA lesson':'QA 預約');
+  if(role==='student'){
+   await teacher.locator('#journey-actions').getByText('開放預約時段').click();
+   const offer=teacher.locator('#connect-now');
+   await offer.locator('input[type=text]').fill('QA 預約');
+   const date=offer.locator('input[type=date]');
+   const tomorrow=await date.inputValue();
+   await date.fill(firstDay);
+   await offer.getByText('開放此時段').click();
+   await expect(offer.locator('[role=status]')).toContainText('時段衝突');
+   await date.fill(tomorrow);
+   await offer.getByText('開放此時段').click();
+   await expect(offer.locator('.slot-list')).toContainText('可預約');
+   await offer.locator('.connect-close').click();
+   person.on('dialog',d=>d.accept());
+   const mockTimes='**/rpc/my_open_times*',mockChoose='**/rpc/choose_time*';
+   let stage=0;
+   await person.route(mockTimes,route=>route.fulfill({json:[{slot_id:'queue',student_id:'mine',subject:'候補驗收',
+    display_name:'QA',day:firstDay,starts:'14:00',ends:'15:00',availability:['waiting','open','reserved'][stage],
+    queue_position:stage===0?2:1,priority_until:stage===1?firstDay+'T12:30:00+08:00':null}]}));
+   await person.route(mockChoose,route=>{
+    assert.deepEqual(route.request().postDataJSON(),{sid:'queue',student:'mine',action:'withdraw'});
+    stage=2;return route.fulfill({json:'withdrawn'});
+   });
+   await person.locator('#journey-actions').getByText('預約課程').click();
+   const queue=person.locator('#connect-now');
+   await expect(queue.locator('article')).toContainText('候補第 2 位');
+   stage=1;
+   await queue.getByRole('button',{name:'更新時段'}).click();
+   await expect(queue.locator('article')).toContainText('12:30');
+   await queue.getByRole('button',{name:'放棄優先名額'}).click();
+   await expect(queue.locator('article')).toContainText('候補優先');
+   await queue.locator('.connect-close').click();
+   await person.unroute(mockTimes);await person.unroute(mockChoose);
+   console.log('student waitlist position, deadline, withdrawal (mock RPC) PASS');
+   await person.locator('#journey-actions').getByText('預約課程').click();
+   const book=person.locator('#connect-now');
+   await expect(book.locator('.slot-list')).toContainText('QA 預約');
+   await book.getByRole('button',{name:'確認預約'}).click();
+   await expect(book.locator('.slot-list')).toContainText('已預約');
+   await book.locator('.connect-close').click();
+   await expect(person.locator('#course-strip')).toContainText('QA 預約');
+   await teacher.reload();
+   await expect(teacher.locator('#course-strip')).toContainText('QA 預約');
+   await teacher.locator('#journey-actions').getByText('教室與簽到').click();
+   const room=teacher.locator('#connect-now article').filter({hasText:'QA 預約'});
+   await room.locator('input').fill('https://invalid.example/');
+   await room.getByText('儲存教室').click();
+   await expect(room).toContainText('請貼上完整');
+   const meet='https://meet.google.com/abc-defg-hij';
+   await room.locator('input').fill(meet);
+   await room.getByText('儲存教室').click();
+   await expect(room).toContainText('已儲存');
+   await teacher.locator('#connect-now .connect-close').click();
+   await person.locator('#journey-actions').getByText('線上教室').click();
+   await expect(book.locator('a:visible')).toHaveAttribute('href',meet);
+   await expect(book.locator('input')).toHaveCount(0);
+   await book.locator('.connect-close').click();
+   console.log('teacher Meet link and student read-only classroom PASS');
+   await teacher.locator('#journey-actions').getByText('課程套票').click();
+   await offer.locator('input:not([type])').fill('QA 月票');
+   await offer.getByText('登記套票').click();
+   await expect(offer).toContainText('可用 10 堂');
+   await offer.getByText('預留一堂').click();
+   await expect(offer).toContainText('可用 9 堂 · 預留 1 堂');
+   await offer.locator('.connect-close').click();
+   console.log('teacher slot to student booking and both calendars PASS');
+  }
+  await person.locator('#journey-actions').getByText('課程套票').click();
+  await expect(person.locator('#connect-now')).toContainText('可用 9 堂 · 預留 1 堂');
+  await expect(person.locator('#connect-now button')).toHaveCount(1);
+  await person.locator('#connect-now .connect-close').click();
+  console.log(role,'read-only passes PASS');
+  const view=role==='student'?'student-learning':'students';
+  await person.locator('button[data-view="'+view+'"]:visible').first().click();
+  const report=person.locator('.learning-report:visible');
+  await expect(report).toContainText('這個月尚無已完成');
+  await expect(report.locator('select')).toBeVisible();
+  assert.ok(await report.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await person.goto(link);
   await expect(person.locator('#join-result')).toContainText('已完成連結');
   await person.close();
-  console.log(role,'invite, wrong account, login, acceptance, replay PASS');
+  console.log(role,'simulated mail link, wrong account, login, acceptance, replay PASS');
  }
  await teacher.close();
  const p=await browser.newPage({viewport:{width:390,height:844}});
@@ -150,4 +330,66 @@ try{
  await expect(p.locator('#student-calendar-month-view')).toContainText('RAP12 Shared Math');
  await expect(p.locator('#student-calendar-month-view')).not.toContainText('Private Science');
  console.log('student shared calendar PASS');
+ // Real dialog and HTTP requests in Chromium, synthetic OAuth and Calendar API.
+ const cal=await browser.newPage({viewport:{width:390,height:844}});
+ cal.setDefaultTimeout(8000);
+ await cal.goto(fixture.baseUrl+'/v2/index.html');
+ let marker,deleted=0;
+ const eid='aa'+'a'.repeat(64);
+ await cal.route('https://www.googleapis.com/**',async route=>{
+  const req=route.request(),method=req.method();
+  if(method==='POST')marker=req.postDataJSON().description;
+  if(method==='DELETE'){
+   assert.equal(req.headers()['if-match'],'rev1');
+   assert.ok(req.url().endsWith('/events/'+eid));
+   deleted++;
+  }
+  const start=firstDay+'T13:00',end=firstDay+'T14:00';
+  const event={id:eid,summary:'好好上課 · 課程',etag:'rev1',
+   start:{dateTime:start+':00+08:00'},end:{dateTime:end+':00+08:00'},
+   extendedProperties:{private:{marker,baseline:start+'/'+end}}};
+  await route.fulfill({json:{id:'isolated',description:marker,items:[event]}});
+ });
+ await cal.evaluate(async()=>{
+  window.google={accounts:{oauth2:{initTokenClient:opts=>({requestAccessToken:()=>opts.callback({access_token:'fixture'})}),hasGrantedAllScopes:()=>true}}};
+  const {openCalendar}=await import('/v2/calendar-sync.js');
+  window.filtered=true;
+  await openCalendar({uid:'fixture',role:'parent',clientId:'fixture',valid:()=>true,lessons:()=>[],reviewMissing:()=>!window.filtered});
+ });
+ const dialog=cal.locator('#connect-now');
+ const compare=dialog.getByText('連線並比對',{exact:true});
+ await compare.click();
+ await expect(dialog).toContainText('清除篩選');
+ const remove=dialog.getByText('僅移除此筆 Google 行程',{exact:true});
+ await expect(remove).toHaveCount(0);
+ await cal.evaluate(()=>{window.filtered=false});
+ await compare.click();
+ await expect(remove).toBeVisible();
+ cal.once('dialog',d=>d.dismiss());
+ await remove.click();assert.equal(deleted,0);
+ cal.once('dialog',d=>d.accept());
+ await remove.click();
+ await expect(dialog).toContainText('已更新');
+ assert.equal(deleted,1);
+ console.log('calendar filtered parent, dismiss, conditional removal (mock Google) PASS');
+ const ops=await browser.newPage({viewport:{width:360,height:820}});
+ ops.setDefaultTimeout(7000);
+ await ops.route('**/api/center-health',r=>r.fulfill({body:'ready'}));
+ await ops.route('**/v5-admin.html',r=>r.fulfill({contentType:'text/html',
+  body:readFileSync('v2/v5-admin.html','utf8').replace(/<script[^>]*>[\s\S]*?<\/script>/g,'')}));
+ await ops.goto(fixture.baseUrl+'/v2/v5-admin.html#health');
+ await ops.evaluate(async()=>{
+  const {renderOps,route}=await import('/v2/ops-ui.js');
+  document.getElementById('console').classList.remove('hidden');
+  window.onhashchange=()=>route(true);
+  renderOps({checked_at:new Date().toISOString(),workspaces:[],accounts:[],backups:[],
+   health:{expectedTables:99,review:2,lateGrants:1,pendingCancel:0,scheduled:2,late:1}});
+ });
+ const view=ops.locator('#view');
+ await expect(view).toContainText('2 筆 · 先核對寄件備份');
+ await expect(view).toContainText('1 筆待查，共 2 筆');
+ await view.locator('a[href="#backup"]').click();
+ await expect(view).toContainText('0 ／ 99 張');
+ await expect(view).toContainText('表數不符');
+ console.log('admin health and backup (mock counts) PASS');
 }finally{await browser.close()}

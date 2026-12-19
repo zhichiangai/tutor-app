@@ -4,9 +4,21 @@ function send(res,status,text){
  res.setHeader('content-type','text/plain; charset=utf-8');return res.end(text);
 }
 function parseBody(body){
- if(body&&typeof body==='object'&&!Array.isArray(body))return body;
- if(typeof body==='string'&&body.length<16000)return Object.fromEntries(new URLSearchParams(body));
- return null;
+ if(typeof body==='string'&&Buffer.byteLength(body)>16000)return null;
+ const entries=typeof body==='string'?new URLSearchParams(body):
+  body&&typeof body==='object'&&!Array.isArray(body)?Object.entries(body):null;
+ if(!entries)return null;
+ const seen=new Set(),fields=Object.create(null);
+ let size=0;
+ for(const [key,value] of entries){
+  if(!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(key)||seen.has(key.toLowerCase())||
+    !(typeof value==='string'||Number.isSafeInteger(value)))return null;
+  size+=key.length+Buffer.byteLength(String(value));
+  if(size>16000||seen.size>=100)return null;
+  seen.add(key.toLowerCase());
+  fields[key]=value;
+ }
+ return fields;
 }
 function equalMac(a,b){
  if(typeof a!=='string'||typeof b!=='string'||!/^[A-F0-9]{64}$/i.test(a)||a.length!==b.length)return false;
@@ -42,7 +54,33 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
  const url=env.V4_PRODUCTION_SUPABASE_URL||'';
  if(!form||!key||!iv||!merchant||!serviceKey||!/^https:\/\/[a-z]{20}\.supabase\.co$/.test(url))
   return send(res,503,'0|ERROR');
- if(form.MerchantID!==merchant||!equalMac(form.CheckMacValue,ecpayMac(form,key,iv)))return send(res,400,'0|ERROR');
+ if(form.MerchantID!==merchant||!equalMac(form.CheckMacValue,ecpayMac(form,key,iv))||
+    String(form.SimulatePaid??'0')!=='0')return send(res,400,'0|ERROR');
+ if(form.TotalSuccessTimes!==undefined||form.FirstAuthAmount!==undefined){
+  if(url!=='https://vctisuglfoxyuwlvyjee.supabase.co'||form.TotalAmount!==undefined||
+     !/^[A-Za-z0-9]{1,20}$/.test(form.MerchantTradeNo||'')||form.PeriodType!=='M'||
+     String(form.Frequency)!=='1'||String(form.ExecTimes)!=='999'||String(form.RtnCode)!=='1'||
+     !/^[1-9]\d{0,8}$/.test(form.Amount)||String(form.FirstAuthAmount)!==String(form.Amount)||
+     !/^[1-9]\d{0,18}$/.test(form.gwsr)||!/^\d{1,3}$/.test(form.TotalSuccessTimes)||
+     Number(form.TotalSuccessTimes)<2||
+     !/^\d{4}\/\d\d\/\d\d \d\d:\d\d:\d\d$/.test(form.ProcessDate))return send(res,400,'0|ERROR');
+  const stamp=form.ProcessDate.replaceAll('/','-').replace(' ','T');
+  const ms=Date.parse(stamp+'+08:00');
+  if(!Number.isFinite(ms)||ms>Date.now()||new Date(ms+28800000).toISOString().slice(0,19)!==stamp)
+   return send(res,400,'0|ERROR');
+  try{
+   const response=await fetchImpl(url+'/rest/v1/rpc/renew_period_receipt',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
+    headers:{apikey:serviceKey,authorization:'Bearer '+serviceKey,'content-type':'application/json'},
+    body:JSON.stringify({order_no:form.MerchantTradeNo,serial:String(form.gwsr),
+     amount:Number(form.Amount),sequence_no:Number(form.TotalSuccessTimes),processed:stamp+'+08:00'})
+   });
+   if(response.ok&&(await response.json())===true)return send(res,200,'1|OK');
+  }catch{}
+  return send(res,503,'0|ERROR');
+ }
+ if(!/^\d+$/.test(form.TotalAmount)||
+    !/^\d+$/.test(form.RtnCode)||!form.TradeNo)return send(res,400,'0|ERROR');
  const amount=Number(form.TotalAmount),rtn=Number(form.RtnCode);
  if(!/^[A-Za-z0-9]{1,20}$/.test(String(form.MerchantTradeNo||''))||
   !Number.isSafeInteger(amount)||amount<1||!Number.isSafeInteger(rtn))
@@ -56,9 +94,13 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
   });
   if(!response.ok)return send(res,503,'0|ERROR');
   const state=await response.json();
-  if(state?.paid!==true)return send(res,200,'1|OK');
+  if(state?.paid===false&&state.accepted===true&&rtn!==1)return send(res,200,'1|OK');
+  if(state?.paid!==true||rtn!==1||typeof state.finalized!=='boolean')return send(res,503,'0|ERROR');
   if(state?.finalized===true)return send(res,200,'1|OK');
+  if(state.new_merchant_trade_no!==form.MerchantTradeNo)return send(res,503,'0|ERROR');
   const oldTrade=state?.old_merchant_trade_no;
+  if(oldTrade!==null&&(typeof oldTrade!=='string'||oldTrade===form.MerchantTradeNo||!oldTrade))
+   return send(res,503,'0|ERROR');
   if(oldTrade){
    if(!/^[A-Za-z0-9]{1,20}$/.test(oldTrade))return send(res,503,'0|ERROR');
    await cancelPreviousSubscription({tradeNo:oldTrade,merchant,key,iv,fetchImpl,now:Date.now});

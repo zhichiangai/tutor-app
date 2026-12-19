@@ -29,6 +29,9 @@ module.exports = function v4Config(req, res) {
   if (process.env.VERCEL_ENV === "production" && host === PRODUCTION_HOST) {
     const config = readEnvironment("V4_PRODUCTION_SUPABASE", "production", false);
     if (!config) return send(res, 503, {error: "production_configuration_unavailable"});
+    if(process.env.TUTOR_PUBLIC_EMAIL_SIGNUP==='true')config.emailSignup=true;
+    const googleId=process.env.TUTOR_CALENDAR_CLIENT_ID;
+    if(/^[0-9]+-[a-z0-9_-]+\.apps\.googleusercontent\.com$/.test(googleId||''))config.calendarClientId=googleId;
     return send(res, 200, config);
   }
 

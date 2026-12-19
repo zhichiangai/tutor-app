@@ -69,7 +69,7 @@ export function reviewGrant(w,p,n){
  const days=Number($('duration').value);
  return confirm([w.workspace_name+' · '+short(w.workspace_id),plan(w.plan)+' → '+plan(p),
  '學生名額 '+w.student_limit+' → '+({free:3,pro:20,team:100}[p]+n),
- '生效時間 立即 · 收費 NT$0',days?days+' 天後還原 '+plan(w.expires?w.prior:w.plan):'永久有效',
+ '生效時間 立即 · 收費 NT$0','管理員授權期間不寄平台催繳信，不會自動扣款。',days?days+' 天後還原 '+plan(w.expires?w.prior:w.plan):'永久有效',
  '授權原因 '+$('grant-reason').value,'確認套用此授權？'].join('\n'));
 }
 export function spaceRows(list){
@@ -238,6 +238,18 @@ function audit(){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv'}));a.download='好好上課-操作紀錄.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
  };
 }
+function healthPanel(){
+ const h=data.health;
+ if(!h)return panel('全站自動維護',muted('目前無法讀取維護紀錄。請重新整理，若持續發生請檢查資料庫版本與服務權限。'));
+ const issue=(n,text)=>n?tag(n+' 筆 · '+text):'0 筆';
+ return panel('全站自動維護',muted('包含測試帳號，不受上方篩選影響。')+
+  row('寄件結果待確認',issue(h.review,'先核對寄件備份，避免重寄'))+
+  row('授權逾期超過 30 分鐘',issue(h.lateGrants,'核對贈送期限與付款'))+
+  row('定期付款待取消',issue(h.pendingCancel,'核對金流商回執'))+
+  row('測試訂閱檢查',!h.scheduled?'沒有排定的測試訂閱':h.late?tag(h.late+' 筆待查，共 '+h.scheduled+' 筆'):h.scheduled+' 筆近期已檢查')+
+  muted('未執行、最近失敗或超過 65 分鐘未更新的測試訂閱會列為待查。此處不代表郵件已送達。')+
+  go('offers','核對授權')+go('orders','查看訂單'));
+}
 function content(k,q){
  const w=data.workspaces,users=data.accounts;
  switch(k){
@@ -258,10 +270,11 @@ function content(k,q){
   case 'health':return panel('即時檢查',row('管理員驗證',tag('已通過'))+row('資料庫最近回應',time(data.checked_at))+row('正式金流',tag('已關閉'))+
   row('網站、登入與備份','<span id="check">檢查中…</span>')+muted('外部監控由 GitHub Actions 每小時排程執行。失敗通知依 GitHub 個人設定。')+
   '<a class="jump" target="_blank" rel="noopener" href="https://github.com/zhichiangai/tutor-app/actions/workflows/center-health.yml">檢視監控紀錄 ↗</a>')+
-  panel('資料檢查',row('用量待核對',w.filter(x=>level(x)==='unknown').length)+row('有過期團隊邀請的帳號',users.filter(u=>u.expired).length)+go('backup','查看備份'));
+  healthPanel()+panel('資料檢查',row('用量待核對',w.filter(x=>level(x)==='unknown').length)+row('有過期團隊邀請的帳號',users.filter(u=>u.expired).length)+go('backup','查看備份'));
   case 'backup':return panel('加密快照',row('台灣時間每天 03:15',tag(recent(data.backups[0]?.created_at,1.5)?'36 小時內已建立':'需要檢查'))+
-   row('本版基準 88 張應用表',tag(data.backups[0]?.table_count===88?'表數符合，仍須還原驗證':'表數待核對'))+
-   muted('排程時間為台灣時間。上次備份未滿 20 小時會跳過。表數只核對本版基準，不代表資料完整。')+
+   row('最新快照／現有應用表',data.health?(data.backups[0]?.table_count??0)+' ／ '+data.health.expectedTables+' 張':'無法核對')+
+   muted(!data.health?'暫時讀不到現有表數，請稍後再查。':data.backups[0]?.table_count===data.health.expectedTables?'表數符合，仍須還原驗證。':'表數不符，請核對快照時間與資料庫變更。')+
+   muted('排程時間為台灣時間。上次備份未滿 20 小時會跳過。')+
    table(['建立時間','資料表','密文大小','SHA-256 前綴'],data.backups.map(b=>[time(b.created_at),b.table_count,Math.ceil(b.bytes/1024)+' KB',esc(b.fingerprint)])))+
    panel('復原程序',muted('同庫保留最近七份。Windows 另存發布前備份。請先核對雜湊，在獨立環境還原並比對，再核准必要的復原範圍。此頁不提供直接覆寫。'));
   case 'settings':return panel('使用偏好',row('畫面外觀',action('theme','切換深淺色'))+row('全站搜尋',action('search','Ctrl + K'))+
