@@ -3998,6 +3998,41 @@ function emailMode(register){
  $("#email-login-error").hidden=true;
  $("#email-login-hint").textContent=register?"有邀請請用受邀信箱。完成驗證後即可選擇身分，不需信用卡。":"請使用已有的帳號登入。若收到邀請，請用受邀信箱。";
 }
+let challengeId=null,challengeToken="",challengeRequired=false;
+function prepareEmailChallenge(config){
+ if(!config?.turnstileSiteKey||window.location.hostname!==V4_PRODUCTION_HOST||!validateV4Backend(config))return;
+ challengeRequired=true;
+ const box=$("#email-challenge"),retry=$("#challenge-retry");
+ box.hidden=false;
+ const failed=()=>{
+  challengeToken="";
+  retry.hidden=false;
+  return true;
+ };
+ function mount(){
+  try{
+   challengeId=window.turnstile.render(box,{sitekey:config.turnstileSiteKey,size:"flexible",
+    callback:value=>{challengeToken=value;retry.hidden=true},
+    "expired-callback":()=>{challengeToken=""},
+    "error-callback":failed,"timeout-callback":failed});
+  }catch{failed()}
+ }
+ function load(){
+  retry.hidden=true;
+  if(window.turnstile)return mount();
+  const script=document.createElement("script");
+  script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  script.async=true;
+  script.onload=mount;
+  script.onerror=failed;
+  document.head.appendChild(script);
+ }
+ retry.onclick=()=>{
+  if(challengeId!==null)window.turnstile.remove(challengeId);
+  challengeId=null;challengeToken="";load();
+ };
+ load();
+}
 async function emailPasswordLogin(event){
  event.preventDefault();
  if(emailLoginBusy||authPhase==="checking"||authPhase==="ready")return;
@@ -4006,6 +4041,11 @@ async function emailPasswordLogin(event){
  const email=emailInput.value.trim().toLowerCase(),password=passwordInput.value;
  status.hidden=true;status.textContent="";
  if(!email||!password){status.textContent="請輸入 Email 和密碼。";status.hidden=false;return}
+ if(challengeRequired&&!challengeToken){
+  status.textContent="請先完成安全驗證。若無法載入，請重新整理或改用 Google 登入。";
+  status.hidden=false;return;
+ }
+ const options=challengeRequired?{captchaToken:challengeToken}:{};
  emailLoginBusy=true;button.disabled=true;
  try{
   const db=await ensureClient();
@@ -4014,8 +4054,8 @@ async function emailPasswordLogin(event){
   authPhase="checking";renderAuthUI();
   if(emailRegistering&&!canRegister(V4_CONFIG))throw Error("signup_unavailable");
   const {data,error}=emailRegistering?
-   await db.auth.signUp({email,password,options:{emailRedirectTo:oauthRedirectUrl()}}):
-   await db.auth.signInWithPassword({email,password});
+   await db.auth.signUp({email,password,options:{...options,emailRedirectTo:oauthRedirectUrl()}}):
+   await db.auth.signInWithPassword({email,password,...(challengeRequired?{options}:{})});
   if(emailRegistering&&!error&&!data?.session){
    emailMode(false);
    authPhase="signedOut";renderAuthUI();
@@ -4039,6 +4079,10 @@ async function emailPasswordLogin(event){
  }finally{
   passwordInput.value="";
   emailLoginBusy=false;button.disabled=false;
+  if(challengeRequired){
+   challengeToken="";
+   try{window.turnstile.reset(challengeId)}catch{$("#challenge-retry").hidden=false}
+  }
  }
 }
 async function googleLogin(){
@@ -4370,7 +4414,10 @@ function bindEvents(){
    $("#email-login-email").focus();
   }
  });
- window.V4_CONFIG_READY?.then(config=>{$("#email-mode").hidden=!canRegister(config)});
+ window.V4_CONFIG_READY?.then(config=>{
+  $("#email-mode").hidden=!canRegister(config);
+  prepareEmailChallenge(config);
+ });
  $("#login-retry").onclick=initializeLive;
  $("#login-preview-dismiss").onclick=()=>{if(!previewBackendUnavailable())return;enterPreviewReadOnly();closeModal("account-modal")};
  $("#preview-personal-shell").onclick=()=>selectPreviewShellMode("personal");

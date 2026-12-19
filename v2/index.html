@@ -765,6 +765,8 @@
       <form id="email-login-form" class="email-login-form" autocomplete="on">
         <label for="email-login-email">電子郵件<input id="email-login-email" name="email" type="email" autocomplete="username" inputmode="email" maxlength="254" required placeholder="輸入已建立的帳號 Email"></label>
         <label for="email-login-password">密碼<input id="email-login-password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="輸入密碼"></label>
+        <div id="email-challenge" hidden></div>
+        <button type="button" id="challenge-retry" class="secondary-button" hidden>重新載入安全驗證</button>
         <button class="primary-button" id="email-login-submit" type="submit">使用 Email 登入</button>
         <p id="email-login-error" class="email-login-error" role="alert" hidden></p>
         <p class="email-login-hint" id="email-login-hint">請使用已有的帳號登入。若收到邀請，請用受邀信箱。</p>
