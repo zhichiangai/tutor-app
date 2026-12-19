@@ -49,7 +49,7 @@ test('註冊和登入共用表單，預設登入並保留 Google 選項', () => 
   assert.match(html, /id="email-login-password"[^>]*type="password"[^>]*autocomplete="current-password"/);
   assert.doesNotMatch(html, /id="email-signup-form"/);
   assert.match(app, /auth\.signInWithOAuth\(\{provider:"google"/);
-  assert.match(app, /auth\.signInWithPassword\(\{email,password\}\)/);
+  assert.match(app, /auth\.signInWithPassword\(\{email,password,/);
   assert.match(app, /email-login-form"\)\.addEventListener\("submit",emailPasswordLogin\)/);
 });
 
@@ -76,6 +76,33 @@ test('信箱驗證完成前不進入教室，受邀者保留回跳位置',async(
  assert.ok(!x.calls.includes('initialize'));
  x.ctx.window.location.hostname='localhost';
  assert.equal(x.ctx.canRegister(x.ctx.V4_CONFIG),false);
+});
+
+for(const register of [false,true])test('安全驗證僅供一次提交，過期或失敗可重試 '+(register?'註冊':'登入'),async()=>{
+ const x=setup(null);
+ const config={turnstileSiteKey:'fixture',emailSignup:true};
+ let handlers, resets=0, calls=[];
+ const submit=async input=>{calls.push(input);return {error:{},data:null}};
+ x.fields['#email-challenge']={};
+ x.fields['#challenge-retry']={};
+ Object.assign(x.ctx,{
+  V4_PRODUCTION_HOST:'tutor.rapid4grad.com',V4_CONFIG:config,validateV4Backend:()=>true,
+  window:{location:{hostname:'tutor.rapid4grad.com'},turnstile:{
+   render:(box,options)=>{handlers=options;return 'widget'},reset:()=>resets++,remove:()=>{}
+  }},
+  oauthRedirectUrl:()=>'/v2/',ensureClient:async()=>({auth:{signUp:submit,signInWithPassword:submit}})
+ });
+ x.ctx.prepareEmailChallenge(config);
+ if(register)x.ctx.emailMode(true);
+ const attempt=async()=>{x.fields['#email-login-password'].value='synthetic-only';await x.submit()};
+ await attempt();assert.equal(calls.length,0);
+ handlers.callback('expired');handlers['expired-callback']();
+ await attempt();assert.equal(calls.length,0);
+ handlers['error-callback']();assert.equal(x.fields['#challenge-retry'].hidden,false);
+ x.fields['#challenge-retry'].onclick();
+ handlers.callback('valid');
+ await attempt();assert.equal(calls[0].options.captchaToken,'valid');assert.equal(resets,1);
+ await attempt();assert.equal(calls.length,1);
 });
 
 test('successful password sign-in reuses normal live bootstrap and clears password input', async () => {
