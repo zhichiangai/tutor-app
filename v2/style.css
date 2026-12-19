@@ -1054,6 +1054,14 @@ body.preview-readonly.preview-team-shell #view-settings .settings-grid{display:n
 .email-login-hint{margin:0;font-size:11px;color:var(--muted);line-height:1.6}
 .email-login-error{margin:0;font-size:12px;color:#af392e;line-height:1.5}
 .email-login-form[hidden]{display:none!important}
+.learning-report{padding:16px;margin:0 0 18px;background:#f0f7f4;border:1px solid #d1e6dd;border-radius:16px;color:#20483f;overflow-wrap:anywhere}
+.learning-report label{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:700}
+.learning-report select{width:auto;max-width:100%;min-height:44px;padding:7px 12px;border:1px solid #adc9be;border-radius:10px;background:white;font:inherit;color:inherit}
+.learning-report .report-count{font-size:14px;margin:10px 0}
+.learning-report .report-count strong{font-size:22px}
+.learning-report summary{padding:12px 0;cursor:pointer;font-size:14px;font-weight:600}
+.learning-report article{border-top:1px solid #ccded7;padding:12px 0;font-size:14px}
+.learning-report article p{white-space:pre-wrap;line-height:1.65;margin:5px 0}
 
 /* Mobile preferences requested from the annotated review. */
 @media(max-width:650px){

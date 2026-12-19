@@ -37,6 +37,16 @@ async function studentView(page){
 async function checkLesson(page,wanted,forbidden){
  const list=page.locator('#v5-team-student-lesson-list');
  await expect(list).toContainText(wanted);
+ const report=list.locator('.learning-report');
+ await report.getByRole('button',{name:'查看月報'}).click();
+ await expect(report).toContainText('完成 1 堂');
+ await expect(report).toContainText(wanted);
+ await expect(report).toContainText('90 分鐘');
+ for(const text of forbidden)await expect(report).not.toContainText(text);
+ await expect(report).not.toContainText(/NT\$|時薪|退款|銀行帳號|私人備註/);
+ await report.locator('input').fill('2001-01');
+ await report.getByRole('button',{name:'查看月報'}).click();
+ await expect(report).toContainText('尚無可查看');
  for(const text of forbidden)await expect(list).not.toContainText(text);
  const contents=await list.innerText();
  for(const privateText of ['NT$','時薪','退款','銀行帳號','私人備註'])

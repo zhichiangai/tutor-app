@@ -9,6 +9,7 @@ const ignore = readFileSync(new URL('../.gitignore', import.meta.url), 'utf8');
 
 function setup(result) {
   const fields = {
+    '#email-mode': {}, '#email-login-hint': {},
     '#email-login-email': { value: '  QA@example.com  ' },
     '#email-login-password': { value: 'temporary-test-password' },
     '#email-login-error': { hidden: true, textContent: '' },
@@ -41,7 +42,7 @@ function setup(result) {
   return { fields, calls, ctx, submit: async () => vm.runInContext('emailPasswordLogin({preventDefault(){}})', ctx) };
 }
 
-test('password UI requires existing account; Google OAuth remains available', () => {
+test('註冊和登入共用表單，預設登入並保留 Google 選項', () => {
   assert.match(html, /id="google-login"/);
   assert.match(html, /id="email-login-form"/);
   assert.match(html, /id="email-login-email"[^>]*type="email"[^>]*autocomplete="username"/);
@@ -50,6 +51,31 @@ test('password UI requires existing account; Google OAuth remains available', ()
   assert.match(app, /auth\.signInWithOAuth\(\{provider:"google"/);
   assert.match(app, /auth\.signInWithPassword\(\{email,password\}\)/);
   assert.match(app, /email-login-form"\)\.addEventListener\("submit",emailPasswordLogin\)/);
+});
+
+test('信箱驗證完成前不進入教室，受邀者保留回跳位置',async()=>{
+ const x=setup(null);
+ const redirect='https://tutor.rapid4grad.com/v2/index.html?v4invite='+'a'.repeat(64);
+ let sent;
+ Object.assign(x.ctx,{
+  V4_PRODUCTION_HOST:'tutor.rapid4grad.com',window:{location:{hostname:'tutor.rapid4grad.com'}},
+  validateV4Backend:()=>true,V4_CONFIG:{environment:'production',emailSignup:true},
+  oauthRedirectUrl:()=>redirect,
+  ensureClient:async()=>({auth:{signUp:async input=>{sent=input;return {data:{session:null},error:null}}}})
+ });
+ x.ctx.emailMode(true);
+ const field=x.fields['#email-login-password'];
+ assert.equal(field.autocomplete,'new-password');
+ field.value='synthetic-signup-only';
+ await x.submit();
+ assert.equal(sent.options.emailRedirectTo,redirect);
+ assert.equal(field.value,'');
+ assert.equal(field.autocomplete,'current-password');
+ assert.match(x.fields['#email-login-hint'].textContent,/驗證信/);
+ assert.equal(x.ctx.authPhase,'signedOut');
+ assert.ok(!x.calls.includes('initialize'));
+ x.ctx.window.location.hostname='localhost';
+ assert.equal(x.ctx.canRegister(x.ctx.V4_CONFIG),false);
 });
 
 test('successful password sign-in reuses normal live bootstrap and clears password input', async () => {

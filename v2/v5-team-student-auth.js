@@ -101,6 +101,42 @@ export function createV5TeamStudentAuthUI({
   }
   parent.append(row);
  };
+ function mountTeamReport(list){
+  const section=el('section',undefined,'learning-report');
+  const label=el('label','團隊學習月報');
+  const input=el('input');
+  input.type='month';
+  input.value=new Intl.DateTimeFormat('sv-SE',{year:'numeric',month:'2-digit',timeZone:'Asia/Taipei'}).format(new Date());
+  input.setAttribute('aria-label','團隊月報月份');
+  const button=el('button','查看月報','secondary-button');
+  button.type='button';
+  const result=el('div');
+  result.setAttribute('aria-live','polite');
+  label.append(input);
+  section.append(label,button,result);
+  list.append(section);
+  let revision=0;
+  input.oninput=()=>{revision++;result.replaceChildren();button.disabled=false};
+  button.onclick=async()=>{
+   const month=input.value,id=owner,stamp=generation,seq=++revision;
+   const valid=()=>unchanged(id,stamp)&&seq===revision&&section.isConnected&&
+     getContext().role==='student'&&input.value===month;
+   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){result.textContent='請選擇月份';return}
+   if(!valid())return;
+   result.textContent='正在載入月報…';button.disabled=true;
+   try{
+    const rows=await rpc('my_team_learning_report',{p_month:month+'-01'});
+    if(!valid())return;
+    if(!Array.isArray(rows))throw Error();
+    if(!rows.length){result.textContent='這個月尚無可查看的已完成團隊課程。';return}
+    const total=rows.reduce((n,r)=>n+Number(r.completed),0);
+    result.replaceChildren(el('p','完成 '+total+' 堂 · 依台灣時間統計','report-count'));
+    for(const row of rows)addItem(result,row.project_name+' · '+row.subject,
+      row.completed+' 堂 · 課表時長 '+row.minutes+' 分鐘');
+   }catch{if(valid())result.textContent='月報暫時無法讀取，請稍後再試。'}
+   finally{if(valid())button.disabled=false}
+  };
+ }
  function render(){
   const ctx=getContext(),signed=current()&&owner===getUser()?.id;
   const account=$('v5-student-auth-card'),admin=$('v5-student-auth-admin-card');
@@ -154,6 +190,7 @@ export function createV5TeamStudentAuthUI({
   const today=$('v5-team-student-today-list');
   const calendar=$('v5-team-student-calendar-list');
   for(const target of [list,today,calendar])target.replaceChildren();
+  if(studentMode&&ctx.view==='student-learning')mountTeamReport(list);
   for(const lesson of lessons){
    const header=lesson.subject+' · '+lesson.project_name;
    const detail=dateLabel(lesson.lesson_start)+' 至 '+dateLabel(lesson.lesson_end)+

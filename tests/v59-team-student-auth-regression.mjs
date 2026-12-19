@@ -74,6 +74,7 @@ test('RAP-49 UI module compiles and only renders minimal student lesson data',as
  function create(tag){
   const node={tag,children:[],dataset:{},value:'',disabled:false,textContent:'',className:'',
    classList:{add(){},toggle(){}},
+   setAttribute(name,value){this[name]=String(value)},
    append(...items){this.children.push(...items)},
    replaceChildren(){this.children=[]}
   };

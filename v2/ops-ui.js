@@ -69,7 +69,7 @@ export function reviewGrant(w,p,n){
  const days=Number($('duration').value);
  return confirm([w.workspace_name+' · '+short(w.workspace_id),plan(w.plan)+' → '+plan(p),
  '學生名額 '+w.student_limit+' → '+({free:3,pro:20,team:100}[p]+n),
- '生效時間 立即 · 收費 NT$0',days?days+' 天後還原 '+plan(w.expires?w.prior:w.plan):'永久有效',
+ '生效時間 立即 · 收費 NT$0','管理員授權期間不寄平台催繳信，不會自動扣款。',days?days+' 天後還原 '+plan(w.expires?w.prior:w.plan):'永久有效',
  '授權原因 '+$('grant-reason').value,'確認套用此授權？'].join('\n'));
 }
 export function spaceRows(list){

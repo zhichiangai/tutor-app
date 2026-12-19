@@ -65,7 +65,10 @@ async function privilegedRpc(fetchImpl,cfg,name,payload){
  return response.data;
 }
 function decodeBody(body){
- if(body&&typeof body==='object'&&!Array.isArray(body))return body;
+ if(body&&typeof body==='object'&&!Array.isArray(body)){
+  try{body=JSON.stringify(body)}catch{return null}
+ }
+ if(typeof body!=='string'||Buffer.byteLength(body)>16000)return null;
  if(typeof body==='string'&&body.length<=16000){
   try{
    const parsed=JSON.parse(body);
@@ -81,7 +84,7 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
   return send(res,405,{error:'method_not_allowed'});
  const ct=String(req.headers?.['content-type']||'').toLowerCase();
  if(req.method==='POST'){
-  if(!ct.startsWith('application/json'))return send(res,415,{error:'json_required'});
+  if(ct.split(';')[0].trim()!=='application/json')return send(res,415,{error:'json_required'});
   const origin=String(req.headers?.origin||'');
   const host=String(req.headers?.host||'').toLowerCase();
   if(origin!=='https://'+host)return send(res,403,{error:'origin_denied'});

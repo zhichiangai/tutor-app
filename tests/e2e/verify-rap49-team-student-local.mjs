@@ -101,6 +101,16 @@ assert.deepEqual(await rpc(D,'v5_my_team_student_invitations'),[]);
 const ownerLesson=async token=>(await rpc(token,'v5_my_team_student_lessons'))
  .map(l=>l.subject).sort();
 assert.deepEqual(await ownerLesson(D),['RAP12 Shared Math']);
+const monthReport=token=>rpc(token,'my_team_learning_report',{p_month:fixture.month+'-01'});
+for(const [token,subject] of [[D,'RAP12 Shared Math'],[E,'RAP12 Private Science'],[H,'RAP12 Foreign English']]){
+ const rows=await monthReport(token);
+ assert.equal(rows.length,1);
+ assert.deepEqual(Object.keys(rows[0]).sort(),['completed','minutes','project_name','subject']);
+ assert.equal(rows[0].subject,subject);
+ assert.equal(rows[0].completed,1);
+ assert.equal(rows[0].minutes,90);
+}
+assert.deepEqual(await monthReport(B),[]);
 assert.deepEqual(await ownerLesson(E),['RAP12 Private Science']);
 assert.deepEqual(await ownerLesson(H),['RAP12 Foreign English']);
 // Combined #100/#97 check, only on the seeded disposable student.
@@ -116,6 +126,7 @@ function setArchived(flag){
 }
 setArchived(true);
 try{
+ assert.deepEqual(await monthReport(D),[]);
  assert.deepEqual(await ownerLesson(D),[]);
  assert.deepEqual(await rpc(D,'v5_my_team_student_links'),[]);
  assert.deepEqual(await ownerLesson(E),['RAP12 Private Science']);
@@ -159,6 +170,7 @@ await denied(F,'v5_revoke_team_student_link',{p_link_id:dLink.id});
 await denied(B,'v5_revoke_team_student_link',{p_link_id:dLink.id});
 await rpc(A,'v5_revoke_team_student_link',{p_link_id:dLink.id});
 // Reuse D's original still-valid JWT: backend authorization ends immediately.
+assert.deepEqual(await monthReport(D),[]);
 assert.deepEqual(await ownerLesson(D),[]);
 assert.deepEqual(await rpc(D,'v5_my_team_student_links'),[]);
 assert.deepEqual(await ownerLesson(E),['RAP12 Private Science']);

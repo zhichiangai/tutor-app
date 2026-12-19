@@ -760,13 +760,15 @@
         <div><strong id="login-progress-title">正在為你準備課程</strong><p id="login-progress-copy">稍等一下，馬上就能看到你的安排。</p></div>
       </div>
       <button class="google-button" id="google-login" type="button"><span class="google-g" aria-hidden="true">G</span>使用 Google 帳號繼續</button>
+      <button type="button" class="text-link" id="find-teachers">先看看有哪些老師 →</button>
       <div class="login-divider" aria-hidden="true"><span>或使用 Email 登入</span></div>
       <form id="email-login-form" class="email-login-form" autocomplete="on">
         <label for="email-login-email">電子郵件<input id="email-login-email" name="email" type="email" autocomplete="username" inputmode="email" maxlength="254" required placeholder="輸入已建立的帳號 Email"></label>
         <label for="email-login-password">密碼<input id="email-login-password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="輸入密碼"></label>
         <button class="primary-button" id="email-login-submit" type="submit">使用 Email 登入</button>
         <p id="email-login-error" class="email-login-error" role="alert" hidden></p>
-        <p class="email-login-hint">目前僅供已有帳號登入；不開放直接註冊。若需要建立帳號，請聯絡管理員。</p>
+        <p class="email-login-hint" id="email-login-hint">請使用已有的帳號登入。若收到邀請，請用受邀信箱。</p>
+        <button type="button" id="email-mode" class="secondary-button" hidden>第一次使用？免費註冊</button>
       </form>
       <button class="secondary-button wide" id="login-retry" type="button" hidden>再試一次</button>
       <button class="secondary-button wide" id="login-preview-dismiss" type="button" hidden>查看無資料的預覽畫面</button>
@@ -814,6 +816,7 @@
  <p id="ops-hint" role="status"></p><button class="primary-button">送出問題</button></form>
 </dialog>
 <dialog id="connect-now" aria-label="師生連結"></dialog>
+<dialog id="teacher-pages" aria-label="教學品牌頁"></dialog>
 <dialog class="join-sheet" id="invite-share" aria-labelledby="invite-heading">
  <form method="dialog"><button class="secondary-button">關閉</button></form>
  <h2 id="invite-heading">分享課程邀請</h2><strong id="invite-recipient"></strong>

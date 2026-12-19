@@ -4,9 +4,21 @@ function send(res,status,text){
  res.setHeader('content-type','text/plain; charset=utf-8');return res.end(text);
 }
 function parseBody(body){
- if(body&&typeof body==='object'&&!Array.isArray(body))return body;
- if(typeof body==='string'&&body.length<16000)return Object.fromEntries(new URLSearchParams(body));
- return null;
+ if(typeof body==='string'&&Buffer.byteLength(body)>16000)return null;
+ const entries=typeof body==='string'?new URLSearchParams(body):
+  body&&typeof body==='object'&&!Array.isArray(body)?Object.entries(body):null;
+ if(!entries)return null;
+ const seen=new Set(),fields=Object.create(null);
+ let size=0;
+ for(const [key,value] of entries){
+  if(!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(key)||seen.has(key.toLowerCase())||
+    !(typeof value==='string'||Number.isSafeInteger(value)))return null;
+  size+=key.length+Buffer.byteLength(String(value));
+  if(size>16000||seen.size>=100)return null;
+  seen.add(key.toLowerCase());
+  fields[key]=value;
+ }
+ return fields;
 }
 function equalMac(a,b){
  if(typeof a!=='string'||typeof b!=='string'||!/^[A-F0-9]{64}$/i.test(a)||a.length!==b.length)return false;
@@ -42,7 +54,9 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
  const url=env.V4_PRODUCTION_SUPABASE_URL||'';
  if(!form||!key||!iv||!merchant||!serviceKey||!/^https:\/\/[a-z]{20}\.supabase\.co$/.test(url))
   return send(res,503,'0|ERROR');
- if(form.MerchantID!==merchant||!equalMac(form.CheckMacValue,ecpayMac(form,key,iv)))return send(res,400,'0|ERROR');
+ if(form.MerchantID!==merchant||!equalMac(form.CheckMacValue,ecpayMac(form,key,iv))||
+    String(form.SimulatePaid??'0')!=='0'||!/^\d+$/.test(form.TotalAmount)||
+    !/^\d+$/.test(form.RtnCode)||!form.TradeNo)return send(res,400,'0|ERROR');
  const amount=Number(form.TotalAmount),rtn=Number(form.RtnCode);
  if(!/^[A-Za-z0-9]{1,20}$/.test(String(form.MerchantTradeNo||''))||
   !Number.isSafeInteger(amount)||amount<1||!Number.isSafeInteger(rtn))
