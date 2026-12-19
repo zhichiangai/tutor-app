@@ -119,6 +119,9 @@ test('Team manager sees only their own student links and teachers cannot invite'
   await expect(a.locator('#v5-student-auth-admin-links')).toContainText('RAP12 Alpha Student');
   await expect(a.locator('#v5-student-auth-admin-links')).toContainText('RAP12 Private Student');
   await expect(a.locator('#v5-student-auth-admin-links')).not.toContainText('RAP12 Beta Student');
+  await a.locator('#v5-learning-student-name').fill('RAP49 New Student');
+  await a.locator('#v5-learning-student-form button[type="submit"]').click();
+  await expect(a.locator('#v5-student-auth-admin-select')).toContainText('RAP49 New Student');
   await login(teacher,'teacherA');
   await teacher.locator('[data-view="settings"]:visible').first().click();
   await teacher.locator('#workspace-mode-card .workspace-access summary').click();
