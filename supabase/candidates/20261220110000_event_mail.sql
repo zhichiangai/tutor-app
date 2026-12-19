@@ -28,6 +28,11 @@ select r.uid,r.email,i.kind,i.id::text ref from invites i join recipients r usin
 join public.students s on s.id=i.student_id and s.teacher_id=i.teacher_id and not s.is_archived
 where i.created_at>=greatest(r.events_since,now()-interval '48 hours')
 union all
+select r.uid,r.email,'request',q.id::text from tutor_private.valid_page_requests q
+join recipients r on r.uid=q.teacher
+join public.profiles p on p.id=q.teacher and 'teacher'=any(p.enabled_roles)
+where q.created>=r.events_since
+union all
 select r.uid,r.email,'turn',s.id::text||':'||extract(epoch from q.priority_until)::text
 from tutor_private.active_queue q join recipients r on r.uid=q.user_id
 join tutor_private.open_slots s on s.id=q.slot

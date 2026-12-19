@@ -28,6 +28,12 @@ test('寄件 API 預設停用，拒絕瀏覽器來源、未授權與指定收件
  assert.equal(await invoke(headers,{...claim,channel:'anything'}),400);
 });
 const invite='01234567-1234-1234-1234-0123456789ab';
+test('老師的申請提醒不包含申請人資料及邀請網址',()=>{
+ const {event,mails}=fixture('ok','request');
+ event();
+ assert.match(mails[0][1],/連結申請/);
+ assert.ok(!mails[0][2].includes(invite)&&!mails[0][2].includes('@'));
+});
 test('候補通知只提示回站確認，不會自動預約或附邀請編號',()=>{
  const {event,mails}=fixture('ok','turn');
  event();

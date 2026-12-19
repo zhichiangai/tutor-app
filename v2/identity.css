@@ -75,6 +75,8 @@ body[data-tone] .student-calendar-event,body[data-tone] .team-agenda-row{color:v
 #teacher-pages p{white-space:pre-wrap;line-height:1.65;font-size:.92rem}
 #teacher-pages button,#teacher-pages a{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 #teacher-pages form[hidden]{display:none}
+#teacher-pages article button{display:flex;width:100%;margin-top:12px;white-space:normal}
+#connect-now .slot-list strong{overflow-wrap:anywhere}
 #connect-now .slot-list article{border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:12px;overflow-wrap:anywhere;background:#f7faf8}
 #connect-now .slot-list p{margin:6px 0 12px}
 #connect-now .slot-list article button{margin:0}

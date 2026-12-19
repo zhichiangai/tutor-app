@@ -34,5 +34,30 @@ begin
  delete from public.guardian_invites where student_id=st;
  if public.event_qa_exchange('check',(job->>'attempt')::uuid) is not null then raise exception 'revoked';end if;
  if has_function_privilege('authenticated','public.event_qa_exchange(text,uuid)','execute') then raise exception 'permission';end if;
+ if has_function_privilege('anon','public.request_teacher(text,text)','execute') then raise exception 'anonymous request';end if;
+ insert into public.profiles(id,display_name,last_role,enabled_roles,roles_configured)
+ values(u,'QA','student',array['student','parent'],true);
+ insert into tutor_private.teacher_pages(owner_id,slug,title,subjects,bio,fees,contact,published)
+ values(t,'qa-page','QA','QA','QA','','',true);
+ insert into tutor_private.renew_qa values(t,t::text||'@local.invalid',now()+interval '1 hour',now());
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ k:=public.request_teacher('qa-page','student');
+ if public.request_teacher('qa-page','student')<>k or exists(select from public.page_inbox(true))
+  or (select count(*) from public.page_inbox(false) where address is null)<>1 then raise exception 'request isolation';end if;
+ begin perform public.review_page_request(k,st);raise exception 'self invite';exception when others then if sqlerrm<>'unavailable' then raise;end if;end;
+ if not exists(select from tutor_private.event_candidates where uid=t and kind='request' and ref=k::text) then raise exception 'missing alert';end if;
+ perform public.review_page_request(k,null);
+ if exists(select from tutor_private.event_candidates where kind='request' and ref=k::text) then raise exception 'stale alert';end if;
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ begin perform public.review_page_request(k,st);raise exception 'withdrawn invite';exception when no_data_found then null;end;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ k:=public.request_teacher('qa-page','parent');
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ if (select address from public.page_inbox(true)) is distinct from addr then raise exception 'inbox';end if;
+ inv:=public.review_page_request(k,st);
+ if not exists(select from public.guardian_invites where id=inv and email=addr)
+  or exists(select from public.student_guardians where student_id=st)
+  or exists(select from public.page_inbox(true)) then raise exception 'approval';end if;
+ if exists(select from tutor_private.event_candidates where kind='request' and ref=k::text) then raise exception 'handled alert';end if;
 end;$$;
 rollback;

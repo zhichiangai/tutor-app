@@ -1,4 +1,4 @@
-export async function teacherPages(client,edit=false,handle=null){
+export async function teacherPages(client,edit=false,handle=null,account={}){
  const root=document.querySelector('#teacher-pages');
  if(root.open)return;
  root.replaceChildren();
@@ -25,6 +25,29 @@ export async function teacherPages(client,edit=false,handle=null){
  const alive=()=>root.open&&root.contains(status);
  root.showModal();
  if(!edit){
+  const canAsk=['student','parent'].includes(account.role)&&account.email;
+  if(!canAsk)node('p','想加入課程？請先登入學生或家長身分，再從首頁「找老師」送出申請。');
+  const mine=node('div');
+  async function refreshMine(){
+   if(!canAsk||!account.valid())return;
+   const {data,error}=await client.rpc('page_inbox',{teaching:false});
+   if(!alive()||!account.valid())return;
+   mine.replaceChildren();
+   if(error||!Array.isArray(data)){node('p','暫時無法查詢已送出的申請。',mine);return}
+   for(const row of data){
+    const entry=node('article','',mine);
+    node('strong',row.title+' · '+(row.purpose==='parent'?'家長':'學生')+'申請中',entry);
+    node('p','老師發出邀請後，請回首頁確認。',entry);
+    button('撤回申請',async()=>{
+     if(!account.valid()||!confirm('確定撤回申請？已送出的邀請不受影響。'))return;
+     const result=await client.rpc('review_page_request',{rid:row.request_id,student:null});
+     if(!alive()||!account.valid())return;
+     status.textContent=result.error?'申請可能已處理，請回首頁查看。':'已撤回申請。';
+     await refreshMine();
+    },entry);
+   }
+  }
+  void refreshMine();
   const form=node('form'),search=node('input','',form);
   form.hidden=!!handle;search.type='search';search.maxLength=80;
   search.placeholder='搜尋科目或老師名稱';search.setAttribute('aria-label',search.placeholder);
@@ -43,10 +66,27 @@ export async function teacherPages(client,edit=false,handle=null){
     for(const row of data){
      const box=card(row,results);
      if(!handle)node('a','查看專屬頁面 →',box).href=url(row.slug);
+     if(canAsk){
+      const label=account.role==='student'?'學生':'家長';
+      const ask=button('以'+label+'身分申請連結',async()=>{
+       if(!account.valid()||!confirm('同意將登入信箱 '+account.email+' 提供給「'+row.title+'」處理申請？請先核對老師身分。申請有效七天，收到邀請後仍須本人確認。'))return;
+       ask.disabled=true;
+       try{
+        const result=await client.rpc('request_teacher',{handle:row.slug,purpose:account.role});
+        if(!alive()||!account.valid())return;
+        if(result.error)throw result.error;
+        ask.textContent='已送出，等待老師邀請';
+        await refreshMine();
+       }catch(error){
+        ask.disabled=false;
+        status.textContent=error?.message==='daily limit'?'今天已送出申請，請在 24 小時後再試。':'暫時無法申請，請確認信箱已驗證且老師仍公開頁面。';
+       }
+      },box);
+     }
     }
    }catch{if(alive()&&id===version)status.textContent='暫時無法搜尋，請稍後再試。'}
   };
-  if(handle)button('搜尋其他老師',()=>{root.close();teacherPages(client)});
+  if(handle)button('搜尋其他老師',()=>{root.close();teacherPages(client,false,null,account)});
   return form.onsubmit();
  }
  let current;
@@ -100,4 +140,50 @@ export async function teacherPages(client,edit=false,handle=null){
   }catch{note.textContent='連線中斷，請重新開啟確認。'}
   finally{form.inert=false;save.disabled=false}
  };
+}
+export async function connectionInbox(client,students,valid,refresh){
+ const root=document.querySelector('#connect-now');
+ if(root.open||!valid())return;
+ root.replaceChildren();root.setAttribute('aria-label','連結申請');
+ const add=(tag,label,parent=root)=>{
+  const el=document.createElement(tag);el.textContent=label;parent.append(el);return el;
+ };
+ const close=add('button','關閉');close.className='connect-close';close.onclick=()=>root.close();
+ add('h2','連結申請');
+ const status=add('p','讀取中…');status.setAttribute('role','status');
+ const alive=()=>valid()&&root.open&&root.contains(status);
+ root.showModal();
+ const {data,error}=await client.rpc('page_inbox',{teaching:true});
+ if(!alive())return;
+ if(error||!Array.isArray(data)){status.textContent='暫時無法取得申請。';return}
+ status.textContent=!data.length?'目前沒有待處理的申請。':students.length?
+  '請先向本人核對信箱與學生身分，確認後才發出邀請。':'請先回首頁新增學生，再回來邀請。';
+ const list=add('div','');list.className='slot-list';
+ for(const item of data){
+  const entry=add('article','',list);
+  const label=item.purpose==='parent'?'家長':'學生';
+  add('strong',label+' · '+item.address,entry);
+  const pick=add('select','',entry);pick.setAttribute('aria-label','選擇對應學生');
+  pick.add(new Option('請選擇對應學生',''));
+  for(const s of students)pick.add(new Option(s.name+(s.subject?' · '+s.subject:''),s.id));
+  const send=add('button','發出'+label+'邀請',entry);
+  send.disabled=true;pick.onchange=()=>{send.disabled=!pick.value};
+  const dismiss=add('button','略過這筆申請',entry);
+  const act=async student=>{
+   if(!alive()||entry.inert)return;
+   const text=student?'邀請 '+item.address+' 以'+label+'身分查看「'+student.name+'」的課程'+(item.purpose==='parent'?'與費用':'與回饋')+'？':'確認略過這筆申請？';
+   if(!confirm(text))return;
+   entry.inert=true;
+   try{
+    const result=await client.rpc('review_page_request',{rid:item.request_id,student:student?.id||null});
+    if(!alive())return;
+    if(result.error)throw result.error;
+    entry.remove();
+    status.textContent=student?'已發出站內邀請，等對方確認後才會連結。':'已略過。';
+    if(student)await refresh();
+   }catch{if(alive()){entry.inert=false;status.textContent='請重新開啟，確認申請是否有效、是否已邀請或已連結。'}}
+  };
+  send.onclick=()=>{const student=students.find(s=>s.id===pick.value);if(student)void act(student)};
+  dismiss.onclick=()=>act(null);
+ }
 }

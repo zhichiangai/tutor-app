@@ -55,6 +55,7 @@ function deliverTutorQA_(channel,scheduled=false){
   let subject,body;
   if(channel==='event'){
    const templates=new Map([['student','您有新的學生邀請'],['parent','您有新的家長邀請'],
+    ['request','您有新的連結申請，請到老師首頁核對'],
     ['turn','候補名額已釋出，請到預約時段確認期限'],['change','課表有更新'],['hour','課程將於一小時內開始'],['day','明天有課程'],['month','上個月的學習月報已可查看']]);
    if(!templates.has(item.kind))return;
    subject='【測試】好好上課｜'+templates.get(item.kind);

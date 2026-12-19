@@ -367,7 +367,9 @@ async function launchPages(edit=false,handle=null){
   const {teacherPages}=await import("./teacher-pages.js");
   const db=await ensureClient();
   if(uid!==activeUser?.id||edit&&(!uid||state.role!=="teacher"))return;
-  await teacherPages(db,edit,handle);
+  const role=state.role;
+  await teacherPages(db,edit,handle,{role:uid?role:null,email:activeUser?.email,
+   valid:()=>uid===activeUser?.id&&role===state.role&&authPhase==="ready"});
  }catch{toast("暫時無法開啟老師介紹")}
 }
 async function openPasses(){
@@ -404,6 +406,16 @@ function journeyActions(){
    if(visibleStudents().length)add("邀請學生或家長",()=>openConnection());
    add("開放預約時段",openTimeSlots);
    add("教學品牌頁",()=>launchPages(true));
+   add("連結申請",async()=>{
+    const uid=activeUser?.id,stamp=authDataGeneration;
+    const valid=()=>uid&&uid===activeUser?.id&&state.role==="teacher"&&authPhase==="ready"&&stamp===authDataGeneration;
+    try{
+     const {connectionInbox}=await import("./teacher-pages.js");
+     if(valid())await connectionInbox(client,visibleStudents().filter(s=>!s.is_archived),valid,async()=>{
+      await refreshLive();if(valid())render();
+     });
+    }catch{if(valid())toast("暫時無法讀取申請")}
+   });
    add("教室與簽到",()=>openClassroom());
    if(visibleStudents().length)add("課程套票",openPasses);
   }

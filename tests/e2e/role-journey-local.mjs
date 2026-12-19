@@ -158,6 +158,38 @@ try{
   await directory.locator('form button').click();
   await expect(directory).toContainText(mode==='listed'?'QA 教學室':'目前沒有符合');
   assert.ok(await directory.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  if(mode==='listed'){
+   for(const role of ['parent','student']){
+    const applicant=await browser.newPage({viewport:{width:320,height:780}});
+    applicant.setDefaultTimeout(8000);
+    applicant.on('dialog',d=>d.accept());
+    await applicant.goto(fixture.baseUrl+'/v2/index.html');
+    await signIn(applicant,accounts[role]);
+    await applicant.locator('#journey-actions').getByText('找老師').click();
+    const cards=applicant.locator('#teacher-pages');
+    await cards.getByRole('button',{name:/身分申請連結/}).click();
+    await expect(cards).toContainText('申請中');
+    assert.ok(await cards.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(role==='parent'){
+     await cards.getByText('撤回申請').click();
+     await expect(cards).toContainText('已撤回申請');
+    }
+    await applicant.close();
+   }
+   await editor.locator('.page-close').click();
+   await teacher.locator('#journey-actions').getByText('連結申請').click();
+   const inbox=teacher.locator('#connect-now');
+   await expect(inbox.locator('article')).toHaveCount(1);
+   await expect(inbox).toContainText(accounts.student.email);
+   await expect(inbox).not.toContainText(accounts.parent.email);
+   await expect(inbox.getByText('發出學生邀請')).toBeDisabled();
+   await inbox.locator('select').selectOption({index:1});
+   await inbox.getByText('發出學生邀請').click();
+   await expect(inbox).toContainText('已發出站內邀請');
+   await inbox.locator('.connect-close').click();
+   await teacher.locator('#journey-actions').getByText('教學品牌頁').click();
+   console.log('directory to request, withdrawal and teacher approval PASS');
+  }
  }
  await visitor.close();await editor.locator('.page-close').click();
  console.log('teacher draft, link, search and unpublish PASS');
