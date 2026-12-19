@@ -548,11 +548,29 @@ function openConnection(){
  }else{
   const pick=el("select","");pick.setAttribute("aria-label","選擇學生");pick.add(new Option("請選擇學生",""));
   for(const s of visibleStudents())pick.add(new Option(s.name+(s.subject?" · "+s.subject:""),s.id));
-  el("p","學生本人可貼上登入信箱或整段邀請訊息。邀請家長請使用下方的家長連結。");
+  const targets=el("div","");targets.className="invite-targets";
+  targets.setAttribute("role","group");targets.setAttribute("aria-label","邀請對象");
+  const hint=el("p","");
   const input=el("input","");input.placeholder="貼上學生信箱或訊息";input.type="text";input.maxLength=500;
   input.setAttribute("aria-label","學生信箱或訊息");
   const note=el("p","");note.setAttribute("role","status");
   const send=el("button","建立站內邀請");
+  send.className="invite-primary";
+  let parent=false;
+  const targetButtons=["邀請學生","邀請家長"].map((label,i)=>{
+   const b=document.createElement("button");b.type="button";b.textContent=label;
+   b.onclick=()=>{if(parent!==!!i){parent=!!i;input.value="";updateTarget();input.focus()}};
+   targets.append(b);return b;
+  });
+  function updateTarget(){
+   targetButtons.forEach((b,i)=>b.setAttribute("aria-pressed",String(parent===!!i)));
+   hint.textContent=parent?"家長接受後可查看這位學生的課程與付款。請確認家長身分及登入信箱。":"學生接受後可查看自己的課程與學習紀錄，不會看到付款資料。";
+   input.placeholder=parent?"貼上家長登入信箱":"貼上學生信箱或訊息";
+   input.setAttribute("aria-label",parent?"家長登入信箱":"學生信箱或訊息");
+   send.textContent=parent?"建立家長邀請":"建立站內邀請";
+   note.textContent="";
+  }
+  updateTarget();
   send.onclick=async()=>{
    if(activeUser?.id!==owner||state.role!=="teacher"||!myWorkspace())return;
    const student=visibleStudents().find(s=>s.id===pick.value);
@@ -560,24 +578,28 @@ function openConnection(){
    const emails=input.value.match(/[^\s<>，。]+@[^\s<>，。]+/g)||[];
    const check=document.createElement("input");check.type="email";check.value=emails[0]||"";
    const email=check.value.toLowerCase();
-   if(emails.length!==1||!check.validity.valid||email===activeUser.email?.toLowerCase()){note.textContent="請提供一個學生本人的登入信箱";return}
-   const previous=teacherStudentAccountRows(student.id).find(x=>x.email.toLowerCase()===email);
+   const role=parent?"parent":"student";
+   if(emails.length!==1||!check.validity.valid||email===activeUser.email?.toLowerCase()){
+    note.textContent=parent?"請提供一個家長本人的登入信箱":"請提供一個學生本人的登入信箱";return}
+   const previous=(parent?teacherGuardianAccountRows(student.id):teacherStudentAccountRows(student.id)).find(x=>x.email.toLowerCase()===email);
    if(previous){
+    if(parent&&!previous.connected){d.close();deliverInvite(role,previous);return}
     if(!previous.connected&&!previous.unresolved&&previous.currentId){
      d.close();deliverInvite("student",state.studentInvites.find(x=>x.id===previous.currentId));return;
     }
     note.textContent="這個帳號已邀請或已連結";return;
    }
-   if(!confirm("邀請 "+email+" 查看「"+student.name+"」的課程與學習紀錄？"))return;
-   send.disabled=true;
-   const ok=await persist(async()=>assertResult(await client.from("student_invites").insert({teacher_id:owner,student_id:student.id,email})));
+   if(!confirm("邀請"+(parent?"家長":"學生")+" "+email+" 查看「"+student.name+"」的"+(parent?"課程與付款":"課程與學習紀錄")+"？"))return;
+   const controls=[send,pick,input,...targetButtons];
+   controls.forEach(b=>b.disabled=true);
+   const ok=await persist(async()=>assertResult(await client.from(parent?"guardian_invites":"student_invites").insert({teacher_id:owner,student_id:student.id,email})));
    if(owner!==activeUser?.id||!d.open)return;
-   if(ok){d.close();deliverInvite("student",state.studentInvites.find(i=>i.student_id===student.id&&i.email===email))}
-   send.disabled=!!ok;note.textContent=ok?"已建立站內邀請。請學生登入後在首頁查看課程邀請。":"建立失敗，請確認連線後重試";
+   if(ok){d.close();deliverInvite(role,(parent?state.invites:state.studentInvites).find(i=>i.student_id===student.id&&i.email===email))}
+   else{controls.forEach(b=>b.disabled=false);note.textContent="建立失敗，請確認連線後重試"}
   };
-  el("button","管理連結與邀請家長").onclick=()=>{
+  el("button","管理既有連結").onclick=()=>{
    if(!pick.value){note.textContent="請先選擇學生";return}
-   d.close();setView("students");openStudentManager(pick.value);const field=$("#managed-guardian-email");field.closest("details").open=true;field.focus();
+   d.close();setView("students");openStudentManager(pick.value);const field=$(parent?"#managed-guardian-email":"#managed-student-email");field.closest("details").open=true;field.focus();
   };
  }
  d.onclose=()=>{if(!d.open)d.replaceChildren()};
@@ -1162,7 +1184,7 @@ async function ensureMyProfile(){
  }
 }
 async function saveMyWorkspace(rename=false){
- if(state.mode!=="live"||!activeUser||state.role!=="teacher"){toast("請先使用 Google 帳號登入老師身分");return}
+ if(state.mode!=="live"||!activeUser||state.role!=="teacher"){toast("請先以老師身分登入");return}
  const ws=myWorkspace();
  if((rename&&!ws)||(!rename&&ws))return;
  const name=$("#workspace-name").value.trim();
@@ -1934,7 +1956,7 @@ function syncRecurringWeekdays(dateId,groupId,hintId,dateChanged=false){
 }
 
 function openSharedCourseForm(action,id=null){
- if(!["parent","student"].includes(state.role)||state.mode!=="live"){toast("請先使用受邀 Google 帳號登入");return}
+ if(!["parent","student"].includes(state.role)||state.mode!=="live"){toast("請先以受邀信箱登入");return}
  const st=sharedCourseStudents();
  if(!st.length){toast("尚未連結任何學生課程");return}
  const rule=action==="edit-schedule"?sharedCourseRules().find(r=>r.id===id):null;
@@ -2235,7 +2257,7 @@ function renderStudentInvitesForTeacher(){
  const links=state.studentLinks.filter(l=>state.mode==="demo"||l.teacher_id===activeUser?.id);
  $("#student-invite-teacher-content").innerHTML=st.length?
  '<form id="student-invite-form" class="invite-form"><label>學生<select id="student-invite-student">'+st.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("")+'</select></label>'+
- '<label>學生自己的 Google Email<input type="email" id="student-invite-email" required maxlength="254" placeholder="student@gmail.com"></label><button type="submit" class="primary-button">邀請學生</button></form>'+
+ '<label>學生自己的登入信箱<input type="email" id="student-invite-email" required maxlength="254" placeholder="student@gmail.com"></label><button type="submit" class="primary-button">邀請學生</button></form>'+
  (inv.length?'<div class="guardian-management-list">'+inv.map(i=>{
  const name=st.find(x=>x.id===i.student_id)?.name||"學生",linked=links.some(l=>l.student_id===i.student_id&&l.teacher_id===i.teacher_id);
  return '<div class="guardian-management-row"><div class="guardian-management-info"><strong>'+esc(name)+'</strong><small>'+esc(i.email)+'</small><span class="pill '+(linked?"paid":"pending")+'">'+(linked?"已連結":"等待接受")+'</span></div>'+
@@ -2255,7 +2277,7 @@ async function saveStudentInvite(ev){
    state.studentInvites.push({id:uid(),teacher_id,student_id,email});
   }else assertResult(await client.from("student_invites").insert({teacher_id,student_id,email}));
  });
- if(ok){$("#student-invite-email").value="";toast("已邀請學生，請對方以這個 Google Email 登入")}
+ if(ok){$("#student-invite-email").value="";toast("已邀請學生，請對方用受邀信箱登入")}
 }
 async function acceptStudentInvite(id){
  const inv=state.studentInvites.find(x=>x.id===id);
@@ -2364,7 +2386,7 @@ function managedAccountList(studentId){
   return '<div class="student-account-row"><div><strong>'+esc(item.email)+'</strong>'+
    accountStatusMarkup(stateLabel,item.connected)+'<small>'+esc(item.unresolved?"請確認登入帳號與原邀請紀錄。":info)+'</small></div>'+
    (!item.connected&&item.currentId?'<button class="secondary-button" type="button" data-resend="student" data-invitation="'+esc(item.currentId)+'">分享邀請</button>':'')+button+'</div>';
- }).join("")+'</div>':'<div class="student-account-empty">尚未邀請學生登入。請輸入學生自己的 Google Email。</div>';
+ }).join("")+'</div>':'<div class="student-account-empty">尚未邀請學生登入。請輸入學生自己的登入信箱。</div>';
 }
 function managedGuardianList(studentId){
  const rows=teacherGuardianAccountRows(studentId);
@@ -2501,7 +2523,7 @@ async function submitManagedStudentInvite(ev){
   if(state.mode==="demo")state.studentInvites.push({id:uid(),teacher_id:teacherId,student_id:studentId,email});
   else assertResult(await client.from("student_invites").insert({teacher_id:teacherId,student_id:studentId,email}));
  });
- if(ok){if(typeof deliverInvite==="function")deliverInvite("student",state.studentInvites.find(i=>i.student_id===studentId&&i.email===email));$("#managed-student-email").value="";toast("已建立學生邀請，請對方使用這個 Google 帳號接受。")}
+ if(ok){if(typeof deliverInvite==="function")deliverInvite("student",state.studentInvites.find(i=>i.student_id===studentId&&i.email===email));$("#managed-student-email").value="";toast("已建立學生邀請，請對方以受邀信箱登入並接受。")}
 }
 async function submitManagedGuardianInvite(ev){
  ev.preventDefault();
@@ -2514,7 +2536,7 @@ async function submitManagedGuardianInvite(ev){
   if(state.mode==="demo")state.invites.push({id:uid(),student_id:studentId,teacher_id:activeUser.id,email});
   else assertResult(await client.from("guardian_invites").insert({student_id:studentId,teacher_id:activeUser.id,email}));
  });
- if(ok){if(typeof deliverInvite==="function")deliverInvite("parent",state.invites.find(i=>i.student_id===studentId&&i.email===email));$("#managed-guardian-email").value="";toast("已建立家長邀請，請家長使用這個 Google 帳號接受。")}
+ if(ok){if(typeof deliverInvite==="function")deliverInvite("parent",state.invites.find(i=>i.student_id===studentId&&i.email===email));$("#managed-guardian-email").value="";toast("已建立家長邀請，請家長以受邀信箱登入並接受。")}
 }
 async function revokeManagedStudentAccount(studentId,email){
  if(state.role!=="teacher"||!activeUser)return;
@@ -2598,7 +2620,7 @@ function renderStudents(){
    (connected?'<button type="button" class="secondary-button" data-action="revoke-invite" data-id="'+esc(i.id)+'">解除連結</button>':
    '<button type="button" class="secondary-button" data-action="edit-invite" data-id="'+esc(i.id)+'">修改 Email</button><button type="button" class="secondary-button" data-action="revoke-invite" data-id="'+esc(i.id)+'">撤銷邀請</button>')+'</div></div>';
  }).join("");
- $("#invite-content").innerHTML=st.length?'<form class="invite-form" id="invite-form"><label>選擇學生<select id="invite-student">'+st.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join("")+'</select></label><label>家長的 Google Email<input id="invite-email" type="email" required maxlength="254" placeholder="parent@gmail.com" autocomplete="email"></label><button type="submit" class="primary-button">建立邀請</button></form><div class="guardian-management-list">'+(items||'<div class="empty">尚未建立邀請。</div>')+'</div>':'<div class="empty">新增學生後，就可以邀請家長共同查看課程。</div>';
+ $("#invite-content").innerHTML=st.length?'<form class="invite-form" id="invite-form"><label>選擇學生<select id="invite-student">'+st.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join("")+'</select></label><label>家長的登入信箱<input id="invite-email" type="email" required maxlength="254" placeholder="parent@gmail.com" autocomplete="email"></label><button type="submit" class="primary-button">建立邀請</button></form><div class="guardian-management-list">'+(items||'<div class="empty">尚未建立邀請。</div>')+'</div>':'<div class="empty">新增學生後，就可以邀請家長共同查看課程。</div>';
 }
 function acceptedInvite(inviteId){
  return state.guardians.some(g=>g.invite_id===inviteId&&(state.mode==="demo"||g.teacher_id===activeUser?.id));

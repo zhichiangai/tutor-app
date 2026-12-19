@@ -57,13 +57,13 @@ export function createV4AccountContacts({getClient,getUser,getRole,notify}){
    root.innerHTML=
      '<p class="section-sub">可以先跟'+title+'建立聯絡人關係，不必建立學生帳號，也不必先指定孩子。</p>'+
      '<form id="v4-account-contact-form" class="v4-form">'+
-       '<label>對方的 Google Email<input name="email" type="email" maxlength="254" autocomplete="off" placeholder="example@gmail.com" required></label>'+
+       '<label>對方的登入信箱<input name="email" type="email" maxlength="254" autocomplete="off" placeholder="example@gmail.com" required></label>'+
        '<button class="primary-button" type="submit"'+((busy||!enabled)?' disabled':'')+'>邀請'+title+'連結</button>'+
      '</form>'+
      '<p class="section-sub">聯絡人連結只代表雙方同意保持聯繫，<strong>不會自動開放任何課程、學生或帳務。</strong>待處理狀態不代表對方已有帳號；到期後可以重新邀請。</p>'+
      (role==="teacher"&&displayed.some(r=>r.my_role==="parent")?'<p class="section-sub">你也有家長身分的聯絡人。接受邀請不必切換模式；需要使用家長頁面時，可到「設定 → 角色與帳號」啟用家長模式。</p>':'')+
      (notice?'<p class="v4-error" role="status">'+escapeContact(notice)+'</p>':'')+
-     '<h3>我的邀請</h3>'+(enabled?(invitations||'<p class="section-sub">目前沒有寄出的邀請。</p>'):'')+
+     '<h3>聯絡人邀請</h3>'+(enabled?(invitations||'<p class="section-sub">目前沒有寄出的聯絡人邀請。學生與家長的課程連結請到學生管理查看。</p>'):'')+
      '<h3>我的聯絡人</h3>'+
      (enabled?(connections||'<p class="section-sub">還沒有聯絡人，可以先透過 Email 邀請。</p>'):
        '<p class="section-sub">聯絡人功能尚待本機 Supabase Migration 與測試環境啟用。</p>');

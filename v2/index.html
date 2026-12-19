@@ -163,8 +163,8 @@
             </div>
             <div class="student-manager-list" id="teacher-student-list" aria-live="polite"></div>
           </section>
-          <article class="card hidden" id="parent-learning-card"><div class="section-row"><div><h2>孩子的學習紀錄</h2><p class="section-sub">依科目查看老師記錄的專注度、學生心情與課後回饋</p></div></div><div id="parent-learning"></div></article><div class="student-grid" id="student-grid"></div><article class="card" id="student-invite-teacher-card"><div class="section-row"><div><h2>邀請學生自己查看課程</h2><p class="section-sub">學生須以受邀 Google Email 登入；僅能查看自己的課程、科目與回饋，不能操作帳務</p></div></div><div id="student-invite-teacher-content"></div></article>
-          <article class="card invite-card" id="guardian-invite-card"><div class="section-row"><div><h2 id="invite-title">邀請家長加入</h2><p class="section-sub" id="invite-description">使用家長的 Google 帳號 Email 連結課程資料</p></div></div><div id="invite-content"></div></article>
+          <article class="card hidden" id="parent-learning-card"><div class="section-row"><div><h2>孩子的學習紀錄</h2><p class="section-sub">依科目查看老師記錄的專注度、學生心情與課後回饋</p></div></div><div id="parent-learning"></div></article><div class="student-grid" id="student-grid"></div><article class="card" id="student-invite-teacher-card"><div class="section-row"><div><h2>邀請學生自己查看課程</h2><p class="section-sub">學生須以受邀信箱登入；僅能查看自己的課程、科目與回饋，不能操作帳務</p></div></div><div id="student-invite-teacher-content"></div></article>
+          <article class="card invite-card" id="guardian-invite-card"><div class="section-row"><div><h2 id="invite-title">邀請家長加入</h2><p class="section-sub" id="invite-description">請使用家長的登入信箱連結課程資料</p></div></div><div id="invite-content"></div></article>
           <article class="card v4-connection-card hidden" id="v4-connection-card"><div class="section-row"><div><h2 id="v4-connections-title">課程連結與邀請</h2><p class="section-sub">老師、家長都可以提出連結。雙方確認後，才會開放指定學生的課程。</p></div></div><p class="section-sub">V4 Beta · 郵件通知尚未啟用；請使用站內邀請與分享連結</p><div id="v4-connection-content" aria-live="polite"></div><div id="v4-share-result" class="v4-share-result" aria-live="polite"></div></article>
           <article class="card v4-connection-card hidden" id="v4-account-contact-card"><div class="section-row"><div><h2>我的聯絡人</h2><p class="section-sub">先連結老師或家長，之後再決定是否共享學生課程。</p></div></div><div id="v4-account-contact-content" aria-live="polite"></div></article>
         </section>
@@ -686,10 +686,10 @@
       <details class="student-management-section student-account-disclosure" id="managed-student-disclosure">
         <summary>學生登入帳號 · 查看邀請與連結</summary>
         <p class="section-sub">此區包含邀請、撤銷邀請與解除連結；一般學生資料不受影響。</p>
-        <p class="section-sub">學生接受邀請後，就能用自己的 Google 帳號查看課程與學習紀錄，不會看到付款資料。</p>
+        <p class="section-sub">學生接受邀請後，就能用自己的帳號查看課程與學習紀錄，不會看到付款資料。</p>
         <div id="managed-student-accounts"></div>
         <form id="managed-student-invite-form" class="student-management-invite-form">
-          <label>學生 Google Email<input id="managed-student-email" type="email" maxlength="254" autocomplete="off" placeholder="student@gmail.com" required></label>
+          <label>學生登入信箱<input id="managed-student-email" type="email" maxlength="254" autocomplete="off" placeholder="student@gmail.com" required></label>
           <button type="submit" class="secondary-button">邀請學生</button>
         </form>
       </details>
@@ -699,7 +699,7 @@
         <p class="section-sub">可以邀請多位家長；已連結的家長可查看這位孩子的課程與付款。</p>
         <div id="managed-guardian-accounts"></div>
         <form id="managed-guardian-invite-form" class="student-management-invite-form">
-          <label>家長 Google Email<input id="managed-guardian-email" type="email" maxlength="254" autocomplete="off" placeholder="parent@gmail.com" required></label>
+          <label>家長登入信箱<input id="managed-guardian-email" type="email" maxlength="254" autocomplete="off" placeholder="parent@gmail.com" required></label>
           <button type="submit" class="secondary-button">邀請家長</button>
         </form>
       </details>
@@ -717,7 +717,7 @@
   <dialog class="modal schedule-sheet" id="invite-edit-modal">
     <form class="modal-inner" id="invite-edit-form">
       <div class="modal-head"><div><p class="eyebrow">INVITATION</p><h2>修改家長邀請</h2><p id="invite-edit-student" class="modal-description"></p></div><button type="button" class="close-modal" data-close="invite-edit-modal" aria-label="關閉">×</button></div>
-      <label>新的家長 Google Email<input id="invite-edit-email" type="email" maxlength="254" required autocomplete="email"></label>
+      <label>新的家長登入信箱<input id="invite-edit-email" type="email" maxlength="254" required autocomplete="email"></label>
       <p class="helper-note">只能修改尚未接受的邀請。修改後，原 Email 將不能再接受此邀請。</p>
       <div class="form-actions"><button class="secondary-button" type="button" data-close="invite-edit-modal">取消</button><button class="primary-button" type="submit">儲存邀請</button></div>
     </form>
