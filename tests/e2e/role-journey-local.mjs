@@ -328,4 +328,24 @@ try{
  await expect(dialog).toContainText('已更新');
  assert.equal(deleted,1);
  console.log('calendar filtered parent, dismiss, conditional removal (mock Google) PASS');
+ const ops=await browser.newPage({viewport:{width:360,height:820}});
+ ops.setDefaultTimeout(7000);
+ await ops.route('**/api/center-health',r=>r.fulfill({body:'ready'}));
+ await ops.route('**/v5-admin.html',r=>r.fulfill({contentType:'text/html',
+  body:readFileSync('v2/v5-admin.html','utf8').replace(/<script[^>]*>[\s\S]*?<\/script>/g,'')}));
+ await ops.goto(fixture.baseUrl+'/v2/v5-admin.html#health');
+ await ops.evaluate(async()=>{
+  const {renderOps,route}=await import('/v2/ops-ui.js');
+  document.getElementById('console').classList.remove('hidden');
+  window.onhashchange=()=>route(true);
+  renderOps({checked_at:new Date().toISOString(),workspaces:[],accounts:[],backups:[],
+   health:{expectedTables:99,review:2,lateGrants:1,pendingCancel:0,scheduled:2,late:1}});
+ });
+ const view=ops.locator('#view');
+ await expect(view).toContainText('2 筆 · 先核對寄件備份');
+ await expect(view).toContainText('1 筆待查，共 2 筆');
+ await view.locator('a[href="#backup"]').click();
+ await expect(view).toContainText('0 ／ 99 張');
+ await expect(view).toContainText('表數不符');
+ console.log('admin health and backup (mock counts) PASS');
 }finally{await browser.close()}

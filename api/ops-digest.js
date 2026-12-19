@@ -15,13 +15,13 @@ async function handle(req,res,env,request){
  if(req.method!=='POST'||req.headers.origin||typeof supplied!=='string'||
    Buffer.byteLength(supplied)!==key.length||!timingSafeEqual(Buffer.from(key),Buffer.from(supplied)))return end(403);
  try{
-  const r=await request(url+'/rest/v1/rpc/ops_three_day_digest',{
+  const r=await request(url+'/rest/v1/rpc/ops_report_summary',{
    method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
    headers:{apikey:service,authorization:'Bearer '+service,'content-type':'application/json'},body:'{}'
   });
   if(!r.ok)return end(503);
   const data=await r.json(),safe={};
-  for(const k of ['joined','completed','teachers','activePlans','support','review','savedTables','expectedTables']){
+  for(const k of ['joined','completed','teachers','activePlans','support','review','savedTables','expectedTables','allReview','lateGrants','lateChecks','pendingCancel']){
    if(!Number.isSafeInteger(data[k])||data[k]<0)return end(503);
    safe[k]=data[k];
   }

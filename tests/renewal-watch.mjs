@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import notify from '../api/ecpay-notify.js';
 import digest from '../api/ops-digest.js';
 const sample={fromDay:'2026-12-01',throughDay:'2026-12-03',joined:2,completed:8,teachers:3,
- activePlans:1,support:2,review:0,savedTables:85,expectedTables:88,backupFresh:true};
+ activePlans:1,support:2,review:0,savedTables:85,expectedTables:88,backupFresh:true,
+ allReview:3,lateGrants:1,lateChecks:2,pendingCancel:0};
 test('管理摘要只回傳白名單統計，未授權時不查詢',async()=>{
  const key='x'.repeat(48);
  const env={TUTOR_DIGEST_KEY:key,VERCEL_ENV:'production',V5_ADMIN_PRODUCTION_ENABLED:'true',
@@ -75,6 +76,7 @@ test('備份表數不符時獨立提示，不將查詢失敗當成零',()=>{
  vm.runInNewContext(fs.readFileSync('integrations/google-apps-script/v4-notifications/TutorWatch.gs','utf8'),ctx);
  const props={getProperty:()=> 'x'.repeat(48)};
  assert.match(ctx.tutorDigest_(props),/表數不符/);
+ assert.match(ctx.tutorDigest_(props),/寄件待查 3，逾期授權 1，待取消訂閱 0，測試排程待查 2/);
  ctx.UrlFetchApp.fetch=()=>{throw Error()};
  assert.match(ctx.tutorDigest_(props),/暫時無法讀取/);
 });

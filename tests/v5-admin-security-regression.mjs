@@ -23,12 +23,14 @@ function fakeResponse(){
   end(s){this.payload=JSON.parse(s);return this.payload}
  };
 }
-function makeFetch(uid=UID){
+function makeFetch(uid=UID,health){
  const calls=[];
  async function fake(url,init){
   calls.push({url,method:init.method,headers:init.headers,body:init.body});
   let status=200,data=null;
   if(url.endsWith('/auth/v1/user'))data={id:uid,is_anonymous:false};
+  else if(url.endsWith('/rpc/center_data'))data={scope:'live',workspaces:[]};
+  else if(url.endsWith('/rpc/ops_health_counts')&&health)data=health;
   else if(url.endsWith('/rest/v1/rpc/v5_admin_snapshot'))
    data=[{workspace_id:WS,plan:'free',student_used:2,qa_deleted_eligible:1}];
   else if(url.endsWith('/rest/v1/rpc/v5_admin_release_qa_seats'))data=1;
@@ -42,8 +44,8 @@ function makeFetch(uid=UID){
  return {fake,calls};
 }
 async function call({method='GET',uid=UID,body=null,env=ENV,host=HOST,origin='https://'+host,url='',
- token='synthetic.jwt.test',contentType='application/json'}={}){
- const f=makeFetch(uid),res=fakeResponse();
+ token='synthetic.jwt.test',contentType='application/json',health}={}){
+ const f=makeFetch(uid,health),res=fakeResponse();
  const req={method,headers:{
   host,origin,
   authorization:token?'Bearer '+token:'',
@@ -52,6 +54,17 @@ async function call({method='GET',uid=UID,body=null,env=ENV,host=HOST,origin='ht
  await handle(req,res,{env,fetchImpl:f.fake});
  return {status:res.statusCode,payload:res.payload,calls:f.calls,headers:res.headers};
 }
+test('管理中心維護統計僅回傳數字，查詢故障時保留原有頁面',async()=>{
+ const url='/api/v5-admin?center=live';
+ const valid={expectedTables:99,review:2,lateGrants:0,scheduled:1,late:0,pendingCancel:1};
+ const r=await call({url,health:{...valid,extra:'discard'}});
+ assert.equal(r.status,200);assert.deepEqual(r.payload.health,valid);
+ for(const health of [undefined,{...valid,late:2},{...valid,review:'0'}]){
+  const x=await call({url,health});assert.equal(x.status,200);assert.equal(x.payload.health,null);
+ }
+ const denied=await call({url,uid:OTHER,health:valid});
+ assert.equal(denied.status,403);assert.equal(denied.calls.length,1);
+});
 test('admin is disabled on Production unless explicitly enabled, without touching Auth',async()=>{
  for(const env of [{...ENV,VERCEL_ENV:'production'},
   {...ENV,V5_ADMIN_PREVIEW_ENABLED:'false'},

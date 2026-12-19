@@ -8,12 +8,13 @@ function tutorDigest_(props){
     });
     if(r.getResponseCode()!==200)throw Error();
     const d=JSON.parse(r.getContentText());
-    if(!['joined','completed','teachers','activePlans','support','review','savedTables','expectedTables'].every(k=>Number.isSafeInteger(d[k])&&d[k]>=0)
+    if(!['joined','completed','teachers','activePlans','support','review','savedTables','expectedTables','allReview','lateGrants','lateChecks','pendingCancel'].every(k=>Number.isSafeInteger(d[k])&&d[k]>=0)
       ||![d.fromDay,d.throughDay].every(v=>/^\d{4}-\d\d-\d\d$/.test(v))||typeof d.backupFresh!=='boolean')throw Error();
     return [
       d.fromDay+' 至 '+d.throughDay+'（台灣時間）',
       '新增帳號 '+d.joined+'，完成課程 '+d.completed+' 堂，授課老師 '+d.teachers+' 人。',
       '目前有效訂閱 '+d.activePlans+'，待回覆 '+d.support+'，待核對催繳通知 '+d.review+'。',
+      '全站維護（含測試）｜寄件待查 '+d.allReview+'，逾期授權 '+d.lateGrants+'，待取消訂閱 '+d.pendingCancel+'，測試排程待查 '+d.lateChecks+'。',
       '36 小時內有非空備份：'+(d.backupFresh?'是':'否'),
       '備份表數 '+d.savedTables+' ／ 現有表數 '+d.expectedTables+'。'+
       (d.savedTables===d.expectedTables?'仍須還原驗證。':'表數不符，請檢查。')
