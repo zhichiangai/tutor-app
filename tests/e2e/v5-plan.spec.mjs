@@ -36,7 +36,7 @@ const newStudent=(teacherId)=>({
  id:randomUUID(),teacher_id:teacherId,name:'V5 Synthetic Student',
  subject:'數學',hourly_rate:500
 });
-test('Free cumulative student quota, manual Pro/Team grants and teacher cap',async ()=>{
+test('Free active student quota, manual Pro/Team grants and teacher cap',async ()=>{
  const teacher=await login('teacher');
  const other=await login('stranger');
  const teacherId=f.actors.teacher.id;
@@ -52,7 +52,9 @@ test('Free cumulative student quota, manual Pro/Team grants and teacher cap',asy
  let plan=await getPlan();
  assert.equal(plan.status,200);
  assert.equal(plan.data.plan,'free');
- assert.equal(plan.data.student_limit,3);
+ const initialBillingFlag=plan.data.billing_enabled;
+ assert.equal(typeof initialBillingFlag,'boolean');
+ assert.equal(plan.data.student_limit,2);
  assert.equal(plan.data.teacher_limit,1);
  assert.equal(plan.data.student_used,2,'V4 fixture has two synthetic students');
 
@@ -61,22 +63,9 @@ test('Free cumulative student quota, manual Pro/Team grants and teacher cap',asy
  assert.equal(outsider.status,200);
  assert.equal(outsider.data,null);
 
- const third=newStudent(teacherId);
- let result=await rest(teacher,'POST','students?select=id',third);
- assert.equal(result.status,201);
- assert.equal((await getPlan()).data.student_used,3);
-
- // Deleting a student cannot recycle their seat.
- const denied=newStudent(teacherId);
- result=await rest(teacher,'POST','students?select=id',denied);
- assert.notEqual(result.status,201,'Free 4th student must be blocked in DB');
- result=await rest(teacher,'DELETE','students?id=eq.'+third.id);
- assert.equal(result.status,200);
- assert.equal((await getPlan()).data.student_used,3);
- result=await rest(teacher,'POST','students?select=id',third);
- assert.notEqual(result.status,201,'reusing a deleted student UUID must be rejected');
- result=await rest(teacher,'POST','students?select=id',newStudent(teacherId));
- assert.notEqual(result.status,201,'hard delete must not regain lifetime seat');
+ let result=await rest(teacher,'POST','students?select=id',newStudent(teacherId));
+ assert.notEqual(result.status,201,'Free 3rd student must be blocked in DB');
+ assert.equal((await getPlan()).data.student_used,2);
 
  // A signed-in browser cannot grant a different plan.
  result=await rest(teacher,'PATCH',
@@ -96,11 +85,16 @@ test('Free cumulative student quota, manual Pro/Team grants and teacher cap',asy
  plan=await getPlan();
  assert.equal(plan.data.plan,'pro');
  assert.equal(plan.data.monthly_price_twd,99);
- assert.equal(plan.data.billing_enabled,false);
- assert.equal(plan.data.student_limit,30);
- result=await rest(teacher,'POST','students?select=id',newStudent(teacherId));
+ assert.equal(plan.data.billing_enabled,initialBillingFlag,'grant must not change the billing flag');
+ assert.equal(plan.data.student_limit,20);
+ const third=newStudent(teacherId);
+ result=await rest(teacher,'POST','students?select=id',third);
  assert.equal(result.status,201);
- assert.equal((await getPlan()).data.student_used,4);
+ assert.equal((await getPlan()).data.student_used,3);
+ assert.equal((await rest(teacher,'DELETE','students?id=eq.'+third.id)).status,200);
+ assert.equal((await getPlan()).data.student_used,2);
+ assert.notEqual((await rest(teacher,'POST','students?select=id',third)).status,201,'deleted identifiers stay retired');
+ assert.equal((await rest(teacher,'POST','students?select=id',newStudent(teacherId))).status,201);
 
  db("select tutor_private.v5_admin_grant_entitlement('"+ws+"','team',0,"+
   "'CI operator','Synthetic authorized Team grant');");
@@ -117,11 +111,11 @@ test('Free cumulative student quota, manual Pro/Team grants and teacher cap',asy
  db("select tutor_private.v5_admin_grant_entitlement('"+ws+"','free',0,"+
   "'CI operator','Synthetic downgrade preserves history');");
  plan=await getPlan();
- assert.equal(plan.data.student_used,4);
+ assert.equal(plan.data.student_used,3);
  assert.equal(plan.data.student_can_add,false);
  assert.equal(plan.data.teacher_used,2);
  assert.equal(plan.data.teacher_can_add,false);
- assert.equal(plan.data.student_limit,3);
+ assert.equal(plan.data.student_limit,2);
  result=await rest(teacher,'POST','students?select=id',newStudent(teacherId));
  assert.notEqual(result.status,201);
 

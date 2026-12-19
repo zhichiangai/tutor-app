@@ -8,6 +8,7 @@ begin
  insert into public.profiles(id,display_name,last_role,enabled_roles,roles_configured)
  values(t,'QA','teacher',array['teacher'],true);
  insert into public.workspaces(owner_id) values(t) returning id into w;
+ perform tutor_private.v5_admin_grant_entitlement(w,'pro',0,'fixture','three students for queue test');
  foreach u in array us loop
   insert into auth.users(id,email) values(u,u::text||'@local.invalid');
   insert into public.students(teacher_id,name,workspace_id,hourly_rate) values(t,'QA',w,400) returning id into st;

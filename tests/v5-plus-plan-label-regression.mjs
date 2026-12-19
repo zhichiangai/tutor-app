@@ -11,7 +11,7 @@ test('Free/Plus/Team UI labels preserve existing plan codes and prices',()=>{
  const index=read('v2/index.html');
  const admin=read('v2/v5-admin.html');
  const adminUi=read('v2/v5-admin-ui.js');
- assert.match(plans,/free:\{name:'Free',price:'免費',student:3,teacher:1\}/);
+ assert.match(plans,/free:\{name:'Free',price:'免費',student:2,teacher:1\}/);
  assert.match(plans,/pro:\{name:'Plus',price:'NT\$99／月',student:20,teacher:1\}/);
  assert.match(plans,/team:\{name:'Team',price:'NT\$399／月',student:100,teacher:10\}/);
  assert.match(plans,/封閉測試期間不扣款/);
