@@ -26,7 +26,7 @@ function createApp(){
  const localStorage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
  const window={__tutorSiteConfirm:async options=>{await options.action();return true}};
  const app=new Function("document","localStorage","crypto","confirm","console","setTimeout","FormData","window",...Object.keys(modules),
-  appSource+"\nrender=()=>{};return {state,visibleLessons,renderStudentBilling,renderParentLearning,openCancel,submitCancel,submitInviteEdit,revokeInvite,setRole,"+
+  appSource+"\nrender=()=>{};return {state,statusLabel,visibleLessons,renderStudentBilling,renderParentLearning,openCancel,submitCancel,submitInviteEdit,revokeInvite,setRole,"+
   "setUser(v){activeUser=v},setClient(v){client=v}}")(
   document,localStorage,{randomUUID:()=> "fixture-"+Math.random()},()=>true,console,()=>0,FormData,window,...Object.values(modules));
  return {app,get};
@@ -153,4 +153,12 @@ test("Previously saved future planned rows disappear from the calendar without d
  assert.ok(!app.visibleLessons().some(l=>l.id==="future-planned"));
  assert.ok(app.visibleLessons().some(l=>l.id==="completed-history"));
  assert.equal(app.state.lessons.length,2,"Cancelling a schedule must not destroy stored records");
+});
+
+test("Only explicitly zero completed lessons require no payment",()=>{
+ const {app}=fixture();
+ const row={id:"zero",type:"lesson",status:"未付款",total_amount:0};
+ for(const total_amount of [0,"0.00"])assert.equal(app.statusLabel({...row,total_amount}),"已完成・免付款");
+ for(const total_amount of [null,undefined,"",650])assert.equal(app.statusLabel({...row,total_amount}),"未付款");
+ assert.equal(app.statusLabel({...row,type:"planned"}),"預計上課");
 });
