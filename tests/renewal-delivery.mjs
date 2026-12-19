@@ -5,7 +5,9 @@ import vm from 'node:vm';
 import api from '../api/renewal-qa.js';
 
 const secret='z'.repeat(48),address='qa@local.invalid';
-const env={RENEWAL_QA_KEY:secret,RENEWAL_QA_ENABLED:'true',RENEWAL_QA_SERVICE_KEY:'fixture',
+import {createHash} from 'node:crypto';
+const verifier=createHash('sha256').update(secret).digest('hex');
+const env={RENEWAL_QA_SHA256:verifier,RENEWAL_QA_ENABLED:'true',RENEWAL_QA_SERVICE_KEY:'fixture',
  VERCEL_ENV:'production',V4_PRODUCTION_SUPABASE_URL:'https://vctisuglfoxyuwlvyjee.supabase.co'};
 const headers={host:'tutor.rapid4grad.com','content-type':'application/json','x-renewal-key':secret};
 test('寄件 API 預設停用，拒絕瀏覽器來源、未授權與指定收件人',async()=>{
@@ -17,6 +19,14 @@ test('寄件 API 預設停用，拒絕瀏覽器來源、未授權與指定收件
   return res.statusCode;
  };
  const claim={action:'claim'};
+ const shared={...env,RENEWAL_QA_SERVICE_KEY:undefined,V5_ADMIN_SERVICE_ROLE_KEY:'server-only'};
+ assert.equal(await invoke(headers,claim,shared),503);
+ shared.V5_ADMIN_PRODUCTION_ENABLED='true';
+ assert.equal(await invoke(headers,claim,shared),200);
+ assert.equal(await invoke(headers,claim,{...shared,VERCEL_ENV:'preview'}),503);
+ assert.equal(await invoke(headers,claim,{...shared,V5_ADMIN_SERVICE_ROLE_KEY:secret}),503);
+ assert.equal(await invoke(headers,claim,{...shared,TUTOR_DIGEST_SHA256:verifier}),503);
+ assert.equal(await invoke({...headers,'x-renewal-key':verifier},claim,shared),401);
  assert.equal(await invoke(headers,claim,{}),503);
  assert.equal(await invoke(headers,claim,{...env,RENEWAL_QA_SERVICE_KEY:secret}),503);
  assert.equal(await invoke({...headers,origin:'https://example.org'},claim),403);

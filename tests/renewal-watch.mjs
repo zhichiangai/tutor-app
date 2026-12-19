@@ -9,12 +9,14 @@ const sample={fromDay:'2026-12-01',throughDay:'2026-12-03',joined:2,completed:8,
  allReview:3,lateGrants:1,lateChecks:2,pendingCancel:0};
 test('管理摘要只回傳白名單統計，未授權時不查詢',async()=>{
  const key='x'.repeat(48);
- const env={TUTOR_DIGEST_KEY:key,VERCEL_ENV:'production',V5_ADMIN_PRODUCTION_ENABLED:'true',
+ const verifier=(await import('node:crypto')).createHash('sha256').update(key).digest('hex');
+ const env={TUTOR_DIGEST_SHA256:verifier,VERCEL_ENV:'production',V5_ADMIN_PRODUCTION_ENABLED:'true',
   V4_PRODUCTION_SUPABASE_URL:'https://vctisuglfoxyuwlvyjee.supabase.co',V5_ADMIN_SERVICE_ROLE_KEY:'fixture'};
  let count=0;
  const res={setHeader(){},end(body){this.data=JSON.parse(body)}};
  const get=secret=>digest._test.handle({method:'POST',headers:{host:'tutor.rapid4grad.com','x-tutor-digest':secret}},res,env,
   async()=>{count++;return {ok:true,json:async()=>({...sample,email:'private@local.invalid'})}});
+ await get(verifier);assert.equal(res.statusCode,403);assert.equal(count,0);
  await get('y'.repeat(48));assert.equal(res.statusCode,403);assert.equal(count,0);
  await get(key);assert.deepEqual(res.data,sample);assert.equal(count,1);
 });

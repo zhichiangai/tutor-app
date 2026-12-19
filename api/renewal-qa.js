@@ -1,4 +1,5 @@
-const {timingSafeEqual}=require('node:crypto');
+const {timingSafeEqual,createHash}=require('node:crypto');
+const hash=value=>createHash('sha256').update(value).digest('hex');
 const UUID=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 // Only forward the fields needed by the delivery script for this operation.
 function deliveryResult(action,channel,data){
@@ -30,15 +31,18 @@ async function handle(req,res,env,request){
   res.setHeader('x-content-type-options','nosniff');
   res.end(JSON.stringify(data));
  };
- const key=env.RENEWAL_QA_KEY,service=env.RENEWAL_QA_SERVICE_KEY;
+ const key=env.RENEWAL_QA_SHA256;
+ const service=env.RENEWAL_QA_SERVICE_KEY||
+   (env.V5_ADMIN_PRODUCTION_ENABLED==='true'&&env.V5_ADMIN_SERVICE_ROLE_KEY);
  const url=env.V4_PRODUCTION_SUPABASE_URL;
  if(env.RENEWAL_QA_ENABLED!=='true'||env.VERCEL_ENV!=='production'||
     req.headers.host!=='tutor.rapid4grad.com'||url!=='https://vctisuglfoxyuwlvyjee.supabase.co'||
-    !service||!key||key===service||!/^[A-Za-z0-9_-]{43,128}$/.test(key))return reply(503);
+    !service||!key||!/^[a-f0-9]{64}$/.test(key)||key===hash(service)||
+    key===hash(env.V5_ADMIN_SERVICE_ROLE_KEY||'')||key===env.TUTOR_DIGEST_SHA256)return reply(503);
  if(req.method!=='POST'||req.headers.origin||req.headers['content-type']?.split(';')[0]!=='application/json')return reply(403);
  const supplied=req.headers['x-renewal-key'];
- if(typeof supplied!=='string'||Buffer.byteLength(supplied)!==key.length||
-   !timingSafeEqual(Buffer.from(key),Buffer.from(supplied)))return reply(401);
+ if(typeof supplied!=='string'||!/^[A-Za-z0-9_-]{43,128}$/.test(supplied)||
+   !timingSafeEqual(Buffer.from(key),Buffer.from(hash(supplied))))return reply(401);
  const {action,ticket=null,channel='renewal'}=req.body||{};
  if(channel!=='renewal'&&channel!=='event')return reply(400);
  if(channel==='event'&&env.EVENT_QA_ENABLED!=='true')return reply(503);
