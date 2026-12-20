@@ -117,3 +117,39 @@ body[data-tone=student] #student-today-content>.student-today-card:nth-child(2){
 #connect-now .invite-targets button[aria-pressed=false]{background:white;color:#43534f}
 #connect-now .invite-targets button[aria-pressed=true],#connect-now button.invite-primary{background:var(--accent);color:white}
 #connect-now .invite-targets button[aria-pressed=true]::before{content:"✓ ";font-weight:800}
+
+.record-estimate,#lesson-fee-preview:not(:empty){
+ display:block;padding:14px 16px;border-radius:14px;color:#16564c;background:#edf7f3;
+ border:1px solid #c9e5dc;font-size:14px;line-height:1.75;font-weight:650;font-variant-numeric:tabular-nums
+}
+.record-estimate summary{cursor:pointer;font-size:13px;font-weight:500;margin-top:5px}
+.record-estimate p{white-space:normal;line-height:2;font-weight:400}
+@media(max-width:640px){
+ #billing-list .lesson-row,.request-row{display:grid;grid-template-columns:4px minmax(0,1fr);gap:10px;align-items:start}
+ #billing-list .lesson-color,.request-row .lesson-color{grid-row:1/4;align-self:stretch;height:auto}
+ #billing-list .row-actions,.request-row>:nth-child(n+3){grid-column:2;justify-self:start;max-width:100%}
+ #billing-list .row-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px}
+ #billing-list .lesson-main,.student-bill-row summary>*{width:100%;min-width:0;overflow-wrap:anywhere;text-align:left}
+ #billing-list .day-lesson-open{white-space:normal;text-align:left}
+ #billing-list .mini-action,.request-row .mini-action{min-height:42px}
+ #billing-list,#billing-student-summary{max-height:none;overflow:visible}
+ #record-form .form-actions{position:sticky;bottom:0;background:white;padding:12px 0 calc(12px + env(safe-area-inset-bottom));z-index:2;border-top:1px solid #eeeae3}
+}
+
+.teacher-steps,#student-next:not(:empty),#student-ledger:not(:empty){width:100%;box-sizing:border-box;background:linear-gradient(110deg,#edf6ef,#f6f9f3);border:1px solid #d4e6da;border-radius:18px;color:#164538;padding:16px;margin:0 0 12px}
+.teacher-steps ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;margin:12px 0 0;padding:0;gap:6px}
+.teacher-steps li{font-size:13px;color:#56665d;border-top:4px solid #d8e4da;padding-top:7px}
+.teacher-steps li.done{border-color:#54866d}
+.teacher-steps li.current{border-color:#d7773f;font-weight:700;color:#874216}
+#student-next button,#student-ledger button{margin:6px 4px;min-height:40px}
+#student-ledger strong,#student-ledger summary{display:block;padding:8px 0}
+#student-ledger summary{cursor:pointer;font-weight:650}
+#student-ledger pre{font:inherit;white-space:pre-wrap;background:white;padding:12px;border-radius:12px;line-height:1.8;overflow-wrap:anywhere}
+#journey-actions button{min-height:42px}
+#journey-actions button:first-of-type{background:#215c4a;color:white}
+
+.more-teaching{width:100%}
+.more-teaching summary{cursor:pointer;padding:10px 2px;font-weight:600;color:#365a51}
+.more-teaching button{margin:4px}
+#journey-actions .more-teaching button:first-of-type{background:white;color:#365a51}
+@media(max-width:390px){.teacher-steps li{font-size:12px}.teacher-steps ol{grid-template-columns:.85fr .85fr 1.25fr 1fr}}

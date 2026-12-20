@@ -203,6 +203,7 @@ let teamTeaching=[],teamStudy=[],courseEpoch=0,journeyOwner="",resumeSchedule=fa
 function resetJourney(){
  studyLoading=false;studyError="";state.childFocus="";document.getElementById?.("connect-now")?.close?.();document.getElementById?.("journey-actions")?.replaceChildren?.();
  teamTeaching=[];teamStudy=[];courseEpoch++;journeyOwner="";resumeSchedule=false;
+ document.getElementById("student-next")?.replaceChildren();
  document.getElementById("first-journey")?.remove();
 }
 function updateCombinedViews(){
@@ -330,7 +331,16 @@ function nextInvite(){
   accept.hidden=false;accept.textContent="前往角色設定";accept.onclick=()=>{done();setView("settings");const card=$("#settings-role-card");if(card){card.closest("details")?.setAttribute("open","");card.scrollIntoView({block:"center"})}};
  }else{
   status.textContent="受邀信箱 "+item.email+"。請只接受認識的老師傳來的邀請。"+(x.role==="parent"?"連結後可查看孩子的課程與付款。":"連結後可查看自己的課程與回饋。");
+  const permissions=status.textContent;
   accept.hidden=false;accept.textContent="確認接受邀請";
+  accept.disabled=true;
+  status.textContent="正在核對邀請人與學生…";
+  void client.rpc("invitation_context",{invite:item.id,audience:x.role}).then(({data,error})=>{
+   if(activeUser?.id!==user.id||pendingJoin()?.id!==item.id||!d.open)return;
+   if(error||!data){status.textContent="無法核對邀請，請先確認信箱並重新開啟邀請連結。";return}
+   status.textContent="邀請老師："+data.teacher+"　學生："+data.child+"。"+permissions;
+   accept.disabled=false;
+  });
   accept.onclick=async()=>{
    if(user.id!==activeUser?.id||accept.disabled)return;
    accept.disabled=true;
@@ -383,6 +393,100 @@ async function openPasses(){
    refresh:async()=>{if(valid()){await refreshLive();if(valid())render()}}});
  }catch{toast("無法開啟套票")}
 }
+function courseInboxButton(add,teaching){
+ const actor=activeUser.id,role=state.role;
+ const valid=()=>actor===activeUser?.id&&role===state.role&&authPhase==="ready";
+ const button=add(teaching?"改課審核與權限":"改課申請紀錄",async()=>{
+  const d=$("#connect-now");
+  if(!valid()||d.open)return;
+  d.replaceChildren();
+  const el=(tag,text,where=d)=>{const node=document.createElement(tag);node.textContent=text;where.append(node);return node};
+  const title=teaching?"改課審核與權限":"改課申請紀錄";
+  d.setAttribute("aria-label",title);
+  const exit=el("button","關閉");exit.className="connect-close";exit.onclick=()=>d.close();
+  el("h2",title);
+  const note=el("p","正在讀取…");note.setAttribute("role","status");
+  d.showModal();
+  const current=()=>valid()&&d.open&&d.contains(note);
+  try{
+   const data=assertResult(await client.rpc("course_inbox",{teaching}));
+   if(!current())return;
+   note.textContent=teaching?"預設由老師確認後才會變更課表。":"送出後請等老師確認。老師若已開放直接編輯，變更會立即反映在課表。";
+   const list=el("div","");list.className="slot-list";
+   if(teaching){
+    const access=el("details","",list);el("summary","設定每位學生的改課權限",access);
+    for(const s of visibleStudents().filter(s=>!s.is_archived)){
+     const saved=data.access.find(a=>a.student===s.id),card=el("article","",access);
+     el("strong",s.name,card);
+     const box=(label,checked)=>{
+      const wrap=el("label","",el("p","",card)),field=el("input","",wrap);
+      field.type="checkbox";field.checked=!!checked;wrap.append(label);return field;
+     };
+     const student=box(" 允許學生直接排課、改期與取消",saved?.student_direct);
+     const guardian=box(" 允許家長直接排課、改期與取消",saved?.guardian_direct);
+     const save=el("button","儲存權限",card);
+     save.onclick=async()=>{
+      if(!current())return;
+      save.disabled=true;
+      try{assertResult(await client.rpc("course_permission",{sid:s.id,student_direct:student.checked,guardian_direct:guardian.checked}));toast("已更新改課權限")}
+      catch{toast("權限更新失敗，請重新確認")}finally{save.disabled=false}
+     };
+    }
+   }
+   const names={create_lesson:"新增單堂",update_lesson:"修改單堂",cancel_lesson:"取消單堂",change_occurrence:"單次改期",cancel_occurrence:"單次停課",create_schedule:"新增固定課",update_schedule:"更改固定課",cancel_schedule:"停止固定課"};
+   if(!data.requests.length)el("p","目前沒有改課申請。",list);
+   for(const q of data.requests){
+    const card=el("article","",list),p=q.payload;
+    el("strong",q.name+" · "+(q.audience==="guardian"?"家長":"學生")+"申請"+names[q.action],card);
+    const day=p.moved_to||p.lesson_date||p.effective_on||p.starts_on||p.from_date;
+    el("p",[p.subject||q.subject,q.previous_day,day&&"→ "+day,p.start_time&&p.start_time+"–"+p.end_time,
+     p.weekdays&&Array.isArray(p.weekdays)&&(Number(p.every_weeks)===2?"隔週":"每週")+p.weekdays.map(i=>"日一二三四五六日"[Number(i)]).join("、"),
+     p.weekdays&&("至 "+(p.ends_on||"長期")),p.cancellation_reason].filter(Boolean).join(" "),card);
+    const result=el("p",({pending:"等待老師確認",approved:"已同意",declined:"已退回"})[q.status],card);
+    if(!teaching||q.status!=="pending")continue;
+    for(const approve of [true,false]){
+     const decide=el("button",approve?"同意並更新課表":"退回",card);
+     decide.onclick=async()=>{
+      if(!current())return;
+      const buttons=card.querySelectorAll("button");buttons.forEach(b=>b.disabled=true);
+      try{
+       assertResult(await client.rpc("course_decision",{pid:q.id,approve}));
+       if(!current())return;
+       result.textContent=approve?"已更新課表":"已退回";buttons.forEach(b=>b.remove());
+       await refreshLive();if(valid())render();
+      }catch{result.textContent="操作未確認，請重新查閱申請與最新課表。";buttons.forEach(b=>b.disabled=false)}
+     };
+    }
+   }
+  }catch{if(current())note.textContent="讀取失敗，請關閉後再試。"}
+ });
+ if(teaching)void client.rpc("course_inbox",{teaching}).then(({data})=>{
+  if(!valid()||!button.isConnected)return;
+  const n=data?.requests?.filter(q=>q.status==="pending").length;
+  if(n)button.textContent+=" · "+n+" 待處理";
+ });
+}
+function practiceLesson(){
+ const d=$("#connect-now");if(d.open)return;
+ d.replaceChildren();d.setAttribute("aria-label","練習一堂課");
+ const el=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;d.append(node);return node};
+ const exit=el("button","關閉");exit.className="connect-close";exit.onclick=()=>d.close();
+ el("h2","練習一堂課");
+ el("p","範例學生 · 數學 · 每小時 NT$ 800。練習不占學生名額，不會寫入課表、記帳或發送通知。");
+ const select=el("select","");select.setAttribute("aria-label","練習上課時數");
+ for(const n of [1,1.5,2])select.add(new Option(n+" 小時",String(n)));
+ const hint=el("p","");hint.setAttribute("role","status");
+ const next=el("button","練習排課");
+ let stage=0;
+ function update(){
+  const amount=money(800*Number(select.value));
+  hint.textContent=["預估 "+amount,"已排課，尚未計費。","已完成，應收 "+amount,"已收 "+amount+"，餘額為零。"][stage];
+  next.textContent=["練習排課","練習完成上課","練習記錄現金收款","結束練習"][stage];
+  select.disabled=stage!==0;
+ }
+ select.onchange=update;next.onclick=()=>{if(stage===3)d.close();else{stage++;update()}};
+ update();d.showModal();
+}
 function journeyActions(){
  const bar=document.getElementById("journey-actions");
  if(!bar)return;
@@ -399,11 +503,28 @@ function journeyActions(){
   if(el){el.scrollIntoView({block:"center"});el.tabIndex=-1;el.focus({preventScroll:true})}
  };
  if(teacher){
+  if(!team&&state.view==="home"){
+   const count=visibleStudents().length;
+   const stage=!myWorkspace()?1:!count?2:!state.schedules.length&&!state.lessons.length?3:4;
+   if(stage<4){
+    const guide=document.createElement("section");guide.className="teacher-steps";
+    guide.innerHTML='<strong>開始教學　'+stage+' / 4</strong><ol>'+["身分","教室","新增學生","排課"].map((label,i)=>'<li class="'+(i<stage?"done":i===stage?"current":"")+'">'+(i<stage?"✓ ":"")+label+'</li>').join("")+'</ol>';
+    bar.append(guide);bar.hidden=false;add("先練習一堂課",practiceLesson);
+   }
+   if(count){
+    add("＋ 排課",()=>openRecord());
+    add("登記收款",()=>openPeriodModal(null,null,null,true));
+    const past=visibleLessons().filter(l=>l.type==="planned"&&isPast(l.lesson_date)).sort((a,b)=>b.lesson_date.localeCompare(a.lesson_date));
+    if(past.length)add("待補登 "+past.length+" 堂",()=>{openLessonPopup(past[0].id);setLessonEditorMode(true)});
+    courseInboxButton(add,true);
+   }
+  }
   if(team)add("← 個人家教",()=>{setWorkspaceMode("personal");setView("home")});
   else if(v5TeamUI.hasAccess?.())add("進入教學團隊 →",()=>setWorkspaceMode("team"));
   if(!team&&state.view==="home"&&myWorkspace()){
    add("＋ 新增學生",()=>$("#add-student").click());
    if(visibleStudents().length)add("邀請學生或家長",()=>openConnection());
+   const secondaryStart=bar.children.length;
    add("開放預約時段",openTimeSlots);
    add("教學品牌頁",()=>launchPages(true));
    add("連結申請",async()=>{
@@ -418,9 +539,20 @@ function journeyActions(){
    });
    add("教室與簽到",()=>openClassroom());
    if(visibleStudents().length)add("課程套票",openPasses);
+   const tools=document.createElement("details"),summary=document.createElement("summary");
+   tools.className="more-teaching";summary.textContent="更多教學工具";
+   const key="teacher-tools:"+activeUser.id;
+   try{tools.open=localStorage.getItem(key)==="open"}catch{}
+   tools.ontoggle=()=>{try{localStorage.setItem(key,tools.open?"open":"closed")}catch{}};
+   tools.append(summary);
+   for(const item of Array.from(bar.children).slice(secondaryStart)){
+    if(item.textContent!=="教室與簽到")tools.append(item);
+   }
+   bar.append(tools);
   }
  }else if(state.role==="student"&&state.view==="student-today"){
   const pending=state.studentInvites.some(i=>i.email===activeUser.email?.toLowerCase()&&!state.studentLinks.some(l=>l.student_id===i.student_id&&l.user_id===activeUser.id));
+  if(state.studentPortal?.students?.length)courseInboxButton(add,false);
   add(pending?"查看老師邀請 ●":"查看課程邀請",()=>focus("student-learning","student-invites"));
   add("＋ 連結老師",()=>openConnection());
   add("找老師",()=>launchPages());
@@ -433,6 +565,7 @@ function journeyActions(){
   add("邀請老師",()=>focus("students","v4-connection-card"));
   add("找老師",()=>launchPages());
   const children=visibleStudents();
+  if(children.length)courseInboxButton(add,false);
   if(children.length)add("課程套票",openPasses);
   if(children.length>1){
    const select=document.createElement("select");select.setAttribute("aria-label","查看孩子的行程");
@@ -908,7 +1041,7 @@ function renderWorkspaceModeSettings(){
  const team=eligible&&state.workspaceMode==="team";
  $("#workspace-mode-message").textContent=team?
   "目前使用 Team；進入專案、課表或帳務仍須通過資料庫權限驗證。":
-  "目前使用個人家教；原有 V4 課程、家長、學生與收付款功能不變。";
+  "目前使用個人家教，可管理課程、學生、家長與收付款。";
  const section=team?state.teamSection:"settings";
  const titles={projects:"Team 團隊與專案",learning:"Team 學生與課表",
   billing:"Team 帳務",settings:"設定"};
@@ -976,9 +1109,11 @@ async function refreshSystemAdminShortcut(){
  }
 }
 function setView(view){
+ const previous=state.view;
  state.view=normalizeView(view);
  render();
  applyPreviewReadOnlyControls();
+ if(previous!==state.view)window.scrollTo?.({top:0,behavior:"instant"});
  // V4 personal views do not request Team records, and Team mode refreshes
  // only the currently selected, database-authorised section.
  refreshWorkspacePanels();
@@ -1084,6 +1219,7 @@ function setRole(role){
  if(!VALID_ROLES.includes(role)||!enabledRoles().includes(role))return;
  teamAccessLoadedFor="";
  const roleChanged=state.role!==role;
+ if(roleChanged)document.getElementById?.("student-next")?.replaceChildren?.();
  state.role=role;
  restoreCalendarMode();
  if(roleChanged){
@@ -1207,7 +1343,7 @@ async function saveMyWorkspace(rename=false){
   if(rename)assertResult(await client.from("workspaces").update({name}).eq("id",ws.id).select("id").single());
   else assertResult(await client.from("workspaces").insert({owner_id:activeUser.id,kind:"individual",name}).select("id").single());
  });
- if(ok){await loadTeacherPreferences();render();toast(rename?"空間名稱已更新":"家教空間已建立，現在可以新增學生")}
+ if(ok){await loadTeacherPreferences();render();if(!rename)setView("home");toast(rename?"空間名稱已更新":"家教空間已建立，現在可以新增學生")}
 }
 function previewBackendUnavailable(){
  return authPhase==="error"&&(window.location?.hostname||"").endsWith(".vercel.app")&&
@@ -1380,6 +1516,15 @@ function syncInbox(user){
     }
    }
    for(const a of data.messages)add(new Date(a.created_at).toLocaleDateString("zh-TW")+" · "+({working:"處理中",open:"待處理",waiting:"等待補充",done:"已結案"}[a.stage]||"待回覆"),a.body+(a.reply?" ／ 客服回覆："+a.reply:""));
+   const upcoming=sharedCourseLessons().filter(l=>l.type==="planned"&&l.lesson_date>until)
+    .sort((a,b)=>(a.lesson_date+a.start_time).localeCompare(b.lesson_date+b.start_time)).slice(0,3);
+   for(const l of upcoming)add(l.moved_from?"補課提醒":"上課提醒",l.lesson_date+" "+l.start_time+"–"+l.end_time+" "+l.subject);
+   const mode=state.role;
+   const changes=await client.rpc("course_inbox",{teaching:mode==="teacher"});
+   if(uid!==inboxSession||n!==run||mode!==state.role)return;
+   for(const item of (changes.data?.requests||[]).slice(0,5)){
+    add("課表異動 · "+item.name,({pending:"等待老師確認",approved:"老師已同意",declined:"老師已退回"})[item.status]+" ｜ 首頁查看改課紀錄");
+   }
    if(!list.children.length)add("暫無通知","客服回覆會出現在這裡。");
    if(message)form.reset();
    hint.textContent=message?"已送出，請在這裡查看回覆。":"每小時最多送出五則。";
@@ -1699,10 +1844,10 @@ function renderStudentBilling(lessons){
   a.total+=Math.round(b.total*100);a.confirmed+=Math.round(b.confirmed*100);
   a.pending+=Math.round(b.pending*100);a.available+=Math.round(b.available*100);
  }
- const content=[...byStudent.entries()].sort((a,b)=>a[1].student.localeCompare(b[1].student,"zh-Hant"));
+ const content=[...byStudent.entries()].sort((a,b)=>b[1].available-a[1].available||a[1].student.localeCompare(b[1].student,"zh-Hant"));
  $("#billing-student-summary").innerHTML=content.length?content.map(([id,g])=>
  '<details class="student-bill-row"><summary><span class="student-bill-name"><strong>'+esc(g.student)+'</strong><small>'+esc([...g.subjects].join(" · "))+' · '+g.rows.length+' 堂已完成</small></span>'+
- '<span class="student-bill-numbers"><strong>應收 '+money(g.total/100)+'</strong><small>已確認 '+money(g.confirmed/100)+' · 待確認 '+money(g.pending/100)+' · 未付 '+money(g.available/100)+'</small></span></summary>'+
+ '<span class="student-bill-numbers"><strong>應收 '+money(g.total/100)+'</strong><small>已確認 '+money(g.confirmed/100)+' · 待確認 '+money(g.pending/100)+' · 尚未回報 '+money(g.available/100)+'</small></span></summary>'+
  '<div class="student-bill-detail">'+g.rows.sort((a,b)=>a.lesson_date.localeCompare(b.lesson_date)).map(l=>{
   const balance=lessonBalance(l);
   return '<div class="student-bill-line"><span><strong>'+esc(l.subject||"課程")+'</strong><small>'+esc(l.lesson_date)+' · '+esc(String(l.hours||0))+' 小時</small></span><span><strong>'+money(balance.total)+'</strong><small>已確認 '+money(balance.confirmed)+' ／ 待確認 '+money(balance.pending)+'</small></span></div>';
@@ -1770,7 +1915,7 @@ function renderBilling(){
  const official=monthCompleted.filter(inOfficialAccounting);
  const ls=(state.role==="teacher"&&state.showQaAccounting?monthCompleted:official)
   .sort((a,b)=>a.lesson_date.localeCompare(b.lesson_date));
- $("#qa-accounting-control").classList.toggle("hidden",state.role!=="teacher");
+ $("#qa-accounting-control").classList.toggle("hidden",state.role!=="teacher"||adminShortcutUser!==activeUser?.id||!adminShortcutEnabled);
  $("#qa-accounting-toggle").checked=state.showQaAccounting;
  // The QA toggle reveals test rows only; it MUST NOT add test money to official totals.
  const billed=official.reduce((sum,l)=>sum+lessonBalance(l).total,0);
@@ -1790,6 +1935,7 @@ function renderBilling(){
  ];
  $("#billing-summary").innerHTML=billingSummary.map(([label,icon,value])=>'<div class="metric-card"><span class="metric-label">'+label+'</span><span class="metric-icon">'+icon+'</span><div class="metric-value">'+value+'</div></div>').join("");
  renderStudentBilling(official);
+ $("#direct-receipt").hidden=state.role!=="teacher";
  $("#batch-action").classList.remove("hidden");
  $("#batch-action").textContent=state.role==="teacher"?"查看指定期間收款":"選擇期間回報已付款";
  $("#billing-list").innerHTML=ls.length?
@@ -1800,7 +1946,7 @@ function renderBilling(){
  (state.mode==="demo"||r.parent_id===activeUser?.id&&(state.parentTeacherFilter==="all"||r.teacher_id===state.parentTeacherFilter)))
   .sort((a,b)=>(a.status==="pending"?0:1)-(b.status==="pending"?0:1)||(b.created_at||"").localeCompare(a.created_at||""));
  $("#requests-list").innerHTML=reqs.length?reqs.map(r=>{const student=state.students.find(s=>s.id===r.student_id),lesson=state.lessons.find(l=>l.id===r.lesson_id),tag=r.status==="pending"?"待確認":r.status==="approved"?"已同意":"未同意";
- return '<div class="request-row"><span class="lesson-color '+(r.status==="approved"?"sage":"")+'"></span><div class="lesson-main"><strong>'+esc(student?.name||"學生")+' · '+(r.kind==="leave"?"請假申請":r.kind==="time_correction"?"實際時間更正申請":"單堂付款回報")+'</strong><small>'+esc(lesson?.lesson_date||r.scheduled_date||"")+' '+(r.kind==="time_correction"?esc(r.requested_actual_start_time)+"–"+esc(r.requested_actual_end_time)+" · "+esc(r.requested_actual_hours)+" 小時 · ":"")+esc(r.note||"")+'</small></div><span class="pill '+(r.status==="approved"?"paid":r.status==="pending"?"pending":"")+'">'+tag+'</span>'+(state.role==="teacher"&&r.status==="pending"?'<button class="mini-action" data-action="approve-request" data-id="'+esc(r.id)+'">同意</button><button class="mini-action" data-action="decline-request" data-id="'+esc(r.id)+'">不接受</button>':"")+'</div>'}).join(""):'<div class="empty">目前沒有需要處理的單堂請假或付款申請。</div>';
+ return '<div class="request-row"><span class="lesson-color '+(r.status==="approved"?"sage":"")+'"></span><div class="lesson-main"><strong>'+esc(student?.name||"學生")+' · '+(r.kind==="leave"?"請假申請":r.kind==="time_correction"?"實際時間更正申請":"單堂付款回報")+'</strong><small>'+esc(r.effective_date||lesson?.lesson_date||r.scheduled_date||"")+' '+(r.kind==="time_correction"?esc(r.requested_actual_start_time)+"–"+esc(r.requested_actual_end_time)+" · "+esc(r.requested_actual_hours)+" 小時 · ":"")+esc(r.note||"")+'</small></div><span class="pill '+(r.status==="approved"?"paid":r.status==="pending"?"pending":"")+'">'+tag+'</span>'+(state.role==="teacher"&&r.status==="pending"?'<button class="mini-action" data-action="approve-request" data-id="'+esc(r.id)+'">同意</button><button class="mini-action" data-action="decline-request" data-id="'+esc(r.id)+'">不接受</button>':"")+'</div>'}).join(""):'<div class="empty">目前沒有需要處理的單堂請假或付款申請。</div>';
 }
 function learningRating(value){return value==null||value===""?"老師尚未評分":esc(String(value))+"／5"}
 function learningMonthBody(done,names,month){
@@ -1913,7 +2059,7 @@ function renderSharedPlanner(){
  (l.type==="planned"?'<div class="shared-course-actions"><button type="button" class="mini-action" data-action="shared-edit-lesson" data-id="'+esc(l.id)+'">改期／修改</button>'+
  '<button type="button" class="mini-action" data-action="shared-cancel-lesson" data-id="'+esc(l.id)+'">取消這堂</button></div>':"")+'</div>').join("");
  const courseNotice=state.role==="student"?
-  "這份課表與老師及家長同步。修改後會更新安排，已完成課程的紀錄仍會保留。":
+  "這份課表與老師及家長同步。改課預設需由老師確認。老師若開放直接編輯，儲存後會立即同步。":
   "三方操作的是同一份課表，修改後直接生效。已完成與已付款課程受保護；鐘點費與收款仍由老師管理。";
  $(dest).innerHTML=buttons+'<p class="helper-note">'+courseNotice+'</p>'+
  '<h3 class="shared-course-heading">固定課表</h3>'+(ruleRows||'<p class="muted-small">目前沒有進行中的固定課表。</p>')+
@@ -2010,7 +2156,7 @@ function openSharedCourseForm(action,id=null){
  $("#shared-course-note").textContent=virtual?
   "這是單堂補課：可以改到其他星期或雙週的非上課週，但新日期不可撞期；原固定課表及其他課程不會跟著更改。若要改整組規則，請回固定課表操作。":
   state.role==="student"?
-  "這份課表與老師及家長同步。系統會檢查撞期及過期修改；如需更動科目，請先與老師確認。":
+  "如需更動科目，請先與老師確認。送出後可在首頁查看改課申請。老師若開放直接編輯，儲存後會立即同步。":
   "三方共用同一份課表，系統會阻止撞期及過期修改。科目更動不會自動換算鐘點費：計費仍按老師既有學生預設費率或原課程費率，特殊科目請老師確認。";
  showModal("shared-course-modal");
 }
@@ -2036,10 +2182,11 @@ async function submitSharedCourse(event){
   if(d.action==="update_schedule")payload.effective_on=date;
  }else payload.lesson_date=date;
  if(d.targetId)payload.expected_updated_at=d.expectedUpdatedAt;
- const ok=await persist(async()=>assertResult(await client.rpc("shared_course_action",{
+ let result;
+ const ok=await persist(async()=>result=assertResult(await client.rpc("shared_course_action",{
   p_action:d.action,p_student_id:studentId,p_target_id:d.targetId,p_payload:payload
  })),{onError:sharedCourseError});
- if(ok){closeModal("shared-course-modal");state.sharedCourseDraft=null;toast("共同課表已更新，老師、家長與學生可查看最新安排")}
+ if(ok){closeModal("shared-course-modal");state.sharedCourseDraft=null;toast(result?.pending?"已送出，等待老師確認。原課表暫時不變。":"共同課表已更新，老師、家長與學生可查看最新安排")}
 }
 async function cancelSharedCourse(kind,id){
  if(state.mode!=="live"||!["parent","student"].includes(state.role))return;
@@ -2064,10 +2211,11 @@ async function cancelSharedCourse(kind,id){
  const action=lesson?(lesson.virtual_occurrence?"cancel_occurrence":"cancel_lesson"):"cancel_schedule";
  const target=lesson?(lesson.virtual_occurrence?lesson.schedule_id:lesson.id):rule.id;
  const studentId=lesson?.student_id||rule?.student_id;
- const ok=await persist(async()=>assertResult(await client.rpc("shared_course_action",{
+ let result;
+ const ok=await persist(async()=>result=assertResult(await client.rpc("shared_course_action",{
   p_action:action,p_student_id:studentId,p_target_id:target,p_payload:payload
  })));
- if(ok)toast("課程已取消，相關歷史紀錄仍會保留");
+ if(ok)toast(result?.pending?"已提出取消申請，等待老師確認。":"課程已取消，相關歷史紀錄仍會保留");
 }
 
 /* Student home is deliberately read-only and never renders rates, invoices or
@@ -2415,16 +2563,63 @@ function managedGuardianList(studentId){
    '<div class="student-account-actions">'+(!item.connected?'<button class="secondary-button" type="button" data-resend="parent" data-invitation="'+esc(item.id)+'">分享邀請</button>':'')+buttons+'</div></div>';
  }).join("")+'</div>':'<div class="student-account-empty">還沒有家長帳號。可以邀請一位或多位家長。</div>';
 }
+function studentLedger(s){
+ const hub=$("#student-ledger");if(!hub?.replaceChildren)return;hub.replaceChildren();
+ if(s.is_archived)return;
+ const el=(tag,text,parent=hub)=>{const n=document.createElement(tag);n.textContent=text;parent.append(n);return n};
+ const action=(label,fn,parent=hub)=>{const b=el("button",label,parent);b.type="button";b.className="mini-action";b.onclick=fn};
+ const all=visibleLessons().filter(l=>l.student_id===s.id).sort((a,b)=>a.lesson_date.localeCompare(b.lesson_date));
+ const next=all.find(l=>l.type==="planned"&&!isPast(l.lesson_date));
+ el("strong",next?"下堂課　"+next.lesson_date+" "+next.start_time+"　"+next.subject:"尚未安排下一堂課");
+ const close=()=>closeModal("student-management-modal");
+ action("排課",()=>{close();openRecord(null,s.id)});
+ action("登記收款",()=>{close();openPeriodModal(s.id,null,null,true)});
+ const details=el("details","");el("summary","每月對帳與上課紀錄",details);
+ const label=el("label","結算日起算（每月 1–28 日）",details);
+ const cycle=el("input","",label);cycle.type="number";cycle.min=1;cycle.max=28;
+ const key="billing-day:"+activeUser.id+":"+s.id;
+ cycle.value="1";try{cycle.value=localStorage.getItem(key)||"1"}catch{}
+ const preview=el("pre","",details);
+ function refresh(){
+  const day=Number(cycle.value);
+  if(!Number.isInteger(day)||day<1||day>28){preview.textContent="請輸入 1 至 28";return}
+  try{localStorage.setItem(key,String(day))}catch{}
+  const offset=m=>dateKey(new Date(state.month.getFullYear(),state.month.getMonth()+m,day-(m?1:0)));
+  const start=offset(0),end=offset(1);
+  const rows=all.filter(l=>l.type==="lesson"&&l.lesson_date>=start&&l.lesson_date<=end);
+  const sum=k=>money(rows.reduce((n,l)=>n+Math.round(lessonBalance(l)[k]*100),0)/100);
+  preview.textContent=[s.name+" ｜ 課程對帳單",start+" 至 "+end,...rows.map(l=>l.lesson_date+" "+l.subject+" "+l.hours+" 小時 "+money(l.total_amount)),
+    "共 "+rows.length+" 堂　應收 "+sum("total"),"已收 "+sum("confirmed")+"　待確認 "+sum("pending"),"未回報 "+sum("available")].join("\n");
+ }
+ cycle.oninput=refresh;refresh();
+ const copy=async text=>{try{await navigator.clipboard.writeText(text);toast("已複製")}catch{const area=el("textarea","",details);area.value=text;area.select();toast("請手動複製")}};
+ action("複製對帳單",()=>{if(cycle.value&&cycle.checkValidity())void copy(preview.textContent)},details);
+ action("列印對帳單",()=>{
+  if(!cycle.value||!cycle.checkValidity())return;
+  const w=window.open("","_blank");if(!w){toast("請允許開啟列印視窗");return}
+  w.opener=null;const sheet=w.document.createElement("pre");sheet.style.whiteSpace="pre-wrap";sheet.textContent=preview.textContent;
+  w.document.body.append(sheet);w.print();
+ },details);
+ const events=all.filter(l=>l.type==="lesson"||l.type==="leave").map(l=>({date:l.lesson_date,text:l.subject+" · "+(l.type==="leave"?"停課或請假":l.hours+" 小時"),feedback:l.lesson_content}));
+ for(const b of visiblePaymentBatches().filter(b=>b.student_id===s.id))events.push({date:b.received_on||b.paid_on,text:(b.status==="confirmed"?"已收款":b.status==="pending"?"待確認":"未入帳")+" "+money(b.paid_amount)});
+ for(const e of events.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,20)){
+  const line=el("p",e.date+"　"+e.text,details);
+  if(e.feedback)action("複製課程內容",()=>copy(e.date+" "+e.text+"\n"+e.feedback),line);
+ }
+}
 function renderStudentManagerDetail(){
  if(state.role!=="teacher"||!activeUser)return;
  const s=visibleStudents().find(x=>x.id===state.managedStudentId);
  if(!s){closeModal("student-management-modal");state.managedStudentId=null;return}
+ studentLedger(s);
  $("#student-management-heading").textContent=s.name+" · 學生資料";
  for(const [id,value] of [["managed-student-name",s.name],["managed-student-subject",s.subject],
   ["managed-student-rate",s.hourly_rate]]){
   const element=$("#"+id);
   if(document.activeElement!==element)element.value=String(value??"");
  }
+ const qaControl=$("#managed-student-qa").closest?.("label");
+ if(qaControl)qaControl.hidden=adminShortcutUser!==activeUser.id||!adminShortcutEnabled;
  if(document.activeElement!==$("#managed-student-qa"))$("#managed-student-qa").checked=Boolean(s.is_qa);
  $("#managed-student-accounts").innerHTML=managedAccountList(s.id);
  $("#managed-guardian-accounts").innerHTML=managedGuardianList(s.id);
@@ -2782,14 +2977,14 @@ function updateRecordRepeatUI(){
  $("#repeat-until-caption").textContent=repeat==="monthly"?"每月重複到（空白預設下個月，最多 52 堂）":"重複到日期（可留空，空白代表長期）";
 }
 
-function openRecord(lesson=null){
+function openRecord(lesson=null,studentId=null){
  if(state.role!=="teacher"){toast("只有老師能安排課程");return}
  if(!requireTeacherWorkspace())return;
  const st=visibleStudents();if(!st.length){resumeSchedule=true;toast("先建立第一位學生，儲存後會接著排課");showModal("student-modal");return}
  state.editing=lesson?.id||null;
  $("#record-modal-title").textContent=lesson?"編輯課程":"新增一堂課";
  $("#record-student").innerHTML=st.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join("");
- $("#record-student").value=lesson?.student_id||
+ $("#record-student").value=lesson?.student_id||studentId||
   (st.some(s=>s.id===teacherPreferences.lastStudentId)?teacherPreferences.lastStudentId:st[0].id);
  const d=teacherStudentDefaults($("#record-student").value);
  $("#record-subject").value=lesson?.subject||d.subject;
@@ -2805,11 +3000,43 @@ function openRecord(lesson=null){
  $("#record-repeat").value="none"; // Explicit opt-in avoids accidental bulk scheduling.
  $("#record-until").value="";
  const weekday=((parseDate($("#record-date").value).getDay()+6)%7)+1;
- const saved=teacherPreferences.lastWeekdays||[weekday];
+ const saved=teacherPreferences.lastWeekdays?.length>1?teacherPreferences.lastWeekdays:[weekday];
  Array.from(document.querySelectorAll("#record-weekdays input")).forEach(el=>el.checked=saved.includes(Number(el.value)));
  syncRecurringWeekdays("record-date","record-weekdays","record-weekday-hint");
  updateRecordRepeatUI();
+ previewRecord();
  showModal("record-modal");
+}
+function previewRecord(){
+ const out=$("#record-preview"),details=$("#record-dates"),day=$("#record-date").value;
+ const repeat=state.editing?"none":$("#record-repeat").value;
+ const until=repeat==="none"?"":$("#record-until").value;
+ const start=$("#record-start").value,end=$("#record-end").value,rate=Number($("#record-rate").value);
+ details.hidden=true;$("#record-days").textContent="";
+ out.textContent="選好日期和時間後，這裡會顯示排課明細。";
+ if(!day||!start||!end||start>=end||rate<0)return;
+ if(until&&until<day){out.textContent="結束日不能早於第一堂課。";return}
+ let dates=[],limited=false;
+ if(!state.editing&&["weekly","biweekly"].includes($("#record-repeat").value)){
+  const weekdays=$$("#record-weekdays input:checked").map(el=>Number(el.value));
+  if(!weekdays.length){out.textContent="請選擇上課星期。";return}
+  const rule={starts_on:day,weekdays,every_weeks:repeat==="weekly"?1:2};
+  const d=parseDate(day);
+  for(let i=0;i<3660;i++,d.setDate(d.getDate()+1)){
+   const key=dateKey(d);
+   if(until&&key>until)break;
+   if(matchesRecurrence(rule,key))dates.push(key);
+   if(!until&&dates.length===8)break;
+  }
+  limited=!until||dateKey(d)<=until;
+ }else dates=scheduleDates(day,repeat,until);
+ const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ const hours=(minutes(end)-minutes(start))/60;
+ if(!dates.length){out.textContent="所選期間沒有符合的上課日，請調整日期或星期。";return}
+ out.textContent=(limited?"僅預覽前 ":"共 ")+dates.length+" 堂　"+start+"–"+end+" ｜ "+Number((dates.length*hours).toFixed(2))+" 小時 ｜ 預估 NT$ "+(Math.round(hours*rate*100)*dates.length/100).toLocaleString("zh-TW")+"（依實際上課結算）";
+ details.hidden=false;
+ $("#record-span").textContent=dates[0]+(dates.length>1?" 至 "+dates.at(-1)+"　查看各堂日期":"");
+ $("#record-days").textContent=dates.map(day=>day+"（"+"日一二三四五六"[parseDate(day).getDay()]+"）").join("　");
 }
 function scheduleDates(day,repeat,until){
  const first=parseDate(day),out=[day],end=until||dateKey(new Date(first.getFullYear(),first.getMonth()+1,first.getDate()));
@@ -2880,6 +3107,8 @@ async function saveRecord(ev){
    weekdays,every_weeks:repeat==="biweekly"?2:1,starts_on:date,
    ends_on:$("#record-until").value||null,start_time:start,end_time:end,hourly_rate:rate};
   if(rule.ends_on&&rule.ends_on<date){toast("結束日期不能早於開始日期");return}
+  previewRecord();
+  if(rule.ends_on&&$("#record-dates").hidden){toast("所選期間沒有符合的上課日");return}
   const conflict=scheduleConflicts(rule);
   if(conflict.length&&!confirm("有 "+conflict.length+" 個可能重疊的時段，仍要建立嗎？"))return;
   const ok=await persist(async()=>{
@@ -2903,7 +3132,17 @@ async function saveStudent(ev){
  }
  const form=new FormData(ev.target),name=asText(form.get("name")).trim(),subject=asText(form.get("subject")).trim(),rate=num(form.get("hourly_rate"));
  if(!name)return;const data={name,subject,hourly_rate:rate,teacher_id:activeUser?.id||"demo-teacher"};
- const ok=await persist(async()=>{if(state.mode==="demo")state.students.push({id:uid(),...data});else assertResult(await client.from("students").insert(data))});if(ok){const follow=resumeSchedule;await rememberTeacherForm({subject,rate});closeModal("student-modal");ev.target.reset();toast("已新增學生");void v5PlanUI.refresh();if(follow){resumeSchedule=false;openRecord()}}
+ const previousIds=new Set(state.students.map(s=>s.id));
+ const ok=await persist(async()=>{if(state.mode==="demo")state.students.push({id:uid(),...data});else assertResult(await client.from("students").insert(data))});if(ok){const follow=resumeSchedule;await rememberTeacherForm({subject,rate});closeModal("student-modal");ev.target.reset();toast("已新增學生");void v5PlanUI.refresh();const added=visibleStudents().find(x=>!previousIds.has(x.id)&&x.name===name);
+ if(follow){resumeSchedule=false;openRecord(null,added?.id)}
+ else if(added){
+  const bar=$("#student-next");bar.replaceChildren();bar.hidden=false;
+  const title=document.createElement("strong");title.textContent="已新增 "+name;bar.append(title);
+  for(const [label,run] of [["排第一堂課",()=>openRecord(null,added.id)],["邀請學生或家長",()=>openStudentManager(added.id)],["稍後再說",()=>{}]]){
+   const b=document.createElement("button");b.textContent=label;b.type="button";b.className="mini-action";
+   b.onclick=()=>{bar.hidden=true;bar.replaceChildren();run()};bar.append(b);
+  }
+ }}
 }
 async function saveInvite(ev){
  ev.preventDefault();if(state.role!=="teacher"||!requireTeacherWorkspace())return;
@@ -2947,7 +3186,7 @@ async function submitRequest(ev){
  const kind=$("#request-kind").value;
  if(state.requests.some(r=>r.kind===kind&&r.status==="pending"&&(r.lesson_id===id||(isVirtualOccurrence(l)&&r.schedule_id===l.schedule_id&&r.scheduled_date===l.scheduled_date)))){toast("這堂課已經有待確認的申請");return}
  const data={lesson_id:isVirtualOccurrence(l)?null:l.id,schedule_id:isVirtualOccurrence(l)?l.schedule_id:null,scheduled_date:isVirtualOccurrence(l)?l.scheduled_date:null,student_id:l.student_id,teacher_id:l.owner_id,parent_id:activeUser?.id||"demo-parent",kind,note:$("#request-note").value.trim(),status:"pending"};
- const ok=await persist(async()=>{if(state.mode==="demo")state.requests.push({id:uid(),...data,created_at:new Date().toISOString()});else assertResult(await client.from("family_requests").insert(data))});
+ const ok=await persist(async()=>{if(state.mode==="demo")state.requests.push({id:uid(),effective_date:state.exceptions.find(e=>e.schedule_id===data.schedule_id&&e.original_date===data.scheduled_date)?.moved_to||data.scheduled_date,...data,created_at:new Date().toISOString()});else assertResult(await client.from("family_requests").insert(data))});
  if(ok){closeModal("request-modal");toast("已送出，等待老師確認")}
 }
 async function acceptInvite(id){
@@ -2970,6 +3209,8 @@ async function reviewRequest(id,approve){
    }else if(approve&&r.schedule_id&&r.scheduled_date&&r.kind==="leave"){
     const record={schedule_id:r.schedule_id,original_date:r.scheduled_date,teacher_id:r.teacher_id,action:"student_leave",moved_to:null,remarks:r.note};
     const prev=state.exceptions.find(e=>e.schedule_id===r.schedule_id&&e.original_date===r.scheduled_date);
+    record.leave_on=prev?.moved_to||prev?.leave_on||r.scheduled_date;
+    if(r.effective_date&&record.leave_on!==r.effective_date)throw Error("課程日期已有變動，請退回後重新申請");
     if(prev)Object.assign(prev,record);else state.exceptions.push({id:uid(),...record});
    }
    r.status=newStatus;r.reviewed_at=new Date().toISOString();
@@ -2992,7 +3233,7 @@ function paymentHistoryHTML(batches){
   const corrections=state.paymentCorrections.filter(c=>c.batch_id===batch.id);
   const corrected=corrections.reduce((sum,c)=>sum+num(c.amount),0);
   return '<section class="period-batch"><label class="period-export-select"><input type="checkbox" data-billing-export-id="'+esc(batch.id)+'" '+(billingExportSelection.has(batch.id)?'checked':'')+'><span>選取這筆付款／收款</span></label><div class="period-batch-head"><div><strong>'+esc(student?.name||"學生")+(student?.is_qa?' · QA 測試資料':'')+' · '+esc(batch.period_start)+' ～ '+esc(batch.period_end)+'</strong>'+
-  '<small>家長回報付款日期：'+esc(batch.paid_on)+' · '+parts.length+' 堂課'+(batch.received_on?' · 老師登錄收款日期：'+esc(batch.received_on):'')+'</small></div><div class="period-batch-amount">原額 '+money(batch.paid_amount)+(corrected?' · 更正 '+money(corrected)+' · 淨額 '+money(num(batch.paid_amount)-corrected):'')+'</div></div>'+
+  '<small>'+(batch.receipt_method?'老師登記・'+esc(batch.receipt_method):'家長回報付款日期：'+esc(batch.paid_on))+' · '+parts.length+' 堂課'+(batch.received_on?' · 老師登錄收款日期：'+esc(batch.received_on):'')+'</small></div><div class="period-batch-amount">原額 '+money(batch.paid_amount)+(corrected?' · 更正 '+money(corrected)+' · 淨額 '+money(num(batch.paid_amount)-corrected):'')+'</div></div>'+
   '<div class="period-batch-rows"><span class="pill '+(!qa&&batch.status==="confirmed"?"paid":batch.status==="pending"?"pending":"")+'">'+p+'</span>'+
   (qa?'<span class="muted-small">QA 測試紀錄 · 不列入正式入帳／應收統計</span>':
      batch.status==="confirmed"?'<span class="muted-small">系統確認狀態，銀行實際入帳應由老師核對</span>':"")+
@@ -3072,7 +3313,7 @@ async function submitCorrection(ev){
 }
 function visiblePaymentBatches(){
  return state.paymentBatches.filter(b=>(state.mode==="demo"||(state.role==="teacher"?b.teacher_id===activeUser?.id:
-  b.parent_id===activeUser?.id&&(state.parentTeacherFilter==="all"||b.teacher_id===state.parentTeacherFilter)))&&
+  (b.parent_id===activeUser?.id||b.receipt_method&&visibleStudents().some(x=>x.id===b.student_id))&&(state.parentTeacherFilter==="all"||b.teacher_id===state.parentTeacherFilter)))&&
   (state.role==="teacher"&&state.showQaAccounting||!isQaBatch(b)))
   .sort((a,b)=>asText(b.created_at).localeCompare(asText(a.created_at)));
 }
@@ -3105,10 +3346,12 @@ function rememberPeriodPreference(){
  if(!visibleStudents().some(x=>x.id===p.studentId)||!p.start||!p.end||p.start>p.end)return;
  try{localStorage.setItem(periodPreferenceKey(),JSON.stringify(p))}catch{}
 }
-function openPeriodModal(studentId=null,start=null,end=null){
+let directReceiptKey=null;
+function openPeriodModal(studentId=null,start=null,end=null,direct=false){
+ directReceiptKey=direct&&state.role==="teacher"?uid():null;
  const all=visibleStudents();
  const st=state.role==="teacher"&&!state.showQaAccounting?all.filter(s=>s.is_qa!==true):all;
- if(!st.length){toast(all.length?"目前僅有 QA 學生，請先勾選顯示 QA 測試資料":"目前沒有可結算的學生，請先完成學生與家長授權");return}
+ if(!st.length){toast(state.role==="teacher"?"沒有可結算的學生，請先新增學生並完成上課。":"請先接受老師的邀請，再查看可結算的課程。");return}
  $("#period-heading").textContent=state.role==="parent"?"回報指定期間已付款":"查詢指定期間收款";
  $("#period-help").textContent=state.role==="parent"?"選好學生與上課日期後，系統自動計算已完成且尚未結清的課程。":"選擇學生與日期，查看期間內的家長付款回報及收款狀態。";
  const last=getPeriodPreference();
@@ -3123,10 +3366,19 @@ function openPeriodModal(studentId=null,start=null,end=null){
  $("#period-paid-on").max=dateKey(tick());
  $("#period-note").value="";
  const parent=state.role==="parent";
- $("#parent-payment-fields").classList.toggle("hidden",!parent);
- $("#period-paid-on").required=parent;
- $("#period-paid-amount").required=parent;
- $("#period-submit").textContent=parent?"確認這段期間已付款":"關閉區間查詢";
+ $("#receipt-method-label").hidden=!directReceiptKey;
+ $("#period-note").closest("label").hidden=!!directReceiptKey;
+ $("#period-paid-on").closest("label").firstChild.textContent=directReceiptKey?"實際收款日期":"實際付款日期";
+ $("#period-paid-amount").closest("label").firstChild.textContent=directReceiptKey?"實際收款金額（NT$）":"實際支付金額（NT$）";
+ if(directReceiptKey){
+  $("#period-heading").textContent="登記已收款項";
+  $("#period-help").textContent="僅供記帳，不會扣款。可收部分金額，依上課日期由早到晚沖抵，已回報待確認的金額不會列入。";
+  $("#receipt-method").value="現金";
+ }
+ $("#parent-payment-fields").classList.toggle("hidden",!parent&&!directReceiptKey);
+ $("#period-paid-on").required=parent||!!directReceiptKey;
+ $("#period-paid-amount").required=parent||!!directReceiptKey;
+ $("#period-submit").textContent=directReceiptKey?"確認登記收款":parent?"確認這段期間已付款":"關閉區間查詢";
  $("#period-start").max="9999-12-31";
  renderPeriodPreview(true);
  showModal("period-modal");
@@ -3142,7 +3394,7 @@ function periodFormRows(){
  return {valid:true,studentId,start,end,rows,total:rows.reduce((sum,r)=>sum+r.allocation.available,0)};
 }
 function renderPeriodPreview(resetAmount=false){
- const r=periodFormRows(),parent=state.role==="parent";
+ const r=periodFormRows(),parent=state.role==="parent"||!!directReceiptKey;
  if(!r.valid){
   $("#period-overview").textContent=r.message;$("#period-lesson-list").innerHTML="";
   $("#period-submit").disabled=parent;return;
@@ -3165,27 +3417,32 @@ function renderPeriodPreview(resetAmount=false){
 }
 async function submitPeriod(ev){
  ev.preventDefault();
- if(state.role==="teacher"){closeModal("period-modal");return}
+ if(state.role==="teacher"&&!directReceiptKey){closeModal("period-modal");return}
  const r=periodFormRows();if(!r.valid||r.total<=0){toast(r.message||"沒有可付款的課程");return}
  const paid=amount($("#period-paid-amount").value),paidOn=$("#period-paid-on").value,note=$("#period-note").value.trim();
  if(!Number.isFinite(paid)||paid<=0||paid>r.total+0.005){toast("請填寫大於零且不超過未付款餘額的金額");return}
  if(!paidOn||paidOn>dateKey(tick())){toast("實際付款日期不能是未來日期");return}
- if(!confirm("確認回報 "+r.start+" 至 "+r.end+" 的課程，實際在 "+paidOn+" 支付 "+money(paid)+"？老師仍需核對入帳。"))return;
+ const key=state.role==="teacher"?directReceiptKey:null,method=$("#receipt-method").value;
+ if(!confirm(key?"確認 "+paidOn+" 已收到 "+$("#period-student").selectedOptions[0].textContent+" 的"+method+" "+money(paid)+"？僅記帳，不會扣款。":"確認回報 "+r.start+" 至 "+r.end+" 的課程，實際在 "+paidOn+" 支付 "+money(paid)+"？老師仍需核對入帳。"))return;
  const student=state.students.find(x=>x.id===r.studentId);if(!student){toast("找不到學生");return}
  const assignments=allocateOldestFirst(r.rows,paid);
  const ok=await persist(async()=>{
   if(state.mode==="demo"){
-   const batchId=uid();state.paymentBatches.push({id:batchId,parent_id:"demo-parent",teacher_id:student.teacher_id,student_id:student.id,
-    period_start:r.start,period_end:r.end,paid_on:paidOn,paid_amount:paid,note,status:"pending",received_on:null,created_at:new Date().toISOString()});
+   const batchId=uid();state.paymentBatches.push({id:batchId,parent_id:key?null:"demo-parent",receipt_method:key?method:null,teacher_id:student.teacher_id,student_id:student.id,
+    period_start:r.start,period_end:r.end,paid_on:paidOn,paid_amount:paid,note:key?"老師登記・"+method:note,status:key?"confirmed":"pending",received_on:key?paidOn:null,created_at:new Date().toISOString()});
    state.paymentBatchItems.push(...assignments.map(i=>({batch_id:batchId,lesson_id:i.lesson_id,allocated_amount:i.allocated_amount})));
   }else{
-   assertResult(await client.rpc("submit_range_payment",{
+   if(key)assertResult(await client.rpc("record_teacher_receipt",{
+    p_teacher_id:student.teacher_id,p_student_id:student.id,p_period_start:r.start,p_period_end:r.end,
+    p_paid_on:paidOn,p_paid_amount:paid,p_method:method,p_key:key
+   }));
+   else assertResult(await client.rpc("submit_range_payment",{
     p_teacher_id:student.teacher_id,p_student_id:student.id,p_period_start:r.start,p_period_end:r.end,
     p_paid_on:paidOn,p_paid_amount:paid,p_note:note
    }));
   }
  });
- if(ok){closeModal("period-modal");toast("已回報期間付款，等待老師核對收款")}
+ if(ok){closeModal("period-modal");toast(key?"已登記收款 "+money(paid):"已回報期間付款，等待老師核對收款")}
 }
 function openReceiptModal(id){
  if(state.role!=="teacher")return;
@@ -3256,8 +3513,17 @@ async function saveOnlyLessonLearning(){
  })));
  if(ok){closeModal("lesson-modal");toast("課後紀錄已更新；原有收款、時數及金額不變")}
 }
-function setLessonEditorMode(editing){
+function previewLessonFee(){
  const lesson=resolveLesson(state.activeLesson);
+ const output=$("#lesson-fee-preview");
+ if(!lesson||state.role!=="teacher"){output.textContent="";return}
+ const hours=Number($("#lesson-actual-hours").value);
+ output.textContent=hours>0&&hours<=16?hours+" 小時 × NT$ "+lesson.hourly_rate+" ／小時　應收 NT$ "+Math.round(hours*Number(lesson.hourly_rate)*100)/100:"請確認計費時數";
+}
+function setLessonEditorMode(editing){
+ previewLessonFee();
+ const lesson=resolveLesson(state.activeLesson);
+ $("#complete-receive").hidden=!lesson||lesson.type!=="planned"||lessonLocked(lesson);
  if(!lesson||state.role!=="teacher")return;
  const inactive=lesson.type==="leave"||lesson.type==="moved";
  $("#lesson-teacher-readonly").classList.toggle("hidden",editing);
@@ -3332,6 +3598,7 @@ function syncActualHoursFromTime(){
  if(state.actualHoursManual)return;
  const h=durationHours($("#lesson-actual-start").value,$("#lesson-actual-end").value);
  if(h!==null)$("#lesson-actual-hours").value=String(h);
+ previewLessonFee();
 }
 async function saveLessonOutcome(ev){
  ev.preventDefault();
@@ -3345,8 +3612,16 @@ async function saveLessonOutcome(ev){
   actual_hours:values.actual_hours,hours:values.hours,total_amount:Math.round(values.hours*Number(lesson.hourly_rate)*100)/100,
   lesson_content:feedback.p_lesson_content,focus_rating:feedback.p_focus_rating,
   mood_rating:feedback.p_mood_rating,remarks:feedback.p_remarks};
+ const scheduledEnd=String(lesson.end_time||values.actual_end_time).slice(0,5);
+ const endAt=Date.parse(lesson.lesson_date+"T"+scheduledEnd+":00+08:00");
+ if(lesson.type!=="lesson"&&(!Number.isFinite(endAt)||Date.now()<endAt)){
+  if(!confirm("尚未到預定下課時間。確認已經上完課？\n"+lesson.lesson_date+" "+lesson.start_time+"–"+scheduledEnd+"（台灣時間）\n完成後將新增應收 NT$ "+patch.total_amount+"，不會自動扣款。"))return;
+ }
  const ok=await updateLesson(lesson.id,patch,lesson.type==="lesson"?"實際時數已更新":"已完成上課，費用會依實際計費時數計算");
- if(ok)closeModal("lesson-modal");
+ if(ok){
+  closeModal("lesson-modal");
+  if(ev.submitter?.id==="complete-receive")openPeriodModal(lesson.student_id,lesson.lesson_date,lesson.lesson_date,true);
+ }
 }
 async function markLessonLeave(source){
  const lesson=resolveLesson(state.activeLesson);
@@ -3380,7 +3655,7 @@ async function submitParentLessonRequest(kind){
   schedule_id:isVirtualOccurrence(lesson)?lesson.schedule_id:null,scheduled_date:isVirtualOccurrence(lesson)?lesson.scheduled_date:null,
   parent_id:activeUser?.id||"demo-parent",teacher_id:lesson.owner_id,student_id:lesson.student_id,...fields};
  const ok=await persist(async()=>{
-  if(state.mode==="demo")state.requests.push({id:uid(),created_at:new Date().toISOString(),...data});
+  if(state.mode==="demo")state.requests.push({id:uid(),effective_date:state.exceptions.find(e=>e.schedule_id===data.schedule_id&&e.original_date===data.scheduled_date)?.moved_to||data.scheduled_date,created_at:new Date().toISOString(),...data});
   else assertResult(await client.from("family_requests").insert(data));
  });
  if(ok){closeModal("lesson-modal");toast("已提交"+(kind==="leave"?"請假":"時間更正")+"申請，等待老師確認")}
@@ -3610,6 +3885,7 @@ async function upsertException(lesson,action,moved_to,remarks){
  const row={teacher_id:lesson.owner_id,schedule_id:lesson.schedule_id,original_date:originalOccurrenceDate(lesson),action,moved_to,remarks};
  if(state.mode==="demo"){
   const existing=state.exceptions.find(e=>e.schedule_id===row.schedule_id&&e.original_date===row.original_date);
+  row.leave_on=action==="reschedule"?null:lesson.lesson_date;
   if(existing)Object.assign(existing,row);else state.exceptions.push({id:uid(),...row});
  }else assertResult(await client.from("schedule_exceptions").upsert(row,{onConflict:"schedule_id,original_date"}));
 }
@@ -3718,7 +3994,7 @@ let authPhase="checking";
 const SESSION_PRIVATE_DOM_IDS=[
  "student-portal-content","student-invites","student-today-content","shared-student-content","shared-parent-content",
  "parent-learning","parent-learning-home","billing-list","period-lesson-list",
- "billing-student-summary","billing-summary","payment-batch-history",
+ "student-ledger","student-next","billing-student-summary","billing-summary","payment-batch-history",
  "student-billing-summary","student-billing-list","shared-course-error",
  "agenda-list","calendar-grid","day-modal-lessons","invite-content","mini-calendar",
  "month-lesson-list","month-lesson-preview","next-lesson","period-overview",
@@ -4293,7 +4569,7 @@ function bindEvents(){
    if(kind==="shared-cancel-lesson"){await cancelSharedCourse("lesson",id);return}
    if(kind==="shared-cancel-future"){await cancelSharedCourse("future",id);return}
    if(kind==="shared-cancel-all"){await cancelSharedCourse("all",id);return}
-   if(kind==="open-lesson"||kind==="complete"||kind==="edit"||kind==="leave-request"){openLessonPopup(id);return}
+   if(kind==="open-lesson"||kind==="complete"||kind==="edit"||kind==="leave-request"){openLessonPopup(id);if(kind==="complete"&&state.role==="teacher"&&state.activeLesson===id)setLessonEditorMode(true);return}
    if(kind==="toggle-estimated"){
     const lesson=resolveLesson(id);
     if(lesson?.type==="lesson")await updateLesson(id,{time_accuracy:lesson.time_accuracy==="estimated"?"recorded":"estimated"},"已更新時間準確度標記；時數與費用未變更");
@@ -4353,7 +4629,7 @@ function bindEvents(){
   $("#"+id).addEventListener("input",refreshLessonLearningCopyWarning));
  $("#shared-course-form").addEventListener("submit",submitSharedCourse);
  ["lesson-actual-start","lesson-actual-end"].forEach(id=>$("#"+id).addEventListener("change",syncActualHoursFromTime));
- $("#lesson-actual-hours").addEventListener("input",()=>{state.actualHoursManual=true});
+ $("#lesson-actual-hours").addEventListener("input",()=>{state.actualHoursManual=true;previewLessonFee()});
  $("#lesson-student-leave").onclick=()=>markLessonLeave("student");
  $("#lesson-teacher-leave").onclick=()=>markLessonLeave("teacher");
  $("#lesson-edit-plan").onclick=()=>{
@@ -4396,6 +4672,7 @@ function bindEvents(){
  $("#prev-month").onclick=()=>moveMonth(-1);$("#next-month").onclick=()=>moveMonth(1);
  $("#billing-prev").onclick=()=>moveMonth(-1);$("#billing-next").onclick=()=>moveMonth(1);
  $("#qa-accounting-toggle").addEventListener("change",ev=>{state.showQaAccounting=ev.target.checked;render()});
+ $("#direct-receipt").onclick=()=>openPeriodModal(null,null,null,true);
  $("#batch-action").onclick=()=>openPeriodModal();
  $("#period-form").addEventListener("submit",submitPeriod);
  $("#receipt-form").addEventListener("submit",submitReceipt);
@@ -4407,6 +4684,7 @@ function bindEvents(){
   $("#period-submit").disabled=!r.valid||r.total<=0||!Number.isFinite(value)||value<=0||value>r.total+0.005;
  });
  $("#jump-today").onclick=()=>{state.month=new Date(tick().getFullYear(),tick().getMonth(),1);state.selected=dateKey(tick());render();applyPreviewReadOnlyControls()};
+ for(const event of ["input","change"])$("#record-form").addEventListener(event,previewRecord);
  $("#record-form").addEventListener("submit",saveRecord);$("#student-form").addEventListener("submit",saveStudent);
  $("#student-management-basics-form").addEventListener("submit",saveManagedStudent);
  $("#managed-student-invite-form").addEventListener("submit",submitManagedStudentInvite);
@@ -4419,7 +4697,7 @@ function bindEvents(){
  });
  $("#record-repeat").addEventListener("change",updateRecordRepeatUI);
  $("#record-date").addEventListener("change",()=>{
-  if(!state.editing&&["weekly","biweekly"].includes($("#record-repeat").value))
+  if(!state.editing)
    syncRecurringWeekdays("record-date","record-weekdays","record-weekday-hint",true);
  });
  $("#schedule-start").addEventListener("change",()=>syncRecurringWeekdays(
@@ -4476,7 +4754,7 @@ function main(){
   window.addEventListener("hashchange",()=>{if(location.hash.startsWith("#attend-")){captureAttendance();nextInvite()}});
   window.addEventListener("hashchange",()=>{if(location.hash.startsWith("#join-")){captureJoin();nextInvite()}});
   $("#last-slot").onclick=openLastSlot;
-  for(const b of document.querySelectorAll("[data-mins]"))b.onclick=()=>setMinutes(Number(b.dataset.mins));
+  for(const b of document.querySelectorAll("[data-mins]"))b.onclick=()=>{setMinutes(Number(b.dataset.mins));previewRecord()};
   document.addEventListener("click",e=>{
    const b=e.target.closest("[data-resend]");
    if(!b)return;

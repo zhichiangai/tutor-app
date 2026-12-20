@@ -65,20 +65,22 @@ export function expandSchedules({schedules=[],exceptions=[],lessons=[],allowedSt
     if(ex?.action==="reschedule"){
      result.set(occurrenceId(rule.id,day),makeEntry(rule,day,ex.moved_to,"planned",{moved_from:day,remarks:ex.remarks||""}));
     }else if(ex?.action==="student_leave"||ex?.action==="teacher_leave"){
-     result.set(occurrenceId(rule.id,day),makeEntry(rule,day,day,ex.action,{remarks:ex.remarks||""}));
+     result.set(occurrenceId(rule.id,day),makeEntry(rule,day,ex.leave_on||day,ex.action,{moved_from:ex.leave_on&&ex.leave_on!==day?day:null,remarks:ex.remarks||""}));
     }else result.set(occurrenceId(rule.id,day),makeEntry(rule,day,day,"planned"));
    }
   }
  }
  // A moved lesson can land in the visible month even when its original date is outside expansion.
  for(const ex of exceptions){
-  if(ex.action!=="reschedule"||!ex.moved_to)continue;
+  const moved=ex.action==="reschedule";
+  const target=moved?ex.moved_to:["student_leave","teacher_leave"].includes(ex.action)?ex.leave_on:null;
+  if(!target)continue;
   const rule=scheduleById.get(ex.schedule_id);
   if(!rule||!allowed.has(rule.student_id)||existing.has(ex.schedule_id+":"+ex.original_date))continue;
-  if(!windows.some(([a,b])=>ex.moved_to>=a&&ex.moved_to<=b))continue;
+  if(!windows.some(([a,b])=>target>=a&&target<=b))continue;
   if(!matchesRecurrence(rule,ex.original_date))continue;
   const id=occurrenceId(rule.id,ex.original_date);
-  if(!result.has(id))result.set(id,makeEntry(rule,ex.original_date,ex.moved_to,"planned",{moved_from:ex.original_date,remarks:ex.remarks||""}));
+  if(!result.has(id))result.set(id,makeEntry(rule,ex.original_date,target,moved?"planned":ex.action,{moved_from:target===ex.original_date?null:ex.original_date,remarks:ex.remarks||""}));
  }
  return [...result.values()];
 }

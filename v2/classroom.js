@@ -24,20 +24,21 @@ export async function classroom(db,teaching,code=null){
  }
  try{
   if(code){
-   const item=await rpc('attend_room',{code,confirm_attendance:false});
+   const item=await rpc('attend_class',{code,confirm_attendance:false});
    status.textContent=item.day+' '+item.starts+' · '+item.subject;
    const confirm=button('確認本人簽到',async()=>{
     confirm.disabled=true;
     try{
-     await rpc('attend_room',{code,confirm_attendance:true});
+     await rpc('attend_class',{code,confirm_attendance:true});
      status.textContent='簽到完成，老師可以查看出席狀態。';
      sessionStorage.removeItem('room-check');
     }catch{status.textContent='無法確認簽到，請先向老師核對紀錄。'}
    });
    return;
   }
-  const rows=await rpc('classroom_times',{teaching});
-  status.textContent=rows.length?'台灣時間 · 個人家教單堂預排課程。課前 15 分鐘起可簽到。':'未來 180 天沒有可查看的個人單堂課。';
+  const rows=(await Promise.all(['classroom_times','series_times'].map(name=>rpc(name,{teaching})))).flat()
+   .sort((a,b)=>(a.day+a.starts).localeCompare(b.day+b.starts));
+  status.textContent=rows.length?'台灣時間 · 單堂與固定課程。課前 15 分鐘起可簽到。':'未來 180 天沒有可查看的預排課程。';
   const list=el('div','');list.className='slot-list';
   const format=/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
   for(const row of rows){
@@ -52,12 +53,15 @@ export async function classroom(db,teaching,code=null){
    const input=el('input','',el('label','Google Meet 網址',card));
    input.type='url';input.placeholder='https://meet.google.com/xxx-xxxx-xxx';input.value=row.meet||'';
    const note=el('p','',card);note.setAttribute('role','status');
+   const configure=(issue,address=null)=>row.rule?
+    rpc('configure_series_room',{rid:row.rule,original:row.origin,expected:row.day,issue,address}):
+    rpc('configure_room',{lid:row.lesson,issue,address});
    const save=button('儲存教室',async()=>{
     const address=input.value.trim();
     if(address&&!format.test(address)){note.textContent='請貼上完整 Google Meet 網址，不含參數。';return}
     save.disabled=true;input.disabled=true;
     try{
-     await rpc('configure_room',{lid:row.lesson,issue:false,address});
+     await configure(false,address);
      update(address);note.textContent=address?'已儲存，已連結的學生可以進入。':'已移除教室連結。';
     }catch{note.textContent='無法儲存，請重新開啟確認。'}
     finally{save.disabled=false;input.disabled=false}
@@ -66,7 +70,7 @@ export async function classroom(db,teaching,code=null){
    const issue=button('產生簽到連結與 QR Code',async()=>{
     issue.disabled=true;qr.replaceChildren();
     try{
-     const ticket=await rpc('configure_room',{lid:row.lesson,issue:true});
+     const ticket=await configure(true);
      const url=new URL('/v2/index.html',location.origin);url.hash='attend-'+ticket;
      const hint='請私訊這堂課的學生。限本人登入，10 分鐘內有效，課程結束或重新產生後失效。';
      const field=el('input','',el('label','學生簽到連結',qr));
