@@ -80,6 +80,23 @@ body[data-tone] .student-calendar-event,body[data-tone] .team-agenda-row{color:v
 #connect-now .slot-list article{border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:12px;overflow-wrap:anywhere;background:#f7faf8}
 #connect-now .slot-list p{margin:6px 0 12px}
 #connect-now .slot-list article button{margin:0}
+#journey-actions .student-welcome{flex:1 0 100%;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:18px;border:1px solid #b7d9eb;border-radius:20px;background:linear-gradient(115deg,#e6f5ff,#f2fafb);color:#133f62}
+.student-welcome div{flex:1 1 220px}
+.student-welcome strong{font-size:1.1rem}
+.student-welcome p{font-size:.9rem;margin:5px 0 0;line-height:1.6}
+#journey-actions .student-welcome button{background:#145882;color:white;border:0;border-radius:13px}
+#connect-now .room-live{display:block;color:#256651;margin:0 0 12px;font-weight:650}
+#connect-now .room-success{padding:10px 14px;background:#d9f4e6;color:#125136;border-radius:12px;font-weight:700}
+#connect-now .room-success::before{content:"✓  "}
+#connect-now .room-qr:not(:empty){display:flex;flex-direction:column;gap:10px;align-items:stretch;margin-top:14px;padding:12px;background:white;border:1px solid #cde2d9;border-radius:16px}
+.room-clock{order:-2;display:flex;align-items:center;gap:10px;color:#136149;font-variant-numeric:tabular-nums}
+.room-clock.ending{color:#99410e}
+.room-clock progress{accent-color:currentColor;height:9px;flex:1;min-width:0;width:60px}
+.room-image{order:-1;align-self:center;max-width:100%;padding:8px}
+.room-image img{max-width:100%;height:auto}
+#connect-now .slot-list input{box-sizing:border-box;width:100%;min-width:0;padding:10px;border-radius:10px;border:1px solid #afc7be;margin:6px 0 10px;font:inherit}
+#connect-now .slot-list article{min-width:0}
+#connect-now .slot-list article button{white-space:normal;overflow-wrap:anywhere}
 #connect-now form label{display:block;font-weight:600;font-size:.9rem}
 #connect-now form input{min-width:0;box-sizing:border-box}
 #connect-now h2{font-size:1.2rem;margin:10px 0 22px}

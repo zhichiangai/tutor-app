@@ -296,7 +296,7 @@ function deliverInvite(role,invite){
  if(!d.open)d.showModal();
 }
 function captureAttendance(){
- const match=/^#attend-([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.exec(location.hash);
+ const match=/^#attend-([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(?:\.[a-f0-9]{24})?)$/i.exec(location.hash);
  if(!match)return;
  sessionStorage.setItem("room-check",match[1]);
  history.replaceState(history.state,"",location.pathname+location.search);
@@ -551,9 +551,22 @@ function journeyActions(){
    bar.append(tools);
   }
  }else if(state.role==="student"&&state.view==="student-today"){
-  const pending=state.studentInvites.some(i=>i.email===activeUser.email?.toLowerCase()&&!state.studentLinks.some(l=>l.student_id===i.student_id&&l.user_id===activeUser.id));
+  const pending=unlinkedInvites().filter(i=>i.role==="student");
+  if(pending.length){
+   const notice=document.createElement("section");
+   notice.className="student-welcome";
+   notice.innerHTML='<div><strong>你有 '+pending.length+' 份老師邀請</strong><p>先核對老師與學生姓名，再決定是否加入課程。</p></div>';
+   pending.forEach((invite,index)=>{
+    const open=add(pending.length===1?"查看並接受邀請 →":"查看邀請 "+(index+1)+" →",()=>{
+     sessionStorage.setItem(joinKey,JSON.stringify({...invite,at:Date.now()}));
+     nextInvite();
+    });
+    notice.append(open);
+   });
+   bar.append(notice);
+  }
   if(state.studentPortal?.students?.length)courseInboxButton(add,false);
-  add(pending?"查看老師邀請 ●":"查看課程邀請",()=>focus("student-learning","student-invites"));
+  add("查看課程邀請",()=>focus("student-learning","student-invites"));
   add("＋ 連結老師",()=>openConnection());
   add("找老師",()=>launchPages());
   if(state.studentPortal?.students?.length)add("預約課程",openTimeSlots);
