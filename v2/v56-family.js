@@ -37,15 +37,16 @@ export function createV56FamilyUI({getClient,getUser,getRole,isReady,notify}){
   const label=$('v56-parent-family-month');
   if(label)label.textContent=new Intl.DateTimeFormat('zh-TW',{year:'numeric',month:'long'}).format(month);
   content.replaceChildren();
-  if(loading){content.append(node('p','正在核對 V4 家長連結及 Team 授權…','section-sub'));return}
+  if(loading){content.append(node('p','正在核對 家長連結及團隊授權…','section-sub'));return}
   if(error){content.append(node('p',error,'section-sub'));return}
   if(!loaded){
-   content.append(node('p','正在讀取已核准的 Team 家長資料。','section-sub'));
+   content.append(node('p','正在讀取已核准的團隊家長資料。','section-sub'));
    if(!attempted)void refresh();
    return;
   }
   if(!proposals.length){
-   content.append(node('p','目前沒有待確認或已授權的 Team 家長帳務對應。','section-sub'));
+   panel.classList.add("hidden");
+   content.append(node('p','目前沒有待確認或已授權的 團隊家長帳務對應。','section-sub'));
    return;
   }
   // Each authorised Team/student is its own ledger scope, even when the
@@ -59,9 +60,9 @@ export function createV56FamilyUI({getClient,getUser,getRole,isReady,notify}){
     String(p.display_name||'學生')+' · '+status));
    wrapper.append(node('p','每組 Team／學生帳務獨立顯示；課程包含此 Team 下的相關專案，不會合併其他 Team 的金額。','helper-note'));
    if(p.status==='pending')
-    wrapper.append(action('同意查看這位孩子的 Team 帳務','accept',p.proposal_id));
+    wrapper.append(action('同意查看這位孩子的 團隊帳務','accept',p.proposal_id));
    if(p.status==='accepted'){
-    wrapper.append(action('撤回 Team 帳務查看授權','revoke',p.proposal_id));
+    wrapper.append(action('撤回 團隊帳務查看授權','revoke',p.proposal_id));
     const statement=statements.find(x=>x.team_id===p.team_id&&x.student_id===p.team_student_id);
     if(statement&&statement.currency==='TWD'&&statement.month===monthKey()&&
      Array.isArray(statement.receivables)&&Array.isArray(statement.payments)&&
@@ -103,7 +104,7 @@ export function createV56FamilyUI({getClient,getUser,getRole,isReady,notify}){
       wrapper.append(node('span','更正／退款 · '+String(event.type||'')+
        ' · '+money(event.amount_cents)+' · '+String(event.status||''),'section-sub'));
      wrapper.append(node('span','退款若標示人工已付，仍不代表銀行驗證成功。','section-sub'));
-    }else wrapper.append(node('span','Team 帳務暫時無法核對；不顯示可能過期的資料。','section-sub'));
+    }else wrapper.append(node('span','團隊帳務暫時無法核對；不顯示可能過期的資料。','section-sub'));
    }
    content.append(wrapper);
   }
@@ -137,7 +138,7 @@ export function createV56FamilyUI({getClient,getUser,getRole,isReady,notify}){
    // An older failed request must not clear newer, already-authorised results.
    if(ticket!==serial||!valid()||getUser()?.id!==userId)return;
    proposals=[];statements=[];loaded=false;
-   error='Team 家長帳務尚未啟用、連結已解除，或權限暫時無法驗證；未顯示任何財務資料。';
+   error='團隊家長帳務尚未啟用、連結已解除，或權限暫時無法驗證；未顯示任何財務資料。';
   }finally{if(ticket===serial&&valid()&&getUser()?.id===userId){loading=false;render()}}
  }
  async function handleClick(target){
@@ -153,7 +154,7 @@ export function createV56FamilyUI({getClient,getUser,getRole,isReady,notify}){
   if(!p||!(kind==='accept'&&p.status==='pending'||kind==='revoke'&&p.status==='accepted'))return true;
   if(!window.confirm(kind==='accept'?
    '同意透過目前有效的 V4 家長連結，查看這位 Team 學生的課程帳務？':
-   '撤回 Team 帳務查看授權？之後將無法閱讀這段 Team 帳務。'))return true;
+   '撤回 團隊帳務查看授權？之後將無法閱讀這段 團隊帳務。'))return true;
   // Clear all displayed financial data before any permission write.
   const actor=getUser().id;loading=true;loaded=false;proposals=[];statements=[];render();
   try{
@@ -161,7 +162,7 @@ export function createV56FamilyUI({getClient,getUser,getRole,isReady,notify}){
     p_proposal_id:id,p_accept:kind==='accept'
    });
    if(failure)throw failure;
-   notify(kind==='accept'?'已接受 Team 家長帳務對應':'已撤回 Team 帳務授權');
+   notify(kind==='accept'?'已接受 團隊家長帳務對應':'已撤回 團隊帳務授權');
   }catch{notify('授權變更未確認，請重新整理後核對。')}
   if(valid()&&getUser().id===actor)void refresh();
   return true;

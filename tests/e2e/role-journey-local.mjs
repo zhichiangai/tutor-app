@@ -94,6 +94,8 @@ try{
     await page.locator('#workspace-start').click();
     await page.locator('#workspace-name').fill('Synthetic school');
     await page.locator('#workspace-create').click();
+    await expect(page.locator('.teacher-steps .current')).toHaveText('新增學生');
+    await page.locator('.side-nav [data-view="settings"]:visible').click();
     await expect(page.locator('#workspace-rename')).toBeVisible();
     await page.locator('.side-nav [data-view="home"]').click();
     await page.locator('#top-add').click();
@@ -134,6 +136,7 @@ try{
  await teacher.goto(fixture.baseUrl+'/v2/index.html');
  await signIn(teacher,accounts.teacher);
  teacher.on('dialog',d=>d.accept());
+ if(!await teacher.locator('#journey-actions').getByText('教學品牌頁').isVisible())await teacher.getByText('更多教學工具').click();
  await teacher.locator('#journey-actions').getByText('教學品牌頁').click();
  const editor=teacher.locator('#teacher-pages');
  const handle='qa-'+randomUUID().slice(0,8);
@@ -177,6 +180,7 @@ try{
     await applicant.close();
    }
    await editor.locator('.page-close').click();
+   if(!await teacher.locator('#journey-actions').getByText('連結申請').isVisible())await teacher.getByText('更多教學工具').click();
    await teacher.locator('#journey-actions').getByText('連結申請').click();
    const inbox=teacher.locator('#connect-now');
    await expect(inbox.locator('article')).toHaveCount(1);
@@ -187,6 +191,7 @@ try{
    await inbox.getByText('發出學生邀請').click();
    await expect(inbox).toContainText('已發出站內邀請');
    await inbox.locator('.connect-close').click();
+   if(!await teacher.locator('#journey-actions').getByText('教學品牌頁').isVisible())await teacher.getByText('更多教學工具').click();
    await teacher.locator('#journey-actions').getByText('教學品牌頁').click();
    console.log('directory to request, withdrawal and teacher approval PASS');
   }
@@ -241,6 +246,7 @@ try{
   await person.click('#join-confirm');
   await expect(person.locator('#course-strip')).toContainText(role==='student'?'QA lesson':'QA 預約');
   if(role==='student'){
+   if(!await teacher.locator('#journey-actions').getByText('開放預約時段').isVisible())await teacher.getByText('更多教學工具').click();
    await teacher.locator('#journey-actions').getByText('開放預約時段').click();
    const offer=teacher.locator('#connect-now');
    await offer.locator('input[type=text]').fill('QA 預約');
@@ -283,6 +289,7 @@ try{
    await expect(person.locator('#course-strip')).toContainText('QA 預約');
    await teacher.reload();
    await expect(teacher.locator('#course-strip')).toContainText('QA 預約');
+   if(!await teacher.locator('#journey-actions').getByText('開放預約時段').isVisible())await teacher.getByText('更多教學工具').click();
    await teacher.locator('#journey-actions').getByText('開放預約時段').click();
    const bookedSlot=offer.locator('.slot-list article').filter({hasText:'QA 預約'});
    await bookedSlot.getByText('停止開放').click();
@@ -309,6 +316,7 @@ try{
    await expect(book.locator('input')).toHaveCount(0);
    await book.locator('.connect-close').click();
    console.log('teacher Meet link and student read-only classroom PASS');
+   if(!await teacher.locator('#journey-actions').getByText('課程套票').isVisible())await teacher.getByText('更多教學工具').click();
    await teacher.locator('#journey-actions').getByText('課程套票').click();
    await offer.locator('input:not([type])').fill('QA 月票');
    await offer.getByText('登記套票').click();

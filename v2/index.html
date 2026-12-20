@@ -44,7 +44,7 @@
       <div class="topbar"><div class="breadcrumb">我的工作空間 <span>/</span> <strong id="breadcrumb-name">今天</strong></div><div class="top-actions"><div class="role-switcher"><button type="button" id="role-indicator" class="role-indicator" aria-haspopup="true" aria-expanded="false" aria-controls="role-menu"><span id="role-indicator-icon" aria-hidden="true">◌</span><span id="role-indicator-text">正在確認登入身分</span><span class="role-chevron" aria-hidden="true">⌄</span></button><div id="role-menu" class="role-menu hidden" role="group" aria-label="選擇目前使用身分"><button type="button" data-role-choice="teacher">老師模式<small>排課、學生與收款</small></button><button type="button" data-role-choice="parent">家長模式<small>孩子的學習、課程與付款</small></button><button type="button" data-role-choice="student">學生模式<small>我的課程與學習回饋</small></button></div></div><span id="connection-status" class="status-pill"><i></i> 正在確認登入身分</span><a class="round-icon hidden" id="system-admin-shortcut" href="./v5-admin.html" title="系統管理" aria-label="系統管理">⌘</a><button class="round-icon" id="ops-inbox" type="button" title="通知與客服" aria-label="通知與客服" hidden>✉</button><button class="round-icon" id="account-action" title="帳號與設定" aria-label="帳號與設定">⚙</button></div></div>
       <div class="content-wrap">
         <section class="greeting" id="greeting"><div><p class="eyebrow">A LITTLE PROGRESS, EVERY DAY <span class="eyebrow-line"></span></p><h1 id="greeting-title">把每一堂課，<em>好好記下來。</em></h1><p id="greeting-copy">從課程到收款，讓重要的小事都有自己的位置。</p></div><button class="primary-button" id="top-add"><span>＋</span> 新增課程</button></section>
-        <div id="journey-actions" hidden></div>
+        <div id="student-next" hidden></div><div id="journey-actions" hidden></div>
         <section id="course-strip" hidden aria-label="課程速覽"></section>
 
         <div id="workspace-setup" class="card onboarding-card hidden" aria-live="polite">
@@ -136,8 +136,8 @@
           <div class="section-row page-head"><div><h2 id="billing-title">收付款整理</h2><p class="section-sub">清楚對帳，不再一筆一筆慢慢算</p></div><div class="month-controls"><button id="billing-prev" aria-label="上個月">‹</button><strong id="billing-month"></strong><button id="billing-next" aria-label="下個月">›</button></div></div>
           <label id="qa-accounting-control" class="section-sub hidden"><input id="qa-accounting-toggle" type="checkbox"> 在帳務中顯示已標記的 QA 測試資料（正式總計預設排除）</label>
           <div class="billing-summary" id="billing-summary"></div>
-          <article class="card hidden" id="v56-parent-family-panel" aria-label="Team 家長專屬帳務">
-            <div class="section-row"><div><h2>Team 孩子的帳務與更正紀錄</h2>
+          <article class="card hidden" id="v56-parent-family-panel" aria-label="團隊家長專屬帳務">
+            <div class="section-row"><div><h2>團隊課程帳務與更正紀錄</h2>
               <p class="section-sub">依已授權的 Team 與孩子分組顯示；管理者需先對應 V4 學生，家長親自同意且連結持續有效才可查看。學生不顯示任何金額。</p></div></div>
             <div class="month-controls"><button type="button" aria-label="Team 上個月" data-v56-family-action="month-prev">‹</button>
               <strong id="v56-parent-family-month"></strong>
@@ -149,7 +149,7 @@
             <div class="form-row"><label>開始日期<input id="billing-export-start" type="date"></label><label>結束日期<input id="billing-export-end" type="date"></label></div>
             <p class="helper-note">勾選要匯出的紀錄；付款日期或老師登錄收款日期符合區間就會顯示。只匯出目前角色有權查看的資料。</p>
             <div class="billing-export-actions"><button class="secondary-button" type="button" data-billing-export-format="excel">匯出 Excel</button><button class="secondary-button" type="button" data-billing-export-format="pdf">匯出 PDF</button></div><div id="payment-batch-history"></div></div></article>
-          <article class="card"><div class="section-row"><div><h2>課程與付款明細</h2><p class="section-sub">家長回報與老師收款分開紀錄</p></div><button class="secondary-button" id="batch-action" type="button">選擇付款期間</button></div><div id="billing-list"></div></article>
+          <article class="card"><div class="section-row"><div><h2>課程與付款明細</h2><p class="section-sub">家長回報與老師收款分開紀錄</p></div><button class="primary-button" type="button" id="direct-receipt" hidden>登記收款</button><button class="secondary-button" id="batch-action" type="button">選擇付款期間</button></div><div id="billing-list"></div></article>
           <article class="card requests-card"><div class="section-row"><h2>請假與付款申請</h2><span class="muted-small">待確認會優先顯示</span></div><div id="requests-list"></div></article>
         </section>
         <section id="view-students" class="page-view hidden">
@@ -529,6 +529,7 @@
       <div class="form-row"><label>課程開始日期<input type="date" id="period-start" required></label><label>課程結束日期<input type="date" id="period-end" required></label></div>
       <div id="period-overview" class="period-summary" aria-live="polite">請選擇日期區間。</div>
       <div id="period-lesson-list" class="period-lesson-list"></div>
+      <label id="receipt-method-label" hidden>收款方式<select id="receipt-method"><option>現金</option><option>轉帳</option><option>行動支付</option><option>其他</option></select></label>
       <div id="parent-payment-fields">
         <label>實際付款日期<input type="date" id="period-paid-on" required></label>
         <label>實際支付金額（NT$）<input type="number" id="period-paid-amount" min="0.01" step="0.01" required></label>
@@ -598,7 +599,7 @@
         </div>
         <p class="section-sub">1 至 5 星，兩項都可以不評分。</p>
         <label>課後備註（選填）<textarea id="lesson-feedback" rows="2" maxlength="2000" placeholder="下次進度、家長需要留意的事項"></textarea></label>
-        <p class="helper-note" id="lesson-learning-visibility-note">上課內容與課後備註會出現在學生的學習紀錄；請只填寫學習重點及回饋，不要寫入付款、收款或 QA 測試資訊。</p>
+        <p class="helper-note" id="lesson-learning-visibility-note">上課內容與課後備註會出現在學生的學習紀錄；請只填寫學習重點及回饋，勿填入帳務資訊。</p>
         <p class="helper-note hidden" id="lesson-learning-finance-warning" role="status">這份內容含有付款、收款或 QA 測試用語，學生可能看到。請確認是否改成學習回饋；系統不會自動刪改原始紀錄。</p>
         <p id="lesson-learning-lock-note" class="helper-note hidden">這堂課已進入付款流程，時間及金額已鎖定；仍可單獨儲存上課內容與回饋。</p>
         <button id="lesson-learning-save" class="secondary-button wide hidden" type="button">只儲存課後回饋</button>
@@ -608,7 +609,9 @@
       </label>
       <div id="lesson-lock-hint" class="helper-note hidden">這堂課已進入付款或收款流程，實際時間、計費時數與金額已鎖定；老師仍可於下方補寫課後紀錄。</div>
       <div id="lesson-teacher-actions" class="lesson-actions">
+        <output id="lesson-fee-preview" aria-live="polite"></output>
         <button type="submit" class="primary-button" id="lesson-save">完成上課</button>
+        <button type="submit" class="secondary-button" id="complete-receive" hidden>完成後登記收款</button>
         <div class="lesson-secondary-actions">
           <button type="button" class="secondary-button hidden" id="lesson-edit-plan">編輯排課資料</button>
           <button type="button" class="secondary-button" id="lesson-student-leave">學生請假</button>
@@ -683,6 +686,7 @@
         <label><input id="managed-student-qa" type="checkbox"> 標記為 QA 測試學生；正式帳務總計預設排除其課程和付款</label>
         <button type="submit" class="secondary-button">儲存基本資料</button>
       </form>
+      <section id="student-ledger"></section>
       <details class="student-management-section student-account-disclosure" id="managed-student-disclosure">
         <summary>學生登入帳號 · 查看邀請與連結</summary>
         <p class="section-sub">此區包含邀請、撤銷邀請與解除連結；一般學生資料不受影響。</p>
@@ -744,6 +748,8 @@
       <label><input type="checkbox" value="1"><span>一</span></label><label><input type="checkbox" value="2"><span>二</span></label><label><input type="checkbox" value="3"><span>三</span></label><label><input type="checkbox" value="4"><span>四</span></label><label><input type="checkbox" value="5"><span>五</span></label><label><input type="checkbox" value="6"><span>六</span></label><label><input type="checkbox" value="7"><span>日</span></label>
     </div><small class="helper-note" id="record-weekday-hint" aria-live="polite">多個星期可以一次設定；修改日期時不會覆蓋多選結果。</small></div>
     <label id="until-label" class="hidden"><span id="repeat-until-caption">重複到日期（可留空，空白代表長期）</span><input type="date" id="record-until"></label>
+    <section class="record-estimate"><output id="record-preview" aria-live="polite"></output>
+      <details id="record-dates" hidden><summary id="record-span"></summary><p id="record-days"></p></details></section>
     <div class="form-actions"><button type="button" class="secondary-button" data-close="record-modal">取消</button><button type="submit" class="primary-button" id="save-record">儲存課程</button></div>
   </form></dialog>
   <dialog class="modal" id="student-modal"><form id="student-form" class="modal-inner"><div class="modal-head"><div><p class="eyebrow">NEW STUDENT</p><h2>新增學生</h2></div><button type="button" class="close-modal" data-close="student-modal">×</button></div><label>學生稱呼<input id="student-name" name="name" maxlength="80" required placeholder="例如：小明"></label><label>常用科目<input name="subject" maxlength="80" value="數學" list="student-subject-options" required><datalist id="student-subject-options"></datalist></label><label>鐘點費（NT$）<input name="hourly_rate" type="number" min="0" value="500" step="1" list="student-rate-options" required><datalist id="student-rate-options"></datalist></label><div class="form-actions"><button type="button" class="secondary-button" data-close="student-modal">取消</button><button class="primary-button" type="submit">儲存學生</button></div></form></dialog>

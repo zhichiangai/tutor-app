@@ -10,7 +10,7 @@ grep -q '^node setup.mjs sql$' <(tr -d '\r' < qa_portable/run.sh)
 {
  tr -d '\r' < qa_portable/run.sh | sed -n '1,/^node setup.mjs sql$/p'
  cat <<'DRILL'
-for f in "$src"/supabase/candidates/20261218*.sql "$src"/supabase/candidates/20261220*.sql "$src"/tests/{free-two,renewal,booking,digest,mail}-isolated.sql; do
+for f in "$src"/supabase/candidates/20261218*.sql "$src"/supabase/candidates/20261220*.sql "$src"/tests/{free-two,renewal,booking,digest,mail,journey}-isolated.sql; do
  echo "$(basename "$f")"
  node ../role-tools/sql.mjs < "$f"
 done
