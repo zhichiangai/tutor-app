@@ -374,16 +374,19 @@ try{
   await attendee.goto(fixture.baseUrl+'/v2/index.html');
   await signIn(attendee,accounts.student);
   const dialog=attendee.locator('#connect-now');
-  for(const url of [old,current,current]){
+  await expect(card.locator('[role=timer]')).toContainText(/剩餘 \d\d:\d\d/);
+  for(const [index,url] of [old,current,current].entries()){
    await attendee.goto(url);
-   if(url===old||await card.getByText('已簽到',{exact:false}).count()){
+   if(index===2){
+    await expect(dialog).toContainText('您已完成簽到');
+    await expect(dialog.getByText('確認本人簽到')).toHaveCount(0);
+   }else if(url===old){
     await expect(dialog).toContainText('簽到碼失效');
    }else{
     await dialog.getByText('確認本人簽到').click();
     await expect(dialog).toContainText('簽到完成');
-    await teacher.locator('#connect-now .connect-close').click();
-    await teacher.locator('#journey-actions').getByText('教室與簽到').click();
-    await expect(card).toContainText('已簽到');
+    await expect(card).toContainText('已簽到',{timeout:15000});
+    await expect(field).toHaveCount(0);
    }
    await dialog.locator('.connect-close').click();
   }
