@@ -1,6 +1,6 @@
 // V5.1 contract against disposable localhost Supabase and synthetic users ONLY.
 import {test,expect} from '@playwright/test';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -36,14 +36,19 @@ const newStudent=(teacherId)=>({
  id:randomUUID(),teacher_id:teacherId,name:'V5 Synthetic Student',
  subject:'數學',hourly_rate:500
 });
+// v4-browser-e2e deliberately moves migration 65 outside the checkout.
+// Only that frozen compatibility job exercises the original cumulative limits.
+const frozen=Boolean(process.env.RUNNER_TEMP&&existsSync(process.env.RUNNER_TEMP+'/migration65-candidate.sql')&&
+ !existsSync('supabase/migrations/20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql'));
 test.beforeAll(()=>{
+ assert.equal(db("select exists(select from information_schema.columns where table_schema='public' and table_name='students' and column_name='is_archived')"),frozen?'f':'t');
  // The isolated migration snapshot predates the deployed two-seat release.
  const definition=db("select pg_get_functiondef('public.v5_my_plan()'::regprocedure)");
  if(definition.includes("when 'free' then 3 when 'pro' then 20")){
   db(readFileSync(new URL('../../supabase/candidates/20261220150000_free_two.sql',import.meta.url),'utf8'));
  }
 });
-test('Free active student quota, manual Pro/Team grants and teacher cap',async ()=>{
+test('Free '+(frozen?'frozen cumulative':'active')+' student quota, manual Pro/Team grants and teacher cap',async ()=>{
  const teacher=await login('teacher');
  const other=await login('stranger');
  const teacherId=f.actors.teacher.id;
@@ -61,7 +66,7 @@ test('Free active student quota, manual Pro/Team grants and teacher cap',async (
  assert.equal(plan.data.plan,'free');
  const initialBillingFlag=plan.data.billing_enabled;
  assert.equal(typeof initialBillingFlag,'boolean');
- assert.equal(plan.data.student_limit,2);
+ assert.equal(plan.data.student_limit,frozen?3:2);
  assert.equal(plan.data.teacher_limit,1);
  assert.equal(plan.data.student_used,2,'V4 fixture has two synthetic students');
 
@@ -70,9 +75,15 @@ test('Free active student quota, manual Pro/Team grants and teacher cap',async (
  assert.equal(outsider.status,200);
  assert.equal(outsider.data,null);
 
+ const third=newStudent(teacherId);
+ if(frozen){
+  assert.equal((await rest(teacher,'POST','students?select=id',third)).status,201);
+  assert.equal((await rest(teacher,'DELETE','students?id=eq.'+third.id)).status,200);
+  assert.notEqual((await rest(teacher,'POST','students?select=id',third)).status,201);
+ }
  let result=await rest(teacher,'POST','students?select=id',newStudent(teacherId));
- assert.notEqual(result.status,201,'Free 3rd student must be blocked in DB');
- assert.equal((await getPlan()).data.student_used,2);
+ assert.notEqual(result.status,201,'Free quota must be enforced by DB');
+ assert.equal((await getPlan()).data.student_used,frozen?3:2);
 
  // A signed-in browser cannot grant a different plan.
  result=await rest(teacher,'PATCH',
@@ -93,15 +104,17 @@ test('Free active student quota, manual Pro/Team grants and teacher cap',async (
  assert.equal(plan.data.plan,'pro');
  assert.equal(plan.data.monthly_price_twd,99);
  assert.equal(plan.data.billing_enabled,initialBillingFlag,'grant must not change the billing flag');
- assert.equal(plan.data.student_limit,20);
- const third=newStudent(teacherId);
+ assert.equal(plan.data.student_limit,frozen?30:20);
+ if(!frozen){
  result=await rest(teacher,'POST','students?select=id',third);
  assert.equal(result.status,201);
  assert.equal((await getPlan()).data.student_used,3);
  assert.equal((await rest(teacher,'DELETE','students?id=eq.'+third.id)).status,200);
  assert.equal((await getPlan()).data.student_used,2);
  assert.notEqual((await rest(teacher,'POST','students?select=id',third)).status,201,'deleted identifiers stay retired');
+ }
  assert.equal((await rest(teacher,'POST','students?select=id',newStudent(teacherId))).status,201);
+ assert.equal((await getPlan()).data.student_used,frozen?4:3);
 
  db("select tutor_private.v5_admin_grant_entitlement('"+ws+"','team',0,"+
   "'CI operator','Synthetic authorized Team grant');");
@@ -118,11 +131,11 @@ test('Free active student quota, manual Pro/Team grants and teacher cap',async (
  db("select tutor_private.v5_admin_grant_entitlement('"+ws+"','free',0,"+
   "'CI operator','Synthetic downgrade preserves history');");
  plan=await getPlan();
- assert.equal(plan.data.student_used,3);
+ assert.equal(plan.data.student_used,frozen?4:3);
  assert.equal(plan.data.student_can_add,false);
  assert.equal(plan.data.teacher_used,2);
  assert.equal(plan.data.teacher_can_add,false);
- assert.equal(plan.data.student_limit,2);
+ assert.equal(plan.data.student_limit,frozen?3:2);
  result=await rest(teacher,'POST','students?select=id',newStudent(teacherId));
  assert.notEqual(result.status,201);
 
