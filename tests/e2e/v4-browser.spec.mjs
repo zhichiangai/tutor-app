@@ -83,6 +83,12 @@ test('PKCE generates a code challenge without visiting Google or exchanging toke
 test('teacher ledger excludes QA lesson from official summary',async ({page})=>{
  await login(page,'teacher');
  await navigate(page,'billing');
+ await expect(page.locator('#qa-accounting-control')).toBeHidden();
+ await expect(page.locator('#billing-list')).not.toContainText('CI QA Student');
+ await page.route('**/api/v5-admin?access=1',route=>route.fulfill({json:{authorized:true}}));
+ await page.reload();
+ await expect(page.locator('#system-admin-shortcut')).not.toHaveClass(/hidden/);
+ await navigate(page,'billing');
  await expect(page.locator('#billing-summary')).toContainText('NT$ 1,000');
  await expect(page.locator('#billing-summary')).not.toContainText('NT$ 1,500');
  await expect(page.locator('#qa-accounting-control')).toBeVisible();

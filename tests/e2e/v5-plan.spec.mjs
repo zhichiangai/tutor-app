@@ -36,6 +36,13 @@ const newStudent=(teacherId)=>({
  id:randomUUID(),teacher_id:teacherId,name:'V5 Synthetic Student',
  subject:'數學',hourly_rate:500
 });
+test.beforeAll(()=>{
+ // The isolated migration snapshot predates the deployed two-seat release.
+ const definition=db("select pg_get_functiondef('public.v5_my_plan()'::regprocedure)");
+ if(definition.includes("when 'free' then 3 when 'pro' then 20")){
+  db(readFileSync(new URL('../../supabase/candidates/20261220150000_free_two.sql',import.meta.url),'utf8'));
+ }
+});
 test('Free active student quota, manual Pro/Team grants and teacher cap',async ()=>{
  const teacher=await login('teacher');
  const other=await login('stranger');
