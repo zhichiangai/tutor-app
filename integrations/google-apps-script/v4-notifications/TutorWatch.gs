@@ -70,7 +70,7 @@ function tutorWatch1220() {
     if(!urgent&&!due)return;
     const cfg=v4InspectSender_();
     if(!cfg.senderAvailable||!(cfg.remainingRecipients>=1)||cfg.sender!=='tutor-notify@rapid4grad.com')throw Error('寄件設定未就緒');
-    const title=[urgent?'連續兩次檢查異常':'',due?'三日營運摘要':''].filter(Boolean).join('與');
+    const title=[urgent?'連續兩次檢查異常':'',alerts.includes('/api/center-health')?'請核對登入、資料庫與備份狀態':'',due?'三日營運摘要':''].filter(Boolean).join('與');
     const digest=due?'\n\n'+tutorDigest_(props):'';
     const message=today+'｜網站、登入服務、資料庫及金流停用狀態\n檢查 '+state.total+' 次，異常 '+state.bad+' 次。\n目前需檢查：'+(failed.join('、')||'無')+'\nhttps://tutor.rapid4grad.com/v2/index.html';
     const review=state.unconfirmed?'\n前次有 '+state.unconfirmed+' 封寄件結果不明，最近一次為 '+state.lastUnconfirmed+'。請核對寄件備份，系統未自動重寄。':'';

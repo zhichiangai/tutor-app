@@ -309,6 +309,14 @@ async function openClassroom(code=null){
   if(activeUser?.id===id&&state.role===role)await classroom(client,role==="teacher",code);
  }catch{toast("教室暫時無法開啟")}
 }
+async function openMaterials(){
+ const uid=activeUser?.id,mode=state.role,stamp=authDataGeneration;
+ const valid=()=>!!uid&&activeUser?.id===uid&&stamp===authDataGeneration&&mode===state.role;
+ try{
+  const {materials}=await import('./materials.js');
+  if(valid())await materials(client,mode,visibleStudents().filter(s=>!s.is_archived),valid,mode==='parent'?state.childFocus:null);
+ }catch{if(valid())toast('暫時無法開啟教材')}
+}
 function nextInvite(){
  if(activeUser&&authPhase==="ready"&&!document.querySelector("#first-journey[open]")){
   const ticket=sessionStorage.getItem("room-check");
@@ -538,6 +546,7 @@ function journeyActions(){
     }catch{if(valid())toast("暫時無法讀取申請")}
    });
    add("教室與簽到",()=>openClassroom());
+   add("教材與檔案",openMaterials);
    if(visibleStudents().length)add("課程套票",openPasses);
    const tools=document.createElement("details"),summary=document.createElement("summary");
    tools.className="more-teaching";summary.textContent="更多教學工具";
@@ -546,7 +555,7 @@ function journeyActions(){
    tools.ontoggle=()=>{try{localStorage.setItem(key,tools.open?"open":"closed")}catch{}};
    tools.append(summary);
    for(const item of Array.from(bar.children).slice(secondaryStart)){
-    if(item.textContent!=="教室與簽到")tools.append(item);
+    if(!["教室與簽到","教材與檔案"].includes(item.textContent))tools.append(item);
    }
    bar.append(tools);
   }
@@ -571,6 +580,7 @@ function journeyActions(){
   add("找老師",()=>launchPages());
   if(state.studentPortal?.students?.length)add("預約課程",openTimeSlots);
   if(state.studentPortal?.students?.length)add("線上教室",()=>openClassroom());
+  if(state.studentPortal?.students?.length)add("我的教材",openMaterials);
   if(state.studentPortal?.students?.length)add("課程套票",openPasses);
   add("團隊邀請",()=>focus("settings","v5-student-auth-card"));
  }else if(state.role==="parent"&&state.view==="home"){
@@ -580,6 +590,7 @@ function journeyActions(){
   const children=visibleStudents();
   if(children.length)courseInboxButton(add,false);
   if(children.length)add("課程套票",openPasses);
+  if(children.length)add("孩子的教材",openMaterials);
   if(children.length>1){
    const select=document.createElement("select");select.setAttribute("aria-label","查看孩子的行程");
    select.add(new Option("所有孩子的行程",""));

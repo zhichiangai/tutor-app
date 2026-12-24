@@ -11,6 +11,13 @@ module.exports=async(req,res)=>{
     fetch(cfg.url+'/auth/v1/health',{headers:{apikey:cfg.publishable},redirect:'error',signal:AbortSignal.timeout(9000)})
    ]);
    ok=db===true&&auth.ok;
+   if(ok&&process.env.TUTOR_DRIVE_MONITOR==='true'){
+    const {drive}=await privilegedRpc(fetch,cfg,'recovery_summary',{});
+    const age=Date.now()-Date.parse(drive?.snapshot_at);
+    const verified=Date.parse(drive?.verified_at);
+    ok=drive?.status==='verified'&&age>=0&&age<36*3600000&&
+      verified>=Date.parse(drive.snapshot_at)&&verified<=Date.now();
+   }
   }catch{}
  }
  res.statusCode=ok?200:503;
