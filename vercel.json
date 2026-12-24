@@ -1,5 +1,9 @@
 {
+  "crons": [{"path":"/api/backup-drive","schedule":"0 20 * * *"}],
   "rewrites": [
+    {"source":"/file-panel.js","destination":"/v2/file-panel.js"},
+    {"source":"/materials.js","destination":"/v2/materials.js"},
+    {"source":"/materials.css","destination":"/v2/materials.css"},
     {
       "source": "/",
       "destination": "/v2/index.html"

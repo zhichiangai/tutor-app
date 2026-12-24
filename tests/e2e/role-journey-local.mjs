@@ -198,6 +198,34 @@ try{
  }
  await visitor.close();await editor.locator('.page-close').click();
  console.log('teacher draft, link, search and unpublish PASS');
+ await teacher.getByText('教材與檔案',{exact:true}).click();
+ const library=teacher.locator('.material-hub');
+ for(const family of [false,true]){
+  await library.locator('select').selectOption({index:1});
+  await library.getByLabel('教材名稱').fill(family?'家庭共讀':'個別練習');
+  await library.locator('input[type=url]').fill('https://drive.google.com/file/d/fixture'+Number(family)+'/view');
+  await library.locator('input[type=checkbox]').setChecked(family);
+  await library.getByText('分享教材',{exact:true}).click();
+  await expect(library.locator('article')).toHaveCount(family?2:1);
+ }
+ await library.getByText('上傳檔案與查看作業').click();
+ await expect(library.getByLabel('選擇附件')).toBeVisible();
+ await expect(library.getByText('允許已連結家長下載')).toBeVisible();
+ const bridge=process.env.QA_FILE_BRIDGE==='1'?await import('./qa-files-1225.mjs'):null;
+ const uploadFixture=async(page,hub,button)=>{
+  await bridge.wire(page);
+  const target=hub.locator('.file-panel select');
+  if(!await target.inputValue())await target.selectOption({index:1});
+  await hub.getByLabel('選擇附件').setInputFiles({name:'QA.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')});
+  await hub.getByText(button,{exact:true}).click();
+  await expect(hub.getByText('等待掃描與加密備份')).toBeVisible();
+  await bridge.fixtureScan();
+  await hub.getByText('重新整理檔案').click();
+  await expect(hub.getByText('等待掃描與加密備份')).toHaveCount(0);
+ };
+ if(bridge)await uploadFixture(teacher,library,'送出教材');
+ await library.getByText('關閉').click();
+ console.log('teacher private and family links PASS');
  for(const role of ['student','parent']){
   await teacher.locator('#journey-actions').getByText('邀請學生或家長').click();
   await teacher.selectOption('#connect-now select',{index:1});
@@ -245,6 +273,24 @@ try{
   await expect(person.locator('#join-confirm')).toBeVisible();
   await person.click('#join-confirm');
   await expect(person.locator('#course-strip')).toContainText(role==='student'?'QA lesson':'QA 預約');
+  await person.getByText(role==='student'?'我的教材':'孩子的教材',{exact:true}).click();
+  const shared=person.locator('.material-hub');
+  await expect(shared.getByText('家庭共讀')).toBeVisible();
+  await expect(shared.locator('article')).toHaveCount(role==='student'?2:1);
+  await expect(shared.locator('form')).toHaveCount(0);
+  await shared.locator('.file-toggle').click();
+  if(bridge&&role==='student'){
+   await expect(shared.getByText('下載檔案')).toBeVisible();
+   await uploadFixture(person,shared,'繳交作業');
+   const result=person.waitForEvent('download',{timeout:7000});
+   await shared.getByText('下載檔案').last().click();
+   assert.equal((await result).suggestedFilename(),'QA.png');
+   console.log('teacher upload, student homework, download (fixture storage and scan) PASS');
+  }else await expect(shared.locator('.file-panel [role=status]')).toHaveText('目前沒有檔案');
+  await expect(shared.locator('input[type=file]')).toHaveCount(role==='student'?1:0);
+  await expect(shared.locator('input[type=checkbox]')).toHaveCount(0);
+  await shared.getByText('關閉').click();
+  console.log(role,'materials scope PASS');
   if(role==='student'){
    if(!await teacher.locator('#journey-actions').getByText('開放預約時段').isVisible())await teacher.getByText('更多教學工具').click();
    await teacher.locator('#journey-actions').getByText('開放預約時段').click();
@@ -349,7 +395,7 @@ try{
    do $$ declare t timestamp:=now() at time zone 'Asia/Taipei'; n int;
    begin
     if inet_server_addr() is not null or current_setting('data_directory')<>'${process.env.QA_DIR}/db' then raise exception 'local only';end if;
-    update public.lesson_records set lesson_date=t::date,start_time=to_char(t,'HH24:MI'),
+    update public.lesson_records set lesson_date=t::date,start_time=to_char(least(t,t::date+time '23:58'),'HH24:MI'),
       end_time=to_char(least(t+interval '45 min',t::date+time '23:59'),'HH24:MI')
       where subject='QA 預約' and type='planned';
     get diagnostics n=row_count;
@@ -464,5 +510,23 @@ try{
  await view.locator('a[href="#backup"]').click();
  await expect(view).toContainText('0 ／ 99 張');
  await expect(view).toContainText('表數不符');
+ await expect(view.locator('.recovery-grid .pending')).toHaveCount(4);
+ await ops.evaluate(async()=>{
+  const {renderOps}=await import('/v2/ops-ui.js');
+  const now=new Date().toISOString(),old=new Date(Date.now()-3*86400000).toISOString();
+  const proof={status:'verified',snapshot_at:old,verified_at:now};
+  renderOps({checked_at:now,workspaces:[],accounts:[],backups:[],health:{expectedTables:107},
+   recovery:{drive:proof,archive:proof,restore:{...proof,status:'failed'}}});
+ });
+ await expect(view.locator('.recovery-grid .verified')).toHaveCount(1);
+ await expect(view.locator('.recovery-grid .verified')).toContainText('Windows 月封存');
+ await expect(view).toContainText('請核對快照日期');
+ await expect(view).toContainText('驗證失敗');
+ await expect.poll(()=>ops.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  console.log('admin health and backup (mock counts) PASS');
+ if(bridge){
+  await bridge.operator(ops);
+  await expect(view).toContainText('已備份 2');
+  console.log('browser admin capacity with isolated database PASS');
+ }
 }finally{await browser.close()}

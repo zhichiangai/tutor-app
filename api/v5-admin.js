@@ -102,15 +102,17 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
   try{
    const scope=/[?]center=(live|test|all)$/.exec(String(req.url||''))?.[1];
    if(scope){
-    const [data,counts]=await Promise.all([
+    const [data,counts,recovery,capacity]=await Promise.all([
      privilegedRpc(fetchImpl,cfg,'center_data',{p_scope:scope}),
-     privilegedRpc(fetchImpl,cfg,'ops_health_counts',{}).catch(()=>null)
+     privilegedRpc(fetchImpl,cfg,'ops_health_counts',{}).catch(()=>null),
+     privilegedRpc(fetchImpl,cfg,'recovery_summary',{}).catch(()=>null),
+     privilegedRpc(fetchImpl,cfg,'lesson_capacity',{}).catch(()=>null)
     ]);
     if(data?.scope!==scope||!Array.isArray(data.workspaces))throw Error();
     const keys=['expectedTables','review','lateGrants','scheduled','late','pendingCancel'];
     const health=keys.every(k=>Number.isSafeInteger(counts?.[k])&&counts[k]>=0)&&
      counts.expectedTables>0&&counts.late<=counts.scheduled?Object.fromEntries(keys.map(k=>[k,counts[k]])):null;
-    return send(res,200,{...data,health});
+    return send(res,200,{...data,health,recovery,capacity});
    }
    if(String(req.url||'').endsWith('?ops=1')){
     const [workspaces,ops]=await Promise.all(['v5_admin_snapshot','ops_dashboard'].map(name=>privilegedRpc(fetchImpl,cfg,name,{})));
@@ -164,6 +166,11 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
    rpcName='ops_manage';
    args={p_actor:caller.id,p_action:'access',p_data:input};
   }
+ }else if(input.action==='gift_space'){
+  if(![25,50,100].includes(input.mb)||![7,30,90].includes(input.days))return send(res,400,{error:'invalid_capacity'});
+  phrase='SPACE '+id.slice(0,8)+' '+input.mb+' '+input.days;
+  rpcName='gift_lesson_space';
+  args={wid:id,operator_id:caller.id,mb:input.mb,days:input.days,note:input.reason.trim()};
  }else if(input.action==='release_qa'){
   if(!Number.isSafeInteger(input.expected_count)||input.expected_count<1)
    return send(res,400,{error:'invalid_expected_count'});
@@ -181,4 +188,4 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
  }catch{return send(res,409,{error:'operator_action_not_applied_check_state'})}
 }
 module.exports=async function v5Admin(req,res){return handle(req,res)};
-module.exports._test={handle,adminConfig,privilegedRpc};
+module.exports._test={handle,adminConfig,privilegedRpc,authorizedCaller};

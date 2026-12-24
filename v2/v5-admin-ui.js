@@ -25,7 +25,7 @@ function current(){
 function updateView(){
  const w=current();state.selected=w;
  $('grantTarget').textContent=w?w.workspace_name+' · '+w.workspace_id.slice(0,8):'';
- for(const id of ['grant-form','qa-form']){
+ for(const id of ['grant-form','qa-form','space-form']){
   $(id).reset();
   $(id).toggleAttribute('data-locked',!w||(id==='grant-form'&&w.kind==='founder'));
  }
@@ -166,6 +166,15 @@ $('scope').onchange=()=>{
  void refresh();
 };
 $('reload').addEventListener('click',()=>void refresh());
+$('space-form').addEventListener('submit',event=>{
+ event.preventDefault();
+ const w=current();if(!w||state.busy)return;
+ const mb=Number($('space-mb').value),days=Number($('space-days').value),reason=$('space-reason').value.trim();
+ if(reason.length<10)return showStatus('請填寫至少 10 字的原因',true);
+ const key=w.workspace_id.slice(0,8);
+ if(confirm(w.workspace_name+' · '+key+'\n贈送 '+mb+' MB，共 '+days+' 天。全站容量限制仍適用，無需付款。'))
+  void mutate({action:'gift_space',workspace_id:w.workspace_id,mb,days,reason,confirm:'SPACE '+key+' '+mb+' '+days});
+});
 $('grant-form').addEventListener('submit',event=>{
  event.preventDefault();
  const w=current();if(!w||w.kind==='founder')return;

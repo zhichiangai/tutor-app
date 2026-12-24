@@ -40,6 +40,7 @@
  input,select,textarea,label{min-width:0}
  </style>
 <link rel="stylesheet" href="./ops.css">
+<link rel="stylesheet" href="./materials.css">
 </head>
 <body>
  <aside id="sidebar">
@@ -104,6 +105,15 @@
      <label>確認文字<input id="grant-confirm" autocomplete="off" spellcheck="false" required></label>
      <button type="submit">套用方案與記錄稽核</button>
     </form>
+    <details><summary>贈送附件空間</summary>
+     <form id="space-form">
+      <p>只調整附件容量，不影響方案、學生名額或付款。有效贈送不能疊加，到期保留原檔。</p>
+      <label>額外容量<select id="space-mb"><option>25</option><option>50</option><option>100</option></select> MB</label>
+      <label>有效天數<select id="space-days"><option>7</option><option>30</option><option>90</option></select></label>
+      <label>贈送原因<textarea id="space-reason" minlength="10" maxlength="500" required></textarea></label>
+      <button type="submit">確認贈送內容</button>
+     </form>
+    </details>
    </section>
    <section data-page="tools" class="panel">
     <h2>歷史測試名額清理</h2>

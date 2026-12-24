@@ -12,6 +12,23 @@ const pages=menus.flatMap(m=>m.slice(1)),titles=Object.fromEntries(pages);
 const paths=['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M3 18l7-8 4 4 7-9m-6 0h6v6','M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 5h4','M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21a8 7 0 0 1 16 0','M3 6h7l2 3h9v11H3z','M5 21v-2a6 6 0 0 1 12 0v2M7 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0M18 5q5 3 0 7m1 3 3 5','M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2','M3 4h9l9 9-8 8-10-10zM8 8h.1','M3 5h18v14H3zM3 10h18M7 15h3','M4 20V9m6 11V4m6 16V13m5 7H2','M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C1 8 8-3 12 8 16-3 23 8 12 8','M3 4h18v14H9l-6 4zM8 9h8m-8 4h4','M4 10v5h5l10 4V5L9 10zM6 15l2 6','M2 12h5l3-8 4 16 3-8h5','M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4','M3 5h18v6H3zM3 13h18v6H3zM6 8h1m-1 8h1','M3 7h18M3 17h18M8 4v6m8 4v6','M12 3l9 4v5q0 6-9 10-9-4-9-10V7zM9 12l2 2 4-4'];
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[pages.findIndex(x=>x[0]===k)]+'"/></svg>';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function backupCards(data){
+ const b=data.backups[0],events=data.recovery||{};
+ const ok=b&&b.bytes>0&&recent(b.created_at,1.5)&&b.table_count===data.health?.expectedTables;
+ const card=(label,good,detail)=>'<article class="'+(good?'verified':'pending')+'"><small>'+label+'</small><strong>'+(good?'已核對':'待確認')+'</strong><span>'+esc(detail)+'</span></article>';
+ const proof=(key,label,days)=>{
+  const e=events[key],good=e?.status==='verified'&&recent(e.snapshot_at,days)&&
+   Date.parse(e.snapshot_at)<=Date.parse(e.verified_at)&&Date.parse(e.verified_at)<=Math.min(Date.now(),Date.parse(data.checked_at));
+  const reason=e?.status==='failed'?'驗證失敗':e?.status==='running'?'驗證中':e?.verified_at?'請核對快照日期':'尚無驗證紀錄';
+  return card(label,good,good?'快照 '+time(e.snapshot_at)+' · 驗證 '+time(e.verified_at):reason);
+ };
+ const c=data.capacity;
+ const storage=c?'<article class="'+(c.used>=c.limit*.8||c.oldest&&!recent(c.oldest,1/24)?'pending':'verified')+'"><small>全站附件 · 免費空間</small><strong>'+esc((c.used/1e6).toFixed(1))+' / '+esc(c.limit/1e6)+' MB</strong><progress aria-label="附件容量" max="'+esc(c.limit)+'" value="'+esc(c.used)+'"></progress><span>已備份 '+esc(c.ready)+' · 待掃描 '+esc(c.queued)+' · 未通過 '+esc(c.rejected)+'</span><span>達上限停止上傳，不自動加購。私人連結不計入。</span></article>':'';
+ return '<section class="recovery-grid" aria-label="備份與還原狀態">'+storage+
+ card('資料庫快照',ok,b?time(b.created_at):'尚無快照')+
+ proof('drive','Google Drive 異地副本',1.5)+proof('archive','Windows 月封存',35)+proof('restore','隔離還原演練',35)+
+ '</section>';
+}
 const date=x=>x?new Date(x).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei'}):'—';
 const time=x=>x?new Date(x).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'—';
 const money=x=>'NT$ '+Number(x).toLocaleString('zh-TW',{maximumFractionDigits:2});
@@ -271,7 +288,7 @@ function content(k,q){
   row('網站、登入與備份','<span id="check">檢查中…</span>')+muted('外部監控由 GitHub Actions 每小時排程執行。失敗通知依 GitHub 個人設定。')+
   '<a class="jump" target="_blank" rel="noopener" href="https://github.com/zhichiangai/tutor-app/actions/workflows/center-health.yml">檢視監控紀錄 ↗</a>')+
   healthPanel()+panel('資料檢查',row('用量待核對',w.filter(x=>level(x)==='unknown').length)+row('有過期團隊邀請的帳號',users.filter(u=>u.expired).length)+go('backup','查看備份'));
-  case 'backup':return panel('加密快照',row('台灣時間每天 03:15',tag(recent(data.backups[0]?.created_at,1.5)?'36 小時內已建立':'需要檢查'))+
+  case 'backup':return backupCards(data)+panel('加密快照',row('台灣時間每天 03:15',tag(recent(data.backups[0]?.created_at,1.5)?'36 小時內已建立':'需要檢查'))+
    row('最新快照／現有應用表',data.health?(data.backups[0]?.table_count??0)+' ／ '+data.health.expectedTables+' 張':'無法核對')+
    muted(!data.health?'暫時讀不到現有表數，請稍後再查。':data.backups[0]?.table_count===data.health.expectedTables?'表數符合，仍須還原驗證。':'表數不符，請核對快照時間與資料庫變更。')+
    muted('排程時間為台灣時間。上次備份未滿 20 小時會跳過。')+
