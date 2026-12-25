@@ -51,7 +51,11 @@ async function transfer(snapshot,env,send){
 async function handler(req,res,env,send){
  res.setHeader('Cache-Control','no-store');
  const end=code=>{res.statusCode=code;res.end(code===200?'verified':code===204?'':'unavailable')};
- const cfg=adminConfig(req,env);
+ // Vercel targets the exact production deployment host. Keep POST restore
+ // reports and all administrative routes restricted to the canonical host.
+ const scheduled=req.method==='GET'&&env.VERCEL_ENV==='production'&&
+  /^tutor-app-v2-[a-z0-9-]+\.vercel\.app$/.test(env.VERCEL_URL||'')&&req.headers.host===env.VERCEL_URL;
+ const cfg=adminConfig(scheduled?{headers:{host:'tutor.rapid4grad.com'}}:req,env);
  if(req.method==='POST'){
   if(cfg?.environment!=='production'||req.headers.origin||!/^[A-Za-z0-9_-]{43,128}$/.test(env.CRON_SECRET||''))return end(403);
   const {taken,seal,total,stamp}=req.body||{};
