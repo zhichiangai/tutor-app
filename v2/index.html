@@ -49,8 +49,8 @@
         <section id="course-strip" hidden aria-label="課程速覽"></section>
 
         <div id="workspace-setup" class="card onboarding-card hidden" aria-live="polite">
-          <div><h2>第一步，建立你的教室</h2><p class="section-sub">取個教室名稱，再新增第一位學生、安排第一堂課。已有團隊？可以直接進入教學團隊。</p></div>
-          <button type="button" class="primary-button" id="workspace-start">建立我的教室</button>
+          <div><h2>第一步，建立教學空間</h2><p class="section-sub">取個教學空間名稱，再新增第一位學生、安排第一堂課。已有團隊？可以直接進入教學團隊。</p></div>
+          <button type="button" class="primary-button" id="workspace-start">建立教學空間</button>
         </div>
         <div id="parent-teacher-bar" class="card parent-workspace-filter hidden">
           <label for="parent-teacher-select">查看老師的課程</label>
@@ -760,14 +760,13 @@
       <div class="login-illustration" aria-hidden="true"><span>✿</span></div>
       <div class="login-welcome"><p class="eyebrow">好好上課 · 每一堂，都好好安排</p>
         <h2 id="login-heading">歡迎來到好好上課</h2>
-        <p class="modal-description" id="login-description">老師安排課程、家長了解孩子的學習、學生回顧每次進步。從這裡開始就好。</p>
+        <p class="modal-description" id="login-description">實體家教好幫手。老師安排課程，家長了解孩子的學習，學生回顧每次進步。</p><details class="local-help"><summary>需要協助？查詢常見問題</summary></details>
       </div>
       <div id="login-progress" class="login-progress" role="status" aria-live="polite" hidden>
         <span class="login-spinner" aria-hidden="true"></span>
         <div><strong id="login-progress-title">正在為你準備課程</strong><p id="login-progress-copy">稍等一下，馬上就能看到你的安排。</p></div>
       </div>
       <button class="google-button" id="google-login" type="button"><span class="google-g" aria-hidden="true">G</span>使用 Google 帳號繼續</button>
-      <button type="button" class="text-link" id="find-teachers">先看看有哪些老師 →</button>
       <div class="login-divider" aria-hidden="true"><span>或使用 Email 登入</span></div>
       <form id="email-login-form" class="email-login-form" autocomplete="on">
         <label for="email-login-email">電子郵件<input id="email-login-email" name="email" type="email" autocomplete="username" inputmode="email" maxlength="254" required placeholder="輸入已建立的帳號 Email"></label>
@@ -819,7 +818,7 @@
   <script type="module" src="./app.js"></script>
 <dialog id="ops-dialog" aria-labelledby="ops-title" style="width:min(440px,94vw);max-height:85dvh;padding:24px;border:1px solid #dadad2;border-radius:20px;color:#173f36">
  <form method="dialog"><button style="float:right" aria-label="關閉通知">✕</button></form>
- <h2 id="ops-title">通知與客服</h2>
+ <h2 id="ops-title">通知與客服</h2><details class="local-help"><summary>需要協助？查詢常見問題</summary></details>
  <div id="ops-messages" aria-live="polite"></div>
  <form id="ops-report"><label>問題類型<select id="ops-topic"><option>使用操作</option><option>試用回饋</option><option>登入與綁定</option><option>課程與排課</option><option>會員與帳務</option><option>其他</option></select></label><label>回報問題<textarea style="width:100%;min-height:94px" placeholder="請描述遇到的問題，勿填寫學生個資、密碼或付款資料。" required minlength="3" maxlength="800"></textarea></label>
  <p id="ops-hint" role="status"></p><button class="primary-button">送出問題</button></form>

@@ -25,8 +25,9 @@ export async function teacherPages(client,edit=false,handle=null,account={}){
  const alive=()=>root.open&&root.contains(status);
  root.showModal();
  if(!edit){
+  if(!handle){status.textContent='目前僅提供老師分享的介紹連結。';return}
   const canAsk=['student','parent'].includes(account.role)&&account.email;
-  if(!canAsk)node('p','想加入課程？請先登入學生或家長身分，再從首頁「找老師」送出申請。');
+  node('p','如已約定上課，請老師從學生名單寄出私人邀請。');
   const mine=node('div');
   async function refreshMine(){
    if(!canAsk||!account.valid())return;
@@ -64,29 +65,10 @@ export async function teacherPages(client,edit=false,handle=null,account={}){
     if(error||!Array.isArray(data))throw Error();
     status.textContent=data.length?(handle?'公開教學資訊':'依更新時間顯示，最多 30 位老師'):handle?'這個頁面尚未公開或已下架。':'目前沒有符合的老師。';
     for(const row of data){
-     const box=card(row,results);
-     if(!handle)node('a','查看專屬頁面 →',box).href=url(row.slug);
-     if(canAsk){
-      const label=account.role==='student'?'學生':'家長';
-      const ask=button('以'+label+'身分申請連結',async()=>{
-       if(!account.valid()||!confirm('同意將登入信箱 '+account.email+' 提供給「'+row.title+'」處理申請？請先核對老師身分。申請有效七天，收到邀請後仍須本人確認。'))return;
-       ask.disabled=true;
-       try{
-        const result=await client.rpc('request_teacher',{handle:row.slug,purpose:account.role});
-        if(!alive()||!account.valid())return;
-        if(result.error)throw result.error;
-        ask.textContent='已送出，等待老師邀請';
-        await refreshMine();
-       }catch(error){
-        ask.disabled=false;
-        status.textContent=error?.message==='daily limit'?'今天已送出申請，請在 24 小時後再試。':'暫時無法申請，請確認信箱已驗證且老師仍公開頁面。';
-       }
-      },box);
-     }
+     card(row,results);
     }
    }catch{if(alive()&&id===version)status.textContent='暫時無法搜尋，請稍後再試。'}
   };
-  if(handle)button('搜尋其他老師',()=>{root.close();teacherPages(client,false,null,account)});
   return form.onsubmit();
  }
  let current;
@@ -107,8 +89,8 @@ export async function teacherPages(client,edit=false,handle=null,account={}){
  fields.slug.pattern='[a-z][a-z0-9\\-]{2,39}';
  fields.slug.placeholder='小寫英文開頭，3 至 40 個英數字或連字號';
  const visibility=node('select','',node('label','誰能查看',form));
- for(const [v,label] of [['draft','草稿，只有自己看得到'],['link','公開連結，可被轉傳'],['listed','公開連結並加入站內搜尋']])visibility.add(new Option(label,v));
- visibility.value=current.listed?'listed':current.published?'link':'draft';
+ for(const [v,label] of [['draft','草稿，只有自己看得到'],['link','公開連結，可被轉傳']])visibility.add(new Option(label,v));
+ visibility.value=current.published?'link':'draft';
  const note=node('p','',form);note.setAttribute('role','status');
  const save=node('button','儲存設定',form);save.className='primary-button';
  const preview=node('div');

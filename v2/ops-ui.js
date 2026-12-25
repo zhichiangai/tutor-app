@@ -287,7 +287,10 @@ function content(k,q){
   case 'health':return panel('即時檢查',row('管理員驗證',tag('已通過'))+row('資料庫最近回應',time(data.checked_at))+row('正式金流',tag('已關閉'))+
   row('網站、登入與備份','<span id="check">檢查中…</span>')+muted('外部監控由 GitHub Actions 每小時排程執行。失敗通知依 GitHub 個人設定。')+
   '<a class="jump" target="_blank" rel="noopener" href="https://github.com/zhichiangai/tutor-app/actions/workflows/center-health.yml">檢視監控紀錄 ↗</a>')+
-  healthPanel()+panel('資料檢查',row('用量待核對',w.filter(x=>level(x)==='unknown').length)+row('有過期團隊邀請的帳號',users.filter(u=>u.expired).length)+go('backup','查看備份'));
+  healthPanel()+panel('實體家教 · 全站',data.visits?
+   row('搜尋與新申請',data.visits.locked?'已關閉':'請檢查發布限制')+
+   row('詢問與試教紀錄',Number(data.visits.trials))+row('老師標記已轉正式',Number(data.visits.converted))+
+   row('待確認上課約定',Number(data.visits.waiting))+muted('僅統計保留中的紀錄，不含姓名、上課地點或聯絡資料。'):muted('暫時無法核對，請稍後重新整理。'))+panel('資料檢查',row('用量待核對',w.filter(x=>level(x)==='unknown').length)+row('有過期團隊邀請的帳號',users.filter(u=>u.expired).length)+go('backup','查看備份'));
   case 'backup':return backupCards(data)+panel('加密快照',row('台灣時間每天 03:15',tag(recent(data.backups[0]?.created_at,1.5)?'36 小時內已建立':'需要檢查'))+
    row('最新快照／現有應用表',data.health?(data.backups[0]?.table_count??0)+' ／ '+data.health.expectedTables+' 張':'無法核對')+
    muted(!data.health?'暫時讀不到現有表數，請稍後再查。':data.backups[0]?.table_count===data.health.expectedTables?

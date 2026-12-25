@@ -41,9 +41,19 @@ export async function operator(p){
  assert.ok(rows.length);
  const client=await db.connect();
  try{
- const r=await client.query("select public.center_data('all') as result, public.lesson_capacity() as capacity,public.recovery_summary() as recovery,public.ops_health_counts() as health");
- const {result,capacity,recovery,health}=r.rows[0];
+ const r=await client.query("select public.center_data('all') as result, public.lesson_capacity() as capacity,public.recovery_summary() as recovery,public.ops_health_counts() as health,public.in_person_counts() as visits");
+ const {result,capacity,recovery,health,visits}=r.rows[0];
+ const guard=await client.query(`select
+   has_function_privilege('anon','public.visit_agreement(text,uuid,uuid,jsonb,text)','execute') as anon,
+   has_function_privilege('authenticated','public.in_person_counts()','execute') as admin,
+   has_table_privilege('authenticated','tutor_private.trial_notes','select') as trials,
+   has_table_privilege('authenticated','tutor_private.visit_terms','update') as edits,
+   exists(select from tutor_private.visit_terms where stamp<>'null'::jsonb) as stale,
+   exists(select from public.find_teacher_pages('',null)) as listed`);
+ assert.ok(Object.values(guard.rows[0]).every(x=>x===false));
+ console.log('private grants, change invalidation and directory lock PASS');
+ assert.equal(visits.locked,true);assert.equal(visits.trials,1);
  assert.equal(capacity.ready,1);
- await p.evaluate(async data=>{const {renderOps}=await import('/v2/ops-ui.js');renderOps(data)}, {...result,capacity,recovery,health});
+ await p.evaluate(async data=>{const {renderOps}=await import('/v2/ops-ui.js');renderOps(data)}, {...result,capacity,recovery,health,visits});
  }finally{client.release()}
 }
