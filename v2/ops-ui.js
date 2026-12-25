@@ -290,7 +290,7 @@ function content(k,q){
   healthPanel()+panel('實體家教 · 全站',data.visits?
    row('搜尋與新申請',data.visits.locked?'已關閉':'請檢查發布限制')+
    row('詢問與試教紀錄',Number(data.visits.trials))+row('老師標記已轉正式',Number(data.visits.converted))+
-   row('待確認上課約定',Number(data.visits.waiting))+muted('僅統計保留中的紀錄，不含姓名、上課地點或聯絡資料。'):muted('暫時無法核對，請稍後重新整理。'))+panel('資料檢查',row('用量待核對',w.filter(x=>level(x)==='unknown').length)+row('有過期團隊邀請的帳號',users.filter(u=>u.expired).length)+go('backup','查看備份'));
+   row('試教直接建立學生',Number(data.visits.enrolled||0))+row('預排含交通費',Number(data.visits.fees||0))+row('待確認上課約定',Number(data.visits.waiting))+muted('僅統計保留中的紀錄，不含姓名、上課地點或聯絡資料。'):muted('暫時無法核對，請稍後重新整理。'))+panel('資料檢查',row('用量待核對',w.filter(x=>level(x)==='unknown').length)+row('有過期團隊邀請的帳號',users.filter(u=>u.expired).length)+go('backup','查看備份'));
   case 'backup':return backupCards(data)+panel('加密快照',row('台灣時間每天 03:15',tag(recent(data.backups[0]?.created_at,1.5)?'36 小時內已建立':'需要檢查'))+
    row('最新快照／現有應用表',data.health?(data.backups[0]?.table_count??0)+' ／ '+data.health.expectedTables+' 張':'無法核對')+
    muted(!data.health?'暫時讀不到現有表數，請稍後再查。':data.backups[0]?.table_count===data.health.expectedTables?
