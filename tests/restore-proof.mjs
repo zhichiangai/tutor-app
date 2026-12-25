@@ -14,4 +14,17 @@ test('月還原回報必須簽章正確且未逾時',async()=>{
  assert.equal(await run(),200);
  req.body.total++;assert.equal(await run(),403);
  req.body.stamp-=400000;assert.equal(await run(),400);assert.equal(calls,1);
+ Object.assign(env,{VERCEL_URL:'tutor-app-v2-build123-qa.vercel.app',TUTOR_DRIVE_CLIENT_ID:'test',TUTOR_DRIVE_CLIENT_SECRET:'test',TUTOR_DRIVE_REFRESH_TOKEN:'test'});
+ const cron=async(host,token)=>{
+  await backup._test.handler({method:'GET',headers:{host,authorization:'Bearer '+token}},res,env,async url=>{
+   assert.ok(url.endsWith('/claim_daily_export'));calls++;return Response.json(null)
+  });
+  return res.statusCode
+ };
+ assert.equal(await cron(env.VERCEL_URL,'bad'),403);
+ assert.equal(await cron('tutor-app-v2-other.vercel.app',env.CRON_SECRET),403);
+ assert.equal(await cron(env.VERCEL_URL,env.CRON_SECRET),204);
+ assert.equal(calls,2);
+ env.VERCEL_ENV='preview';
+ assert.equal(await cron(env.VERCEL_URL,env.CRON_SECRET),403);
 });
