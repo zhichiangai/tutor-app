@@ -88,7 +88,10 @@ export async function materials(db,mode,students,valid,child){
    const jwt=(await db.auth.getSession()).data?.session?.access_token;
    if(!jwt||!alive())return;
    const r=await fetch('/api/lesson-files',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+jwt,'Content-Type':'application/json'},body:JSON.stringify({op:'access'})});
-   if(r.ok&&(await r.json()).allowed===true&&alive())toggle.hidden=false;
+   if(r.ok&&alive()){
+    const info=await r.json();
+    if(info.allowed===true){panel.dataset.trial=String(info.trial===true);toggle.hidden=false}
+   }
   })().catch(()=>{});
  }
  try{await load()}catch{if(alive())status.textContent='目前無法讀取教材，請稍後重試。'}

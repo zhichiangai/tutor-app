@@ -49,7 +49,7 @@ async function handle(req,res,env=process.env,send=fetch){
   const actor=user.id;
   const allowed=cfg.environment!=='production'||env.TUTOR_FILES_RELEASE==='open'||
    (env.TUTOR_FILES_TESTERS||'').split(',').includes(require('node:crypto').createHash('sha256').update(actor).digest('hex'));
-  if(op==='access')return end(200,{allowed});
+  if(op==='access')return end(200,{allowed,trial:allowed&&env.TUTOR_FILES_RELEASE!=='open'});
   if(!allowed)return end(403);
   if(op==='reserve'){
    if(!uuid.test(b.sid)||typeof b.label!=='string'||!b.label.trim()||b.label.length>120||/[\x00-\x1f/\\:\u202a-\u202e\u2066-\u2069]/.test(b.label)||
