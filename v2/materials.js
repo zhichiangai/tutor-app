@@ -19,7 +19,7 @@ export function safeMaterial(raw){
   return {url:u.href,source:sources.get(u.host)};
  }catch{return null}
 }
-export async function materials(db,mode,students,valid,child){
+export async function materials(db,mode,students,valid,child,studentId=null){
  const d=document.querySelector('#connect-now');
  if(d.open||!valid())return;
  d.replaceChildren();
@@ -74,6 +74,7 @@ export async function materials(db,mode,students,valid,child){
   const field=(name,type='input')=>{const e=add(form,type);e.setAttribute('aria-label',name);e.required=true;e.placeholder=name;return e};
   const who=field('分享給學生','select');who.add(new Option('選擇學生',''));
   for(const s of students)who.add(new Option(s.name,s.id));
+  if(studentId&&students.some(s=>s.id===studentId))who.value=studentId;
   const label=field('教材名稱');label.maxLength=90;
   const link=field('貼上 Google Drive、Google 文件或 YouTube 網址');link.type='url';link.maxLength=2048;
   link.placeholder='貼上 Drive、Google 文件或 YouTube 連結';

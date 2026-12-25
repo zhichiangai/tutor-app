@@ -159,10 +159,12 @@ function home(){
  const u=data.accounts,w=data.workspaces,t=days(2),today=t.at(-1);
  const pendingCount=data.tickets.filter(pending).length,failed=data.orders.filter(badOrder).length,dueCount=w.filter(due).length;
  const latest=data.backups[0]?.created_at;
- const stale=!latest||!recent(latest,1.5)||data.backups[0]?.table_count!==88;
- const issues=failed+pendingCount+dueCount+Number(stale);
+ const stale=!latest||!recent(latest,1.5)||!data.health?.expectedTables||data.backups[0]?.table_count!==data.health.expectedTables||!(data.backups[0]?.bytes>0);
+ const mailLag=data.visits?.mailSilent===true;
+ const issues=failed+pendingCount+dueCount+Number(stale)+Number(mailLag);
  const quick=(title,count,target)=>'<a class="line" href="#'+target+'"><span>'+title+'</span><strong>'+count+'　→</strong></a>';
  return '<div class="hero"><div><small>'+esc(data.date)+'　／　每日摘要</small><h2>'+(issues?'有 '+issues+' 項值得留意':'目前沒有待處理事項')+'</h2><p>昨天新增 '+t[0].joined+' 個帳號，完成 '+t[0].done+' 堂課。今天還有 '+today.planned+' 堂預排。</p></div>'+go(stale?'backup':'health',stale?'檢查備份':'查看系統狀態')+'</div>'+
+ (mailLag?panel('約定通知等待超過 15 分鐘',muted('有已訂閱的約定尚未被領取。請核對 Apps Script 有效期限、排程與寄件額度，確認前勿重送。')+go('health','檢查寄件')):'')+
  cards([['註冊帳號',u.length,'people'],['近 30 天登入',u.filter(x=>recent(x.last_seen)).length,'people','recent'],['今日課程',today.lessons,'courses','today'],['教學團隊',w.filter(x=>x.team).length,'teams']])+
  '<div class="split">'+panel('近 14 日課程',chart(days(14),'lessons')+go('courses','查看課程明細'))+
  panel('需要處理',quick('客服待回覆',pendingCount,'support?pending')+quick('訂單待核對',failed,'orders?attention')+quick('七日內授權到期',dueCount,'spaces?due')+quick('已額滿或超額',w.filter(x=>level(x)==='full').length,'spaces?full'))+'</div>'+
@@ -287,7 +289,12 @@ function content(k,q){
   case 'health':return panel('即時檢查',row('管理員驗證',tag('已通過'))+row('資料庫最近回應',time(data.checked_at))+row('正式金流',tag('已關閉'))+
   row('網站、登入與備份','<span id="check">檢查中…</span>')+muted('外部監控由 GitHub Actions 每小時排程執行。失敗通知依 GitHub 個人設定。')+
   '<a class="jump" target="_blank" rel="noopener" href="https://github.com/zhichiangai/tutor-app/actions/workflows/center-health.yml">檢視監控紀錄 ↗</a>')+
-  healthPanel()+panel('實體家教 · 全站',data.visits?
+  healthPanel()+(data.visits?.mailEnabled!=null?
+    panel('通知投遞 · 限測',row('有效測試訂閱',Number(data.visits.mailEnabled))+row('待領取或處理中',Number(data.visits.mailPending))+
+    row('近 24 小時回報寄出',Number(data.visits.mailSent))+row('約定等待超過 15 分鐘',data.visits.mailSilent?'待檢查寄件期限與排程':'無未領取的逾時約定')+
+    muted('僅統計站內事件測試通道。回報寄出不代表收到郵件，收件匣須另外確認。'))+
+    panel('開始使用 · 含測試資料',row('已完成授課的個人帳號',Number(data.visits.firstLessons))+row('已有完課的團隊',Number(data.visits.activeTeams))+row('已分享個人名片',Number(data.visits.pages))+row('已分享團隊介紹',Number(data.visits.studios))):'')+
+  panel('實體家教 · 全站',data.visits?
    row('搜尋與新申請',data.visits.locked?'已關閉':'請檢查發布限制')+
    row('詢問與試教紀錄',Number(data.visits.trials))+row('老師標記已轉正式',Number(data.visits.converted))+
    row('試教直接建立學生',Number(data.visits.enrolled||0))+row('預排含交通費',Number(data.visits.fees||0))+row('待確認上課約定',Number(data.visits.waiting))+muted('僅統計保留中的紀錄，不含姓名、上課地點或聯絡資料。'):muted('暫時無法核對，請稍後重新整理。'))+panel('資料檢查',row('用量待核對',w.filter(x=>level(x)==='unknown').length)+row('有過期團隊邀請的帳號',users.filter(u=>u.expired).length)+go('backup','查看備份'));

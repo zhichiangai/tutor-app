@@ -1,0 +1,38 @@
+#lesson-desk,.ld-modal{--ld-ink:#232f30;--ld-quiet:#5f5550;--ld-accent:#a24431;--ld-soft:#faeae0;--ld-line:#e9e3dc;color:var(--ld-ink);line-height:1.55;overflow-wrap:anywhere}
+#lesson-desk[hidden],.ld-modal [hidden]{display:none!important}
+#lesson-desk:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0 0 22px}
+#lesson-desk:not([hidden])~#home-grid .next-card{display:none}
+#lesson-desk .ld-lead,#lesson-desk .ld-side{position:relative;min-width:0;border:1px solid var(--ld-line);border-radius:19px;padding:19px;background:white}
+#lesson-desk .ld-lead{isolation:isolate;overflow:hidden;background:var(--ld-soft);border-color:#f3dcd0}
+#lesson-desk .ld-lead::after{content:"";position:absolute;right:-30px;top:-52px;width:166px;height:166px;border:1px solid #a2443120;box-shadow:0 0 0 17px #fff2,0 0 0 18px #a2443110,0 0 0 36px #fff2;border-radius:50%;pointer-events:none;z-index:-1}
+#lesson-desk .ld-eyebrow{font-size:14px;color:var(--ld-accent);font-weight:750;display:flex;align-items:center;gap:9px;letter-spacing:.06em}
+#lesson-desk .ld-eyebrow::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ld-accent)}
+#lesson-desk h2,.ld-modal h2{font-family:inherit;font-size:clamp(21px,3vw,27px);font-weight:750;letter-spacing:0;line-height:1.36;margin:9px 0 4px;color:var(--ld-ink);font-variant-numeric:tabular-nums}
+#lesson-desk strong{display:block;font-size:17px;line-height:1.5}
+#lesson-desk p,.ld-modal p{font-size:14px;line-height:1.67;margin:6px 0 15px;color:var(--ld-quiet)}
+#lesson-desk h3,.ld-modal h3{font-size:17px;line-height:1.45;margin:0 0 12px;color:var(--ld-ink)}
+#lesson-desk .ld-buttons,.ld-modal .ld-buttons{display:flex;flex-wrap:wrap;gap:9px}
+#lesson-desk .ld-button,.ld-modal .ld-button{display:inline-flex;justify-content:center;align-items:center;padding:10px 14px;min-height:44px;border:1px solid var(--ld-line);background:#fffcfa;border-radius:12px;font:inherit;font-weight:650;font-size:14px;line-height:1.4;color:var(--ld-accent);cursor:pointer;flex-shrink:0}
+#lesson-desk .ld-side .ld-button{background:#f7f6f1;border-color:transparent;color:#534444}
+#lesson-desk .ld-main,.ld-modal .ld-main{background:var(--ld-accent);color:white;border-color:var(--ld-accent)}
+#lesson-desk .ld-button:hover,.ld-modal .ld-button:hover{filter:brightness(.94)}
+#lesson-desk button:focus-visible,.ld-modal :focus-visible{outline:3px solid #7a492f;outline-offset:3px}
+dialog.ld-modal{background:#fff;border:none;border-radius:20px;box-shadow:0 22px 75px #302c2740;padding:21px;margin:auto;max-height:90dvh;width:min(560px,calc(100% - 24px));overflow:auto;overscroll-behavior:contain}
+dialog.ld-modal::backdrop{background:#16262670}
+.ld-modal .ld-line,.ld-modal .ld-stat{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ld-modal .ld-stat{font-size:15px;padding:12px 0;border-top:1px solid var(--ld-line);font-variant-numeric:tabular-nums}
+.ld-modal .ld-stat b{text-align:right;min-width:32%;color:var(--ld-accent)}
+.ld-modal h2{margin:0;font-size:21px}
+.ld-modal h3{margin:20px 0 10px}
+.ld-modal .ld-note{padding:14px 16px;background:#f7f6f1;border-radius:12px;white-space:pre-line}
+.ld-modal .ld-fields{display:grid;gap:0 14px;grid-template-columns:minmax(0,1fr)}
+.ld-modal label{display:block;font-size:14px;font-weight:650;color:var(--ld-ink);margin:0 0 13px}
+.ld-modal label.ld-check{display:flex;align-items:center;gap:9px;min-height:44px}
+.ld-modal input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--ld-accent);flex-shrink:0}
+.ld-modal input:not([type=checkbox]),.ld-modal select{display:block;box-sizing:border-box;margin:7px 0 0;font:inherit;font-size:16px;font-weight:500;width:100%;min-width:0;min-height:46px;border:1px solid #c9c1b9;color:#232f30;background:white;padding:8px 10px;border-radius:10px}
+.ld-modal input:disabled{opacity:.48;background:#f5f4ef}
+@media(min-width:510px){.ld-modal .ld-fields{grid-template-columns:repeat(2,minmax(0,1fr))}dialog.ld-modal{padding:27px}}
+@media(min-width:810px){
+ #lesson-desk:not([hidden]){grid-template-columns:minmax(0,1.45fr) minmax(275px,1fr);gap:18px}
+ #lesson-desk .ld-lead,#lesson-desk .ld-side{padding:23px 25px}
+}

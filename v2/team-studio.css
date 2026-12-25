@@ -1,0 +1,47 @@
+body:not(.teacher-team-workspace.team-section-projects) #team-studio,
+#team-studio[hidden],
+.teacher-team-workspace.team-section-projects #team-studio:not([hidden]) ~ .settings-grid #team-workspace-intro {display:none!important}
+.teacher-team-workspace {--studio-ink:#232f30;--studio-blue:#4259a3;--studio-light:#e9edf9;--studio-line:#dfe3ea}
+.teacher-team-workspace #view-settings {background:#f7f6f1;color:var(--studio-ink)}
+#team-studio {display:grid;gap:14px;margin:0 0 20px;overflow-wrap:anywhere}
+#team-studio :where(h2,h3,p),.studio-handoff p,.studio-share p {margin:0}
+#team-studio :where(small,.studio-row span),.studio-handoff small,.studio-share small {display:block;color:#4e5c66;font-size:.86rem;line-height:1.6}
+#team-studio .studio-head,#team-studio .studio-card,.studio-share {padding:18px;border:1px solid var(--studio-line);border-radius:18px;background:#fff;min-width:0}
+#team-studio .studio-head {background:var(--studio-light);border:0;display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+#team-studio .studio-head small {color:var(--studio-blue);letter-spacing:.12em;font-weight:700}
+#team-studio .studio-head h2 {font-size:clamp(1.4rem,4vw,2rem);line-height:1.4;font-weight:700}
+.studio-actions,.studio-bar {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.studio-actions {justify-content:start}
+#team-studio .studio-btn,.studio-handoff .studio-btn {background:#fff;color:var(--studio-blue);font-weight:650;border:1px solid #ccd4e9;border-radius:12px;min-height:44px;padding:9px 14px;cursor:pointer;font-size:.92rem}
+#team-studio .studio-btn.primary,.studio-handoff .studio-btn.primary {background:var(--studio-blue);color:#fff;border-color:var(--studio-blue)}
+#team-studio .studio-btn:hover,.studio-handoff .studio-btn:hover {box-shadow:0 0 0 2px #4259a344}
+#team-studio :focus-visible,.studio-handoff :focus-visible,.studio-share :focus-visible {outline:3px solid #4259a3;outline-offset:2px}
+.studio-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.studio-metrics>div {display:flex;flex-direction:column;align-items:center;padding:12px 4px;background:white;border:1px solid var(--studio-line);border-radius:18px}
+.studio-metrics strong {font-size:1.8rem;color:var(--studio-blue);font-variant-numeric:tabular-nums;line-height:1.2}
+.studio-metrics span {font-size:.88rem}
+.studio-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.studio-card h3 {font-size:1.1rem;line-height:1.6}
+.studio-card>form+h3 {padding-top:20px}
+.studio-row {display:grid;gap:4px;padding:16px 0;margin-top:8px;border-top:1px solid var(--studio-line);min-width:0}
+.studio-row strong {font-size:1rem}
+#team-studio .studio-empty,.studio-note {background:#f7f6f1;border-radius:12px;color:var(--studio-ink);padding:12px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+#team-studio .studio-empty {margin-top:18px}
+.studio-handoff {width:100%;min-width:0;display:grid;gap:10px}
+.studio-handoff .studio-pill {font-size:.8rem;justify-self:start;color:#314985;border-radius:12px;background:var(--studio-light);padding:3px 10px}
+.studio-handoff summary,.studio-share summary {cursor:pointer;font-weight:650;color:var(--studio-blue);padding:12px 0}
+#team-studio form,.studio-handoff form,.studio-share>div {display:grid;gap:12px;padding:12px 0 0;margin:0}
+#team-studio label,.studio-handoff label,.studio-share label {display:grid;gap:4px;min-width:0;font-size:.9rem;color:var(--studio-ink)}
+#team-studio :where(select,input,textarea),.studio-handoff :where(select,textarea),.studio-share input {box-sizing:border-box;min-width:0;width:100%;max-width:100%;font:inherit;font-size:1rem;background:#fff;color:var(--studio-ink);border-radius:10px;border:1px solid #bac4d2;min-height:44px;padding:10px}
+.studio-handoff details {min-width:0}
+.studio-share {margin:12px 0}
+.studio-share output {font-weight:700;color:var(--studio-blue)}
+@media(min-width:780px){
+ #team-studio .studio-head,#team-studio .studio-card {padding:24px}
+ #team-studio .studio-head select {width:auto}
+ .studio-actions {margin-left:auto}
+ .studio-metrics {gap:14px}
+ .studio-metrics>div {flex-direction:row-reverse;justify-content:space-between;padding:20px}
+ .studio-grid {grid-template-columns:minmax(0,1.45fr) minmax(270px,1fr)}
+ .studio-share>div {grid-template-columns:1fr 1.3fr;align-items:center}
+}

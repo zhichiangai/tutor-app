@@ -5,7 +5,7 @@ async function roomTag(ticket,row){
  const hash=await crypto.subtle.digest('SHA-256',bytes);
  return Array.from(new Uint8Array(hash,0,12),n=>n.toString(16).padStart(2,'0')).join('');
 }
-export async function classroom(db,teaching,code=null){
+export async function classroom(db,teaching,code=null,focusId=null){
  const d=document.getElementById('connect-now');
  if(d.open)return;
  d.replaceChildren();
@@ -67,6 +67,7 @@ export async function classroom(db,teaching,code=null){
   const list=el('div','');list.className='slot-list';
   const watchers=new Map();
   const key=r=>r.rule?r.rule+'/'+r.origin:r.lesson;
+  if(focusId)rows.sort((a,b)=>Number(b.lesson===focusId)-Number(a.lesson===focusId));
   for(const row of rows){
    const card=el('article','',list);
    el('strong',row.subject+' · '+row.day+' '+row.starts+'–'+row.ends,card);

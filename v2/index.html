@@ -13,6 +13,10 @@
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./materials.css">
   <link rel="stylesheet" href="./identity.css">
+  <link rel="stylesheet" href="./studio.css">
+  <link rel="stylesheet" href="./brand.css">
+  <link rel="stylesheet" href="./team-studio.css">
+  <link rel="stylesheet" href="./lesson-desk.css">
 </head>
 <body class="auth-pending">
   <div class="auth-loading-screen" role="status" aria-live="polite"><div class="auth-loading-content"><span class="auth-loading-symbol" aria-hidden="true">✳</span><strong>正在確認登入身分</strong><p>正在為你準備課程與學習紀錄。</p></div></div>
@@ -27,7 +31,7 @@
         <button class="nav-item nav-standard" data-view="billing"><span class="nav-icon">◈</span>收付款</button>
         <button class="nav-item nav-standard" data-view="students"><span class="nav-icon">♧</span>學生與家長</button>
         <button class="nav-item nav-standard" data-view="settings"><span class="nav-icon">⚙</span>設定</button>
-        <button class="nav-item nav-team" data-team-section="projects"><span class="nav-icon">♧</span>團隊與專案</button>
+        <button class="nav-item nav-team" data-team-section="projects"><span class="nav-icon">♧</span>團隊總覽</button>
         <button class="nav-item nav-team" data-team-section="learning"><span class="nav-icon">▦</span>學生與課表</button>
         <button class="nav-item nav-team" data-team-section="billing"><span class="nav-icon">◈</span>Team 帳務</button>
         <button class="nav-item nav-team" data-team-section="settings"><span class="nav-icon">⚙</span>設定與切換</button>
@@ -44,7 +48,7 @@
     <main class="main-content" id="main-content">
       <div class="topbar"><div class="breadcrumb">我的工作空間 <span>/</span> <strong id="breadcrumb-name">今天</strong></div><div class="top-actions"><div class="role-switcher"><button type="button" id="role-indicator" class="role-indicator" aria-haspopup="true" aria-expanded="false" aria-controls="role-menu"><span id="role-indicator-icon" aria-hidden="true">◌</span><span id="role-indicator-text">正在確認登入身分</span><span class="role-chevron" aria-hidden="true">⌄</span></button><div id="role-menu" class="role-menu hidden" role="group" aria-label="選擇目前使用身分"><button type="button" data-role-choice="teacher">老師模式<small>排課、學生與收款</small></button><button type="button" data-role-choice="parent">家長模式<small>孩子的學習、課程與付款</small></button><button type="button" data-role-choice="student">學生模式<small>我的課程與學習回饋</small></button></div></div><span id="connection-status" class="status-pill"><i></i> 正在確認登入身分</span><a class="round-icon hidden" id="system-admin-shortcut" href="./v5-admin.html" title="系統管理" aria-label="系統管理">⌘</a><button class="round-icon" id="ops-inbox" type="button" title="通知與客服" aria-label="通知與客服" hidden>✉</button><button class="round-icon" id="account-action" title="帳號與設定" aria-label="帳號與設定">⚙</button></div></div>
       <div class="content-wrap">
-        <section class="greeting" id="greeting"><div><p class="eyebrow">A LITTLE PROGRESS, EVERY DAY <span class="eyebrow-line"></span></p><h1 id="greeting-title">把每一堂課，<em>好好記下來。</em></h1><p id="greeting-copy">從課程到收款，讓重要的小事都有自己的位置。</p></div><button class="primary-button" id="top-add"><span>＋</span> 新增課程</button></section>
+        <section class="greeting" id="greeting"><div><p class="eyebrow">A LITTLE PROGRESS, EVERY DAY <span class="eyebrow-line"></span></p><h1 id="greeting-title">把每一堂課，<em>好好記下來。</em></h1><p id="greeting-copy">從課程到收款，讓重要的小事都有自己的位置。</p></div><button class="primary-button" id="top-add"><span>＋</span> 排課</button></section>
         <button type="button" id="visit-notice" aria-live="polite" hidden></button>
         <div id="student-next" hidden></div><div id="journey-actions" hidden></div>
         <section id="course-strip" hidden aria-label="課程速覽"></section>
@@ -61,6 +65,7 @@
           <section id="student-today-panel" class="student-view-panel" aria-label="學生今日首頁">
             <div class="section-row page-head"><div><h2>今天，看看我的課程</h2><p class="section-sub">下一堂課與最近的學習回饋，都在這裡。</p></div></div>
             <div id="student-today-content" class="student-today-grid" aria-live="polite"></div>
+            <section id="study-timeline" class="path-card" hidden></section>
             <article class="card hidden" id="v5-team-student-today-card" aria-label="我的 Team 課程"><h3>我的 Team 課程</h3><div id="v5-team-student-today-list" aria-live="polite"></div></article>
           </section>
           <section id="student-calendar-panel" class="student-view-panel hidden" aria-label="學生課表">
@@ -99,7 +104,9 @@
           </section>
         </section>
  <section id="view-home" class="page-view">
+          <section id="lesson-desk" hidden aria-label="個人教學工作台"></section>
           <section id="home-focus" class="home-focus" aria-live="polite" aria-label="今天的重要資訊"></section>
+          <section id="family-timeline" class="path-card" hidden></section>
           <div class="metrics-grid" id="metrics"></div><article class="card parent-learning-home hidden" id="parent-learning-home"></article>
           <div class="home-grid" id="home-grid">
             <div class="column-stack">
@@ -173,8 +180,9 @@
         <section id="view-settings" class="page-view hidden">
           <div class="section-row page-head"><div><p class="eyebrow" id="settings-page-eyebrow">SETTINGS · 個人偏好</p><h2 id="settings-page-title">設定</h2><p class="section-sub" id="settings-page-description">帳號、家教空間及啟用的角色模式都放在這裡。</p></div></div>
            <article id="preview-plan-panel" class="card preview-shell-only hidden" aria-label="會員方案靜態預覽"><h3>會員方案 · 靜態介紹</h3><p class="section-sub">未登入；以下並非使用者的目前方案或名額。</p><div id="preview-plans" class="preview-plans"></div><p class="helper-note">尚未提供線上購買，功能授權須由資料庫確認。</p></article>
-          <article id="preview-team-panel" class="card preview-shell-only hidden" aria-label="Team 無資料預覽"><h3 id="preview-team-title">Team 團隊與專案</h3><p class="section-sub">未登入的靜態導覽，不代表已擁有 Team 權限。</p><div class="empty">沒有讀取 Team、專案、學生、時薪、付款、抵扣或退款資料；實際功能需等待隔離 V5 後端驗收。</div></article>
+          <article id="preview-team-panel" class="card preview-shell-only hidden" aria-label="Team 無資料預覽"><h3 id="preview-team-title">團隊經營與專案</h3><p class="section-sub">未登入的靜態導覽，不代表已擁有 Team 權限。</p><div class="empty">沒有讀取 Team、專案、學生、時薪、付款、抵扣或退款資料；實際功能需等待隔離 V5 後端驗收。</div></article>
           <button type="button" class="secondary-button hidden" id="settings-back-student" data-view="student">← 返回我的學習</button>
+          <section id="team-studio" aria-label="團隊工作台" hidden></section>
           <div class="settings-grid">
             <article class="card settings-card reading-preferences-card"><h3>閱讀大小</h3><p class="section-sub">調整介面文字大小，讓課表和帳務更容易閱讀。</p><div class="reading-size-options" role="group" aria-label="文字大小"><button type="button" data-font-size="standard" aria-pressed="true">標準</button><button type="button" data-font-size="large" aria-pressed="false">較大</button></div></article>
             <article class="card settings-card workspace-mode-card hidden" id="workspace-mode-card">
@@ -781,7 +789,7 @@
       </form>
       <button class="secondary-button wide" id="login-retry" type="button" hidden>再試一次</button>
       <button class="secondary-button wide" id="login-preview-dismiss" type="button" hidden>查看無資料的預覽畫面</button>
-      <p class="login-helper" id="login-help">第一次使用？老師先建立自己的教學空間，再新增學生；家長和學生收到老師邀請後，就能查看自己的課程。</p>
+      <p class="login-helper" id="login-help">老師第一次使用可先用 Google 建立教室。受邀的學生、家長與團隊老師，請使用收到邀請的信箱。</p>
     </div>
   </dialog>
   <dialog class="modal schedule-sheet" id="shared-course-modal" aria-labelledby="shared-course-heading">

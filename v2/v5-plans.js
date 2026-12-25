@@ -55,7 +55,9 @@ export function createV5PlanUI({getClient,getUser,getRole,isReady}){
     action.setAttribute('data-plan-checkout',key);
     action.setAttribute('aria-label','升級至'+item.name+'，每月'+item.price);
    }
-   cardEl.append(head,price,limits,action);
+   const fit=document.createElement('p');
+   fit.textContent={free:'剛開始接家教 · 分享個人名片、試教與排課',pro:'穩定經營 · 擴充學生名額，保留原有課程與名片',team:'多人協作 · 團隊介紹、老師指派、代課與團隊帳務'}[key];
+   cardEl.append(head,price,fit,limits,action);
    options.append(cardEl);
   }
   details.append(options);

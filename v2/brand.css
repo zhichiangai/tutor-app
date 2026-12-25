@@ -1,0 +1,91 @@
+/* Isolate brand colors and layout in the share dialog. */
+#teacher-pages.brand-dialog:not([open]) {display:none}
+#teacher-pages.brand-dialog[open] {display:block}
+#teacher-pages.brand-dialog {
+ --ink:#24332f; --accent:#a24431; --wash:#fff1eb;
+ background:#fcfbf8; color:var(--ink); width:min(590px,96vw);
+ padding:clamp(15px,3vw,30px); max-height:91dvh; overscroll-behavior:contain;
+ font-variant-numeric:tabular-nums; box-shadow:0 26px 90px #18252336;
+}
+#teacher-pages.brand-dialog.studio, #teacher-pages [data-tone=indigo] {--accent:#4259a3; --wash:#eef2ff}
+#teacher-pages [data-tone=brick] {--accent:#a24431; --wash:#fff1eb}
+#teacher-pages [data-tone=pine] {--accent:#186451; --wash:#e7f5ef}
+#teacher-pages [data-tone=plum] {--accent:#783d70; --wash:#faeef8}
+#teacher-pages.brand-dialog * {box-sizing:border-box;min-width:0}
+#teacher-pages.brand-dialog h2 {font-size:1.45rem;margin:.35em 0 .6em}
+#teacher-pages.brand-dialog :is(h3,h4) {margin:0;line-height:1.45}
+#teacher-pages.brand-dialog h3 {font-size:1.27rem}
+#teacher-pages.brand-dialog h4 {font-size:1.1rem;margin-top:1.1em}
+#teacher-pages.brand-dialog small {color:#56645f;line-height:1.6}
+#teacher-pages.brand-dialog .brand-tag {display:inline-block;color:var(--accent);font-weight:750;letter-spacing:.05em}
+#teacher-pages.brand-dialog .brand-status {color:var(--accent);margin:.25rem 0 1rem;clear:both}
+#teacher-pages.brand-dialog .brand-status:empty {display:none}
+#teacher-pages.brand-dialog .secondary-button, #teacher-pages.brand-dialog a {color:var(--accent)}
+#teacher-pages.brand-dialog button {font-size:.92rem;white-space:normal;line-height:1.35}
+#teacher-pages.brand-dialog .primary-button {background:var(--accent);border-color:var(--accent);color:#fff}
+#teacher-pages.brand-dialog :is(input,textarea,select,a,button,summary):focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+#teacher-pages.brand-dialog .brand-panel {display:grid;align-items:start;gap:1.3rem}
+#teacher-pages.brand-dialog form {gap:14px}
+#teacher-pages.brand-dialog form small {margin-top:-8px;font-weight:400}
+#teacher-pages.brand-dialog form :is(input,textarea,select) {font-size:16px;font-weight:400;color:var(--ink)}
+#teacher-pages.brand-dialog form input[readonly] {background:#f0f2ee}
+#teacher-pages.brand-dialog .brand-nav {display:flex;gap:6px;margin:.8em 0;flex-wrap:wrap}
+#teacher-pages.brand-dialog .brand-nav button {flex:1 0 auto;padding-inline:.65em}
+#teacher-pages.brand-dialog fieldset {border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
+#teacher-pages.brand-dialog legend {font-weight:650;font-size:.93rem;padding:0;margin-bottom:7px}
+#teacher-pages.brand-dialog fieldset label, #teacher-pages.brand-dialog .brand-consent {
+ display:flex;align-items:center;line-height:1.65;gap:.5rem;cursor:pointer;background:white;
+ padding:10px 12px;border:1px solid #d4ded8;border-radius:12px;min-height:44px;
+}
+#teacher-pages.brand-dialog .brand-consent {align-items:flex-start}
+#teacher-pages.brand-dialog fieldset span {color:var(--accent)}
+#teacher-pages.brand-dialog input:is([type=radio],[type=checkbox]) {
+ flex:0 0 18px;width:18px;height:18px;min-height:0;accent-color:var(--accent);
+ padding:0;margin:0;
+}
+#teacher-pages.brand-dialog fieldset label:has(:checked) {background:var(--wash);border-color:var(--accent)}
+#teacher-pages.brand-dialog .brand-card {
+ background:linear-gradient(165deg,var(--wash),#fff 155px);
+ margin:.75rem 0 1rem;border:1px solid #dedfda;border-top:5px solid var(--accent);
+ padding:clamp(16px,3vw,26px);border-radius:20px;box-shadow:0 6px 20px #3d332207;
+}
+#teacher-pages.brand-dialog .brand-heading {display:flex;gap:14px;align-items:center}
+#teacher-pages.brand-dialog .brand-heading small {display:block;color:var(--accent);font-weight:600;margin-top:4px}
+#teacher-pages.brand-dialog .brand-avatar {
+ width:62px;aspect-ratio:1;flex-shrink:0;color:white;background:var(--accent);border-radius:50%;
+ position:relative;display:grid;place-items:center;font-weight:700;font-size:1.4rem;overflow:hidden;
+}
+#teacher-pages.brand-dialog .brand-avatar img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#teacher-pages.brand-dialog [data-layout=cover]>.brand-heading {flex-direction:column;text-align:center}
+#teacher-pages.brand-dialog [data-layout=cover]>.brand-heading .brand-avatar {width:92px;font-size:2rem}
+#teacher-pages.brand-dialog .brand-card p {line-height:1.8;white-space:pre-wrap;margin:.7em 0}
+#teacher-pages.brand-dialog .brand-card dl {
+ display:grid;grid-template-columns:max-content 1fr;gap:.6em 1em;
+ font-size:.9rem;line-height:1.65;border-radius:14px;padding:14px;background:var(--wash);
+}
+#teacher-pages.brand-dialog dl:empty {display:none}
+#teacher-pages.brand-dialog dt {color:var(--accent);font-weight:650}
+#teacher-pages.brand-dialog dd {margin:0}
+#teacher-pages.brand-dialog .brand-card footer, #teacher-pages.brand-dialog details {border-top:1px solid #dae0db;margin-top:1em;padding-top:1em}
+#teacher-pages.brand-dialog .brand-card footer strong {color:var(--accent)}
+#teacher-pages.brand-dialog summary {display:flex;cursor:pointer;align-items:center;justify-content:space-between;gap:.4rem}
+#teacher-pages.brand-dialog summary::after {content:'＋';color:var(--accent)}
+#teacher-pages.brand-dialog details[open] summary {margin-bottom:.6em}
+#teacher-pages.brand-dialog details[open] summary::after {content:'－'}
+#teacher-pages.brand-dialog summary .brand-avatar {width:42px;font-size:1rem}
+#teacher-pages.brand-dialog .brand-share {display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;justify-content:center;margin-block:1rem}
+#teacher-pages.brand-dialog .brand-share>div:first-child {display:grid;gap:6px;flex:1 1 130px}
+#teacher-pages.brand-dialog .brand-share small:empty {display:none}
+#teacher-pages.brand-dialog .brand-qr {background:white;padding:14px;max-width:100%}
+#teacher-pages.brand-dialog .brand-qr :is(canvas,img) {width:148px;max-width:100%;height:auto}
+@media (min-width:840px){
+ #teacher-pages.brand-dialog:has(.brand-panel) {width:min(960px,94vw)}
+ #teacher-pages.brand-dialog .brand-panel {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #teacher-pages.brand-dialog .brand-preview {position:sticky;top:0;overflow:auto;max-height:79dvh;padding:6px}
+ #teacher-pages.brand-dialog .brand-panel form>button:first-child, #teacher-pages.brand-dialog .brand-back {display:none}
+}
+@media(max-width:390px){
+ #teacher-pages.brand-dialog .brand-nav button {font-size:.83rem;padding-inline:.45em}
+ #teacher-pages.brand-dialog .brand-card dl {grid-template-columns:1fr;gap:.25em}
+ #teacher-pages.brand-dialog dd+dt {margin-top:.4em}
+}

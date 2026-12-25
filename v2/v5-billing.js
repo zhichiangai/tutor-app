@@ -1,5 +1,13 @@
 import {deriveV5ManagerOperations} from './v5-operations-summary.js';
 import {createV56AdjustmentsUI} from './v56-adjustments.js';
+import {studioLabel,studioRoster} from './team-studio.js';
+// Only work with already-authorized, confirmed fees. Round once per teacher.
+export function localSplit(cents,percent){
+ if(!Number.isSafeInteger(cents)||cents<0||!/^\d{1,3}(?:\.\d{1,2})?$/.test(String(percent))||Number(percent)>100)return null;
+ const basis=BigInt(Math.round(Number(percent)*100));
+ const teacher=Number((BigInt(cents)*basis+5000n)/10000n);
+ return {teacher,team:cents-teacher};
+}
 // V5.3 Team receivables: manager-only, immutable course fee confirmations.
 // This module has no payment collection or V4 accounting API access.
 export function createV5BillingUI({getClient,getUser,getRole,isReady,notify}){
@@ -16,7 +24,7 @@ export function createV5BillingUI({getClient,getUser,getRole,isReady,notify}){
   return new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',
    minimumFractionDigits:0,maximumFractionDigits:2}).format(amount/100);
  };
- let generation=0,attached=false,ready=false,loading=false,writing=false,error='';
+ let generation=0,attached=false,ready=false,loading=false,writing=false,error='',members=[];
  let availableTeams=[],teamId='',overview=null,paymentOverview=null,operationsOverview=null,adjustmentsOverview=null;
  let directRequests=null,appliedAdjustments=null,refundable=null,conservation=null;
  let advanceStudents=[],advanceStudentId='',advanceOverview=null,legacyStudents=[];
@@ -42,7 +50,7 @@ export function createV5BillingUI({getClient,getUser,getRole,isReady,notify}){
   });
  };
  function reset(){
-  generation++;ready=false;loading=false;writing=false;error='';
+  generation++;ready=false;loading=false;writing=false;error='';members=[];
   availableTeams=[];teamId='';overview=null;paymentOverview=null;operationsOverview=null;adjustmentsOverview=null;
   directRequests=null;appliedAdjustments=null;refundable=null;conservation=null;
   adjustments.reset();
@@ -165,8 +173,7 @@ export function createV5BillingUI({getClient,getUser,getRole,isReady,notify}){
    item('p','尚無老師名單。','section-sub'));
   for(const t of ops.teacher_workload){
    const row=item('div',undefined,'v5-billing-row');
-   row.append(item('strong','老師（帳號末碼 '+
-    t.teacher_user_id.slice(-6)+'）'));
+   row.append(item('strong',studioLabel(members,t.teacher_user_id)));
    row.append(item('span','指派專案 '+t.assigned_project_count+
     ' · 本月排程 '+t.scheduled_lessons+
     ' · 已完成 '+t.completed_lessons,'section-sub'));
@@ -186,6 +193,36 @@ export function createV5BillingUI({getClient,getUser,getRole,isReady,notify}){
     e.actor_tail.slice(-6),'section-sub'));
    history?.append(row);
   }
+ }
+ function renderSplit(target,records){
+  if(!records.length||overview.team_id!==teamId||overview.currency!=='TWD')return;
+  const groups=new Map(),seen=new Set();
+  let total=0;
+  for(const r of records){
+   if(r.team_id!==teamId||!r.teacher_user_id||!r.lesson_id||seen.has(r.lesson_id)||
+     !Number.isSafeInteger(r.amount_cents)||r.amount_cents<0||!Number.isSafeInteger(r.duration_minutes))return;
+   seen.add(r.lesson_id);
+   const g=groups.get(r.teacher_user_id)||{minutes:0,base:0};
+   g.minutes+=r.duration_minutes;g.base+=r.amount_cents;total+=r.amount_cents;
+   groups.set(r.teacher_user_id,g);
+  }
+  if(!Number.isSafeInteger(total)||total!==overview.confirmed_total_cents)return;
+  const panel=item('details',null,'studio-share');
+  panel.append(item('summary','薪資拆帳試算 · '+groups.size+' 位老師'),
+   item('small','按老師當月已確認應收試算，未扣除退款與成本。比例僅在本頁使用，不儲存、不付款。'));
+  for(const [teacher,g] of groups){
+   const row=item('div'),label=item('label',studioLabel(members,teacher)+' · 老師分成（%）');
+   const input=item('input'),output=item('output');
+   input.type='number';input.min='0';input.max='100';input.step='0.01';input.placeholder='例如 70';
+   label.append(input);output.setAttribute('aria-live','polite');
+   input.oninput=()=>{
+    const split=localSplit(g.base,input.value);
+    output.textContent=split?'老師 '+money(split.teacher)+' · 團隊 '+money(split.team):'請輸入 0 至 100 的百分比，最多兩位小數。';
+   };
+   const info=item('section');info.append(item('small',g.minutes+' 分鐘 · 應收 '+money(g.base)),output);
+   row.append(label,info);panel.append(row);
+  }
+  target.append(panel);
  }
  function render(){
   const card=$('v5-billing-card');
@@ -238,7 +275,7 @@ export function createV5BillingUI({getClient,getUser,getRole,isReady,notify}){
    wrap.append(item('span',new Date(row.lesson_start).toLocaleString('zh-TW',{
     timeZone:'Asia/Taipei',month:'numeric',day:'numeric',
     hour:'2-digit',minute:'2-digit',hour12:false
-   })+' · 授課老師 '+String(row.teacher_user_id).slice(-6),'section-sub'));
+   })+' · 授課老師 '+studioLabel(members,row.teacher_user_id),'section-sub'));
    const field=item('label','每小時費用（新臺幣元）');
    const input=item('input');
    input.type='number';input.min='0';input.max='1000000';input.step='1';
@@ -252,12 +289,13 @@ export function createV5BillingUI({getClient,getUser,getRole,isReady,notify}){
    pending.append(wrap);
   }
   const records=Array.isArray(overview.confirmed_rows)?overview.confirmed_rows:[];
+  renderSplit(confirmed,records);
   if(!records.length)confirmed.append(item('p','本月份尚無確認的應收費用。','section-sub'));
   for(const row of records){
    const wrap=item('div',undefined,'v5-billing-row');
    wrap.append(item('strong',row.student_name+' · '+row.subject+' · '+
      money(row.amount_cents)));
-   wrap.append(item('span','老師 '+String(row.teacher_user_id).slice(-6)+
+   wrap.append(item('span',studioLabel(members,row.teacher_user_id)+
     ' · '+row.duration_minutes+' 分鐘 · 時薪 '+money(row.hourly_rate_cents),
     'section-sub'));
    confirmed.append(wrap);
@@ -590,7 +628,8 @@ export function createV5BillingUI({getClient,getUser,getRole,isReady,notify}){
   if(!valid()){reset();return}
   attach();
   const stamp=++generation,userId=getUser().id;
-  loading=true;error='';overview=null;paymentOverview=null;
+  loading=true;error='';overview=null;paymentOverview=null;members=[];
+  $('v5-billing-confirmed')?.replaceChildren();
   operationsOverview=null;advanceOverview=null;adjustmentsOverview=null;
   directRequests=null;appliedAdjustments=null;refundable=null;conservation=null;
   $('v5-advance-panel')?.classList.add('hidden');
@@ -600,15 +639,19 @@ export function createV5BillingUI({getClient,getUser,getRole,isReady,notify}){
   render();
   const client=getClient();
   try{
-   const [managed,teams]=await Promise.all([
+   const [managed,teams,roster]=await Promise.all([
     client.rpc('v5_my_managed_teams'),
-    client.from('v5_teams').select('id,anchor_workspace_id')
+    client.from('v5_teams').select('id,anchor_workspace_id'),
+    studioRoster(client)
    ]);
    if(stamp!==generation||!valid()||getUser()?.id!==userId)return;
    if(managed.error||teams.error)throw managed.error||teams.error;
    const workspaces=new Set((managed.data||[]).map(x=>x.workspace_id));
    availableTeams=(teams.data||[]).filter(t=>workspaces.has(t.anchor_workspace_id));
+   if(!teamId)teamId=$('team-studio')?.dataset?.team||'';
    if(!availableTeams.some(t=>t.id===teamId))teamId=availableTeams[0]?.id||'';
+   const workspace=availableTeams.find(t=>t.id===teamId)?.anchor_workspace_id;
+   members=(roster.data||[]).filter(m=>m.workspace_id===workspace);
    if(teamId){
     const first=[month.getFullYear(),String(month.getMonth()+1).padStart(2,'0'),'01'].join('-');
     const [result,payments,students,operations,adj,direct,applied,integrity,v4Students]=await Promise.all([
