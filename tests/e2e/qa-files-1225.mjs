@@ -43,7 +43,7 @@ export async function operator(p){
  try{
  const r=await client.query("select public.center_data('all') as result, public.lesson_capacity() as capacity,public.recovery_summary() as recovery,public.ops_health_counts() as health");
  const {result,capacity,recovery,health}=r.rows[0];
- assert.equal(capacity.ready,2);
+ assert.equal(capacity.ready,1);
  await p.evaluate(async data=>{const {renderOps}=await import('/v2/ops-ui.js');renderOps(data)}, {...result,capacity,recovery,health});
  }finally{client.release()}
 }

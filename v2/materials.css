@@ -16,3 +16,10 @@
 .recovery-grid article.verified {background:#effaf6; color:#106258; border-top-color:#13867a}
 .recovery-grid strong {font-size:22px}
 .recovery-grid span {font-size:13px;color:#435868}
+.material-hub .file-toggle{margin-bottom:14px}
+.material-hub form{grid-template-columns:minmax(0,1fr)}
+.material-hub .drive-guide{border-bottom:1px solid #cbdedb;padding-bottom:14px;margin-bottom:4px}
+.material-hub .drive-guide a{display:flex;justify-content:center;align-items:center;min-height:46px;border-radius:12px;background:white;border:1px solid #8cbcb5;font-weight:700;text-decoration:none}
+.material-hub .drive-guide a:hover{background:#e2f3ef}
+.material-hub .drive-guide p{font-size:14px;line-height:1.7;margin:10px 0 0;color:#365960}
+.material-hub form small:empty{display:none}

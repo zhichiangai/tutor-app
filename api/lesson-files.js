@@ -56,6 +56,15 @@ async function handle(req,res,env=process.env,send=fetch){
    !({'application/pdf':/\.pdf$/i,'image/png':/\.png$/i,'image/jpeg':/\.jpe?g$/i,'image/webp':/\.webp$/i}[b.mime]?.test?.(b.label))||
    !Number.isSafeInteger(b.bytes)||b.bytes<1||b.bytes>50000000||typeof b.family!=='boolean'||
    !['image/png','image/jpeg','image/webp','application/pdf'].includes(b.mime))return end(400);
+   // Only linked students can create new attachments. Existing files remain readable.
+   if(b.family)return end(403);
+   const check=await send(cfg.url+'/rest/v1/rpc/lesson_upload_targets?select=id&id=eq.'+b.sid,{
+    method:'POST',redirect:'error',headers:{apikey:cfg.publishable,authorization:req.headers.authorization,'Content-Type':'application/json'},
+    body:JSON.stringify({mode:'student'})
+   });
+   if(!check.ok)return end(503);
+   const targets=await check.json();
+   if(!Array.isArray(targets)||!targets.some(t=>t.id===b.sid))return end(403);
    const fid=await rpc('reserve_lesson_file',{actor,sid:b.sid,filename:b.label,media:b.mime,size_bytes:b.bytes,for_family:b.family});
    return end(200,{id:fid})
   }
