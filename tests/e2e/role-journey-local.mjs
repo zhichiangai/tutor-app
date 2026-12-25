@@ -208,9 +208,10 @@ try{
   await library.getByText('分享教材',{exact:true}).click();
   await expect(library.locator('article')).toHaveCount(family?2:1);
  }
- await library.getByText('上傳檔案與查看作業').click();
- await expect(library.getByLabel('選擇附件')).toBeVisible();
- await expect(library.getByText('允許已連結家長下載')).toBeVisible();
+ await expect(library.getByRole('link',{name:/開啟我的 Google Drive/})).toHaveAttribute('href','https://drive.google.com/drive/my-drive');
+ await library.getByText('查看學生作業與既有附件').click();
+ await expect(library.getByLabel('選擇附件')).toHaveCount(0);
+ await expect(library.locator('.file-panel [role=status]')).toHaveText('目前沒有檔案');
  const bridge=process.env.QA_FILE_BRIDGE==='1'?await import('./qa-files-1225.mjs'):null;
  const uploadFixture=async(page,hub,button)=>{
   await bridge.wire(page);
@@ -223,7 +224,7 @@ try{
   await hub.getByText('重新整理檔案').click();
   await expect(hub.getByText('等待掃描與加密備份')).toHaveCount(0);
  };
- if(bridge)await uploadFixture(teacher,library,'送出教材');
+
  await library.getByText('關閉').click();
  console.log('teacher private and family links PASS');
  for(const role of ['student','parent']){
@@ -280,12 +281,12 @@ try{
   await expect(shared.locator('form')).toHaveCount(0);
   await shared.locator('.file-toggle').click();
   if(bridge&&role==='student'){
-   await expect(shared.getByText('下載檔案')).toBeVisible();
+   await expect(shared.getByRole('button',{name:'下載檔案',exact:true})).toHaveCount(0);
    await uploadFixture(person,shared,'繳交作業');
    const result=person.waitForEvent('download',{timeout:7000});
-   await shared.getByText('下載檔案').last().click();
+   await shared.getByRole('button',{name:'下載檔案',exact:true}).last().click();
    assert.equal((await result).suggestedFilename(),'QA.png');
-   console.log('teacher upload, student homework, download (fixture storage and scan) PASS');
+   console.log('teacher Drive links, student homework, download (fixture storage and scan) PASS');
   }else await expect(shared.locator('.file-panel [role=status]')).toHaveText('目前沒有檔案');
   await expect(shared.locator('input[type=file]')).toHaveCount(role==='student'?1:0);
   await expect(shared.locator('input[type=checkbox]')).toHaveCount(0);
@@ -526,7 +527,7 @@ try{
  console.log('admin health and backup (mock counts) PASS');
  if(bridge){
   await bridge.operator(ops);
-  await expect(view).toContainText('已備份 2');
+  await expect(view).toContainText('已備份 1');
   console.log('browser admin capacity with isolated database PASS');
  }
 }finally{await browser.close()}

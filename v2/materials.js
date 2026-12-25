@@ -4,6 +4,11 @@ export function safeMaterial(raw){
  try{
   const u=new URL(raw);
   if(!sources.has(u.host)||u.protocol!=='https:'||u.username||u.password||u.pathname==='/'||/[\s\\]/.test(raw)||raw.length>2048)return null;
+  // Remove the sender's account index so links work for other Google accounts.
+  if(u.host==='drive.google.com'||u.host==='docs.google.com'){
+   u.pathname=u.pathname.replace(/^\/(drive|file|document|presentation|spreadsheets)\/u\/\d+\//,'/$1/');
+   u.searchParams.delete('authuser');
+  }
   if(u.host==='drive.google.com'&&!/^\/(?:file\/d|drive\/folders)\/[\w-]+(?:\/(?:view|preview)?)?$/.test(u.pathname))return null;
   if(u.host==='docs.google.com'&&!/^\/(?:document|spreadsheets|presentation)\/d\/[\w-]+(?:\/(?:edit|view|preview|present)?)?$/.test(u.pathname))return null;
   if(u.host==='youtu.be'||u.host==='www.youtube.com'){
@@ -26,7 +31,7 @@ export async function materials(db,mode,students,valid,child){
  add(box,'button','關閉','connect-close').onclick=()=>d.close();
  add(box,'small','課程資源  /  外部連結');
  add(box,'h2',title);
- const note=add(box,'p',owner?'檔案保留在你的雲端，不占平台容量。請先在原服務授權指定對象，避免公開學生資料。':'只顯示老師分享的連結。若無法開啟，請老師確認原檔權限。');
+ const note=add(box,'p',owner?'教材留在你的 Google Drive，平台只記錄連結與分享資訊，不占附件容量。':'請用老師授權的 Google 帳號開啟教材。若無法存取，請老師確認分享權限。');
  const status=add(box,'p','讀取中…');status.setAttribute('role','status');
  const list=add(box,'div');
  let busy=false;
@@ -61,26 +66,41 @@ export async function materials(db,mode,students,valid,child){
  }
  if(owner&&students.length){
   const form=document.createElement('form');box.insertBefore(form,status);
+  const guide=add(form,'div','','drive-guide');
+  const drive=add(guide,'a','開啟我的 Google Drive ↗');
+  drive.href='https://drive.google.com/drive/my-drive';drive.target='_blank';drive.rel='noopener noreferrer';
+  add(guide,'p','選擇檔案 → 共用 → 輸入學生的 Google 信箱，設為「檢視者」。一般存取權保留「受限制」，再複製連結。');
+  add(form,'strong','分享教材連結');
   const field=(name,type='input')=>{const e=add(form,type);e.setAttribute('aria-label',name);e.required=true;e.placeholder=name;return e};
   const who=field('分享給學生','select');who.add(new Option('選擇學生',''));
   for(const s of students)who.add(new Option(s.name,s.id));
   const label=field('教材名稱');label.maxLength=90;
   const link=field('貼上 Google Drive、Google 文件或 YouTube 網址');link.type='url';link.maxLength=2048;
+  link.placeholder='貼上 Drive、Google 文件或 YouTube 連結';
+  const hint=add(form,'small');hint.setAttribute('aria-live','polite');
   const line=add(form,'label'),family=add(line,'input');family.type='checkbox';line.append(' 同時分享給已連結的家長');
+  function explain(){
+   const info=safeMaterial(link.value);
+   hint.textContent=!link.value?'':!info?'請貼上檔案或資料夾的共用連結，不能使用雲端硬碟首頁。':info.source+(/\/drive\/folders\//.test(info.url)?' · 分享資料夾前，請確認內容都適合對方查看。':'');
+   if(family.checked&&info?.source!=='YouTube')hint.textContent+=' 請在 Google Drive 另外授權家長信箱。';
+  }
+  link.oninput=family.onchange=explain;
+  form.onreset=()=>{hint.textContent=''};
   add(form,'button','分享教材','primary-button').type='submit';
   form.onsubmit=e=>{
    e.preventDefault();const info=safeMaterial(link.value);
    if(!label.value.trim()||!info){status.textContent='請填寫名稱和有效的 Google 教材或 YouTube 連結。';return}
-   run('share_teaching_link',{sid:who.value,label:label.value.trim(),address:info.url,include_family:family.checked},'已分享。');
+   run('share_teaching_link',{sid:who.value,label:label.value.trim(),address:info.url,include_family:family.checked},info.source==='YouTube'?'已分享。':'已分享連結。Google Drive 權限仍由你管理。');
   };
  }else if(owner)note.textContent='請先建立學生，再分享教材。';
- const toggle=add(box,'button',owner?'上傳檔案與查看作業':mode==='student'?'交作業與下載檔案':'查看共讀檔案','file-toggle');
+ const toggle=add(box,'button',owner?'查看學生作業與既有附件':mode==='student'?'交作業與下載檔案':'查看共讀檔案','file-toggle');
  const panel=add(box,'section','','file-panel');panel.hidden=true;
  toggle.setAttribute('aria-expanded','false');
  toggle.onclick=async()=>{
   panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));
   if(!panel.hidden&&!panel.childElementCount)await filePanel(db,mode,child,panel,add,alive);
  };
+ if(owner){box.insertBefore(toggle,note.nextSibling);toggle.after(panel)}
  d.showModal();
  if(location.hostname==='tutor.rapid4grad.com'){
   toggle.hidden=true;
