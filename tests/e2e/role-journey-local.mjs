@@ -248,11 +248,19 @@ try{
   if(role==='parent'){
    await person.getByText('上課約定',{exact:true}).click();
    await expect(person.locator('.visit-list')).toContainText('另收 NT$80');
+   await expect(person.locator('#visit-notice')).toBeHidden();
    await person.locator('.visit-list button').getByText('同意').click();
    await expect(person.locator('.visit-list button')).toHaveCount(0);
    await person.locator('#connect-now .connect-close').click();
    await teacher.locator('#journey-actions').getByText('上課約定').click();
    await expect(teacher.locator('.visit-list')).toContainText('同意');
+   const feeCard=teacher.locator('.visit-list article').filter({hasText:'QA 預約'});
+   await feeCard.getByText('納入交通費 NT$80').click();
+   await expect(feeCard).toContainText('已選擇納入 NT$80');
+   if(bridge)await bridge.checkFee();
+   await feeCard.getByRole('button',{name:'撤銷交通費',exact:true}).click();
+   await expect(feeCard).toContainText('納入交通費 NT$80');
+   console.log('opt in, completed amount, correction, revoke PASS');
    await teacher.locator('#connect-now .connect-close').click();
    const change=teacher.getByText('上課約定',{exact:true});
    await change.click();
@@ -355,7 +363,9 @@ try{
    await visit.getByText('送出約定').click();
    await expect(visit).toContainText('待確認');
    await teacher.locator('#connect-now .connect-close').click();
-   await person.getByText('上課約定',{exact:true}).click();
+   await person.locator('#ops-inbox').click();
+   await expect(person.locator('#ops-messages')).toContainText('請確認上課約定');
+   await person.locator('#ops-messages').getByText('查看上課約定').click();
    await expect(person.locator('.visit-list')).toContainText('大安區');
    await person.locator('#connect-now .connect-close').click();
    console.log('private trial, teacher proposal and student read PASS');
@@ -453,6 +463,17 @@ try{
   await attendee.close();
   console.log('attendance QR fallback, replacement, student confirmation, teacher readback and replay PASS');
  }
+ await teacher.reload();
+ await teacher.locator('#journey-actions').getByText('詢問與試教').click();
+ const trial=teacher.locator('.visit-list article').filter({hasText:'QA 試教'});
+ await trial.getByText('轉為正式學生').click();
+ await trial.getByLabel('授課科目').fill('QA 數學');
+ await trial.getByLabel('正式鐘點費（元）').fill('0');
+ await trial.getByText('確認轉正式').click();
+ await expect(trial).toContainText('已轉正式');
+ await expect(trial.getByText('確認轉正式')).toHaveCount(0);
+ if(bridge)await bridge.checkTrial();
+ console.log('trial conversion, seat limit and repeat submit PASS');
  await teacher.close();
  const p=await browser.newPage({viewport:{width:390,height:844}});
  await p.goto(fixture.baseUrl+'/__rap12/');

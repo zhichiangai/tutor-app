@@ -45,3 +45,11 @@
 .visit-list strong{display:block;font-size:16px}
 .travel input,.travel select{max-width:100%;min-width:0;box-sizing:border-box}
 @media(max-width:520px){.visit-list form{grid-template-columns:1fr}}
+
+#visit-notice,.visit-list .visit-choice{background:#134f46;color:#fff;border:0;border-radius:14px;font-weight:650;min-height:44px;padding:12px 16px;margin:8px 0}
+.visit-list details{border-top:1px solid #bad7ce;margin-top:14px}
+.visit-list summary{cursor:pointer;padding:14px 0;color:#0c5547}
+.visit-list small{display:block}
+.visit-list [role=status]{font-weight:600;color:#8d4118}
+
+.visit-detail{display:block;white-space:normal;overflow-wrap:anywhere;color:#10594e;font-size:.875rem;line-height:1.6;font-weight:600}
