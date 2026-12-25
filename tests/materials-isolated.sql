@@ -12,6 +12,7 @@ begin
  perform public.reserve_lesson_file(gen_random_uuid(),s,'x','image/png',8,false);
  raise exception 'unexpected access';
  exception when others then if sqlerrm<>'not allowed' then raise;end if;end;
+ if (public.lesson_upload_limits(s)->>'available')::bigint is distinct from 100000000 then raise exception 'quota preview';end if;
  for i in 1..10 loop
  f:=public.reserve_lesson_file(u,s,'x','application/pdf',10000000,false);
  end loop;

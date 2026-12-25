@@ -15,14 +15,14 @@ export async function filePanel(db,mode,child,panel,add,alive){
   const token=(await db.auth.getSession()).data?.session?.access_token;
   if(!token||!alive())throw Error();
   const res=await fetch('/api/lesson-files',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},redirect:'error',body:JSON.stringify(body)});
-  if(!res.ok||!alive())throw Error();
+  if(!res.ok||!alive())throw Error(res.status===401?'登入已過期，請重新登入。':res.status===403?'此帳號沒有附件權限，請確認使用身分。':res.status===413?'單次傳輸過大，請重新選檔。':({reserve:'未能預留空間，請重新確認額度或稍後再試。',part:'檔案傳輸中斷，請稍後重新選檔。',queue:'檔案驗證未完成，請重新整理檔案狀態。',download:'下載未完成，請確認分享是否仍有效。'})[body.op]);
   return res.json()
  };
  let locked=false;
  async function go(fn){
   if(locked)return;
   locked=true;panel.setAttribute('aria-busy','true');
-  try{await fn()}catch{feedback.textContent='操作未完成。請確認連線、檔案大小與剩餘空間後再試。'}
+  try{await fn()}catch(e){feedback.textContent=/^[\u4e00-\u9fff]/.test(e.message||'')?e.message:'無法完成操作，請確認連線後重新整理。'}
   finally{locked=false;panel.removeAttribute('aria-busy')}
  }
  async function refresh(){
@@ -63,21 +63,51 @@ export async function filePanel(db,mode,child,panel,add,alive){
     for(const t of targets)who.add(new Option(t.label,t.id));
     const file=add(form,'input');file.type='file';file.accept='application/pdf,image/png,image/jpeg,image/webp';file.required=true;
     file.setAttribute('aria-label','選擇附件');
-    add(form,'small','免費版 PDF 10 MB、圖片 5 MB。檔案會經平台 Windows 防毒掃描及加密備份，完成後才能下載。');
+    const limits=add(form,'small','先選擇對象，即可查看可用空間。');
+    const preview=add(form,'small');preview.setAttribute('aria-live','polite');
+    add(form,'small','檔案會經平台 Windows 防毒掃描及加密備份，完成後才能下載。');
+    let quota=null;
+    function check(){
+     const f=file.files[0];if(!f){preview.textContent='';return ''}
+     const type=f.type||({'pdf':'application/pdf','png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp'})[f.name.split('.').pop().toLowerCase()];
+     const size=(f.size/1e6).toFixed(2)+' MB';
+     const max=quota?.[type==='application/pdf'?'pdf':'image'];
+     const problem=!type||!file.accept.split(',').includes(type)?'僅接受 PDF、PNG、JPEG 或 WebP。':!f.size?'檔案是空的。':f.name.length>120?'檔名超過 120 字，請縮短。':max&&f.size>max*1e6?'已超過單檔 '+max+' MB，請壓縮或分割。':quota&&f.size>quota.available?'已超過剩餘容量。':'';
+     preview.textContent=f.name+' · '+size+' '+problem;preview.style.color=problem?'#99361d':'#105953';
+     return problem;
+    }
+    async function update(){
+     const id=who.value;quota=null;limits.textContent=id?'確認可用空間中…':'請先選擇對象。';
+     if(id)try{
+      const q=await rpc('lesson_upload_limits',{sid:id});if(id!==who.value)return;
+      if(!q)throw Error();quota=q;
+      limits.textContent='PDF '+q.pdf+' MB · 圖片 '+q.image+' MB · 可用 '+(q.available/1e6).toFixed(2)+' MB';
+     }catch{limits.textContent='暫時無法查詢容量，送出時會再次檢查。'}
+     check()
+    }
+    file.onchange=check;who.onchange=update;void update();
+    if(panel.dataset.trial==='true'){
+     const demo=add(form,'button','選用無個資測試圖片');demo.type='button';
+     demo.onclick=()=>{
+      const data=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='),c=>c.charCodeAt(0));
+      const dt=new DataTransfer();dt.items.add(new File([data],teacher?'QA120-resource.png':'QA120-homework.png',{type:'image/png'}));file.files=dt.files;check()
+     }
+    }
     let family;
     if(teacher){const line=add(form,'label');family=add(line,'input');family.type='checkbox';line.append(' 允許已連結家長下載')}
     add(form,'button',teacher?'送出教材':'繳交作業','primary-button').type='submit';
     form.onsubmit=e=>{e.preventDefault();go(async()=>{
      const f=file.files[0];
-     if(!f||!f.size||f.size>(f.type==='application/pdf'?50000000:10000000)||!file.accept.split(',').includes(f.type))throw Error();
+     const error=check();if(error)throw Error(error);
+     const type=f.type||({'pdf':'application/pdf','png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','webp':'image/webp'})[f.name.split('.').pop().toLowerCase()];
      feedback.textContent='確認檔案與額度…';
      const hash=await digest(await f.arrayBuffer());
-     const {id}=await call({op:'reserve',sid:who.value,label:f.name,mime:f.type,bytes:f.size,family:!!family?.checked});
+     const {id}=await call({op:'reserve',sid:who.value,label:f.name,mime:type,bytes:f.size,family:!!family?.checked});
      for(let i=0;i<Math.ceil(f.size/chunk);i++){
       feedback.textContent='正在上傳 '+(i+1)+' / '+Math.ceil(f.size/chunk);
       await call({op:'part',id,index:i,part:await encode(f.slice(i*chunk,(i+1)*chunk))})
      }
-     await call({op:'queue',id,hash});form.reset();await refresh()
+     await call({op:'queue',id,hash});form.reset();check();void update();await refresh()
     })}
    }else add(panel,'p',teacher?'先新增學生才能上傳教材。':'請先與老師完成連結。')
   }

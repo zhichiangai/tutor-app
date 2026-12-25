@@ -290,7 +290,8 @@ function content(k,q){
   healthPanel()+panel('資料檢查',row('用量待核對',w.filter(x=>level(x)==='unknown').length)+row('有過期團隊邀請的帳號',users.filter(u=>u.expired).length)+go('backup','查看備份'));
   case 'backup':return backupCards(data)+panel('加密快照',row('台灣時間每天 03:15',tag(recent(data.backups[0]?.created_at,1.5)?'36 小時內已建立':'需要檢查'))+
    row('最新快照／現有應用表',data.health?(data.backups[0]?.table_count??0)+' ／ '+data.health.expectedTables+' 張':'無法核對')+
-   muted(!data.health?'暫時讀不到現有表數，請稍後再查。':data.backups[0]?.table_count===data.health.expectedTables?'表數符合，仍須還原驗證。':'表數不符，請核對快照時間與資料庫變更。')+
+   muted(!data.health?'暫時讀不到現有表數，請稍後再查。':data.backups[0]?.table_count===data.health.expectedTables?
+    (data.recovery?.restore?.status==='verified'&&Date.parse(data.recovery.restore.snapshot_at)===Date.parse(data.backups[0]?.created_at)?'表數符合，這份快照已完成隔離還原。':'表數符合，這份快照尚未完成隔離還原。'):'表數不符，請核對快照時間與資料庫變更。')+
    muted('排程時間為台灣時間。上次備份未滿 20 小時會跳過。')+
    table(['建立時間','資料表','密文大小','SHA-256 前綴'],data.backups.map(b=>[time(b.created_at),b.table_count,Math.ceil(b.bytes/1024)+' KB',esc(b.fingerprint)])))+
    panel('復原程序',muted('同庫保留最近七份。Windows 另存發布前備份。請先核對雜湊，在獨立環境還原並比對，再核准必要的復原範圍。此頁不提供直接覆寫。'));
