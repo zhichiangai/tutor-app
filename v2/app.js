@@ -1027,10 +1027,10 @@ function restoreWorkspaceMode(){
  state.workspaceMode=id&&localStorage.getItem(WORKSPACE_MODE_STORAGE+"_"+id)==="team"?"team":"personal";
  state.teamSection=state.workspaceMode==="team"?"projects":"settings";
 }
-function refreshWorkspacePanels(){
+function refreshWorkspacePanels(recheckTeam=false){
  if(state.role!=="teacher"||!activeUser||!["settings","home"].includes(state.view))return;
  const userId=activeUser.id;
- if(teamAccessLoadedFor!==userId){
+ if(recheckTeam||teamAccessLoadedFor!==userId){
   const accessCheck=++workspaceAccessGeneration;
   teamAccessLoadedFor=userId;
   void Promise.resolve(v5TeamUI.refresh()).then(completed=>{
@@ -1072,8 +1072,9 @@ function setTeamSection(section){
   v5LearningUI.clear();v5BillingUI.clear();
   state.teamSection=section;
  }
+ // Recheck through the same generation-guarded path as a workspace switch.
+ // A direct refresh clears manager access temporarily without repainting the tabs.
  setView("settings");
- if(section==="projects")void v5TeamUI.refresh();
 }
 function renderWorkspaceModeSettings(){
  const eligible=state.role==="teacher"&&!!activeUser&&authPhase==="ready";
@@ -1164,7 +1165,7 @@ function setView(view){
  if(previous!==state.view)window.scrollTo?.({top:0,behavior:"instant"});
  // V4 personal views do not request Team records, and Team mode refreshes
  // only the currently selected, database-authorised section.
- refreshWorkspacePanels();
+ refreshWorkspacePanels(isTeamWorkspace()&&state.teamSection==="projects");
  if(state.view==="billing"&&state.role==="parent")void v56FamilyUI.refresh();
  if(state.view==="settings"||state.role==="student"||state.role==="teacher"&&enabledRoles().includes("student")&&state.view==="calendar")
   void v5TeamStudentAuthUI.refresh();

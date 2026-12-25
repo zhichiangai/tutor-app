@@ -36,10 +36,15 @@ const newStudent=(teacherId)=>({
  id:randomUUID(),teacher_id:teacherId,name:'V5 Synthetic Student',
  subject:'數學',hourly_rate:500
 });
-// v4-browser-e2e deliberately moves migration 65 outside the checkout.
-// Only that frozen compatibility job exercises the original cumulative limits.
-const frozen=Boolean(process.env.RUNNER_TEMP&&existsSync(process.env.RUNNER_TEMP+'/migration65-candidate.sql')&&
- !existsSync('supabase/migrations/20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql'));
+// The V4 browser job moves migration 65 aside. The real 43-history builder
+// instead backs up the original directory and stages exactly 43 + 19 files.
+// Both exercise the old cumulative contract. Never infer that from a missing column.
+const candidate='20261209181512_v57_active_student_seats_and_teacher_confirmed_deletion.sql';
+const temp=process.env.RUNNER_TEMP;
+const frozen=Boolean(temp&&!existsSync('supabase/migrations/'+candidate)&&(
+ existsSync(temp+'/migration65-candidate.sql')||
+ existsSync(temp+'/a1r3-original-repository-migrations/'+candidate)
+));
 test.beforeAll(()=>{
  assert.equal(db("select exists(select from information_schema.columns where table_schema='public' and table_name='students' and column_name='is_archived')"),frozen?'f':'t');
  // The isolated migration snapshot predates the deployed two-seat release.
