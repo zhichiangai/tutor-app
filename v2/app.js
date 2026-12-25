@@ -545,8 +545,11 @@ function journeyActions(){
      });
     }catch{if(valid())toast("暫時無法讀取申請")}
    });
-   add("教室與簽到",()=>openClassroom());
+   add("課堂與簽到",()=>openClassroom());
    add("教材與檔案",openMaterials);
+   add("詢問與試教",()=>visitDesk(true));
+   add("上課約定",()=>visitDesk(false));
+   add("交通與時薪試算",travelPlanner);
    if(visibleStudents().length)add("課程套票",openPasses);
    const tools=document.createElement("details"),summary=document.createElement("summary");
    tools.className="more-teaching";summary.textContent="更多教學工具";
@@ -555,7 +558,7 @@ function journeyActions(){
    tools.ontoggle=()=>{try{localStorage.setItem(key,tools.open?"open":"closed")}catch{}};
    tools.append(summary);
    for(const item of Array.from(bar.children).slice(secondaryStart)){
-    if(!["教室與簽到","教材與檔案"].includes(item.textContent))tools.append(item);
+    if(!["課堂與簽到","教材與檔案","交通與時薪試算"].includes(item.textContent))tools.append(item);
    }
    bar.append(tools);
   }
@@ -574,20 +577,20 @@ function journeyActions(){
    });
    bar.append(notice);
   }
+  if(state.studentPortal?.students?.length)add("上課約定",()=>visitDesk(false));
   if(state.studentPortal?.students?.length)courseInboxButton(add,false);
   add("查看課程邀請",()=>focus("student-learning","student-invites"));
   add("＋ 連結老師",()=>openConnection());
-  add("找老師",()=>launchPages());
   if(state.studentPortal?.students?.length)add("預約課程",openTimeSlots);
-  if(state.studentPortal?.students?.length)add("線上教室",()=>openClassroom());
+  if(state.studentPortal?.students?.length)add("課堂與簽到",()=>openClassroom());
   if(state.studentPortal?.students?.length)add("我的教材",openMaterials);
   if(state.studentPortal?.students?.length)add("課程套票",openPasses);
   add("團隊邀請",()=>focus("settings","v5-student-auth-card"));
  }else if(state.role==="parent"&&state.view==="home"){
   add("連結孩子・接受邀請",()=>focus("students","guardian-invite-card"));
   add("邀請老師",()=>focus("students","v4-connection-card"));
-  add("找老師",()=>launchPages());
   const children=visibleStudents();
+  if(children.length)add("上課約定",()=>visitDesk(false));
   if(children.length)courseInboxButton(add,false);
   if(children.length)add("課程套票",openPasses);
   if(children.length)add("孩子的教材",openMaterials);
@@ -1573,7 +1576,7 @@ function renderAuthUI(){
   previewUnavailable?"此預覽尚未連接獨立測試資料庫，不能登入或修改課程與帳務。":
   failed?"你的課程暫時無法顯示，請再試一次。":
   oauthFailed?oauthCallbackIssue:
-  "老師安排課程、家長了解孩子的學習、學生回顧每次進步。從這裡開始就好。";
+  "實體家教的每一堂課，從排課、出席到學費，老師和家庭一起確認。";
  $("#login-progress").hidden=!waiting;
  $("#google-login").hidden=waiting||failed||previewUnavailable;
  $("#email-login-form").hidden=waiting||failed||previewUnavailable;
@@ -4796,12 +4799,146 @@ function main(){
  state.mode="live";localStorage.setItem(MODE_STORAGE,"live");
  registerHistoryGuards();
  for(const k of LIVE_FIELDS)state[k]=[];
- bindEvents();render();
+ bindHelp();bindEvents();render();
  showModal("account-modal");
- $("#find-teachers").onclick=()=>launchPages();
  initializeLive().then(()=>{
   const handle=new URLSearchParams(location.search).get("teacher");
   if(/^[a-z][a-z0-9-]{2,39}$/.test(handle||""))void launchPages(false,handle);
  });
+}
+
+function visitDesk(trials){
+ const d=document.querySelector('#connect-now'),persona=state.role,uid=activeUser?.id;
+ if(!uid||d.open)return;
+ const title=trials?'詢問與試教':'上課約定';
+ d.setAttribute('aria-label',title);
+ d.innerHTML='<section class="travel"><button class="connect-close">關閉</button><small>實體家教 ／ '+title+'</small><h2></h2><p></p><div role="status"></div><div class="visit-list"></div></section>';
+ d.querySelector('button').onclick=()=>d.close();
+ d.querySelector('h2').textContent=trials?'從詢問到第一堂課':'確認地區與交通費';
+ d.querySelector('p').textContent=trials?'只有自己可見，最多 100 筆。請使用代號。確定合作後，請到學生管理新增學生並發邀請，試教不占名額。':'未來 180 天的單堂預排課。改課後請重新約定。有連結家長時由家長確認。交通費不會自動入帳，確切地點請私下約定。';
+ const list=d.querySelector('.visit-list'),status=d.querySelector('[role=status]');
+ const valid=()=>d.open&&d.contains(list)&&persona===state.role&&uid===activeUser?.id;
+ const node=(parent,tag,text='')=>{const n=document.createElement(tag);n.textContent=text;parent.append(n);return n};
+ let busy=false;
+ async function load(args={}){
+  if(!valid()||busy)return;
+  busy=true;status.textContent='正在同步…';
+  try{
+   const {data,error}=await client.rpc(trials?'private_trials':'visit_agreement',trials?args:{persona,...args});
+   if(!valid())return;
+   if(error||!Array.isArray(data))throw Error();
+   list.replaceChildren();
+   status.textContent=data.length?data.length+' 筆'+(args.lid||args.stage?' · 已更新':''):trials?'還沒有詢問紀錄':'目前沒有待處理的單堂課';
+   if(trials)data.unshift({});
+   for(const r of data){
+    const card=node(list,'article');card.className='travel-result';
+    node(card,'strong',trials?r.label||'新增詢問':[r.day,r.time,r.name,r.subject].join(' · '));
+    if(r.accepted&&r.decision!=='同意')node(card,'p','仍生效的約定 ／ '+[r.accepted.mode,r.accepted.area,'另收 NT$'+r.accepted.extra].filter(Boolean).join(' ／ '));
+    if(!trials&&r.rev)node(card,'p',[r.mode,r.area,'另收 NT$'+r.extra,r.decision].filter(Boolean).join(' ／ '));
+    if(!trials&&persona!=='teacher'){
+     if(r.decision==='待確認'){
+      if(persona==='student'&&r.guardian)node(card,'p','等待家長確認');
+      else for(const answer of ['同意','需調整'])node(card,'button',answer).onclick=()=>load({lid:r.id,rev:r.rev,answer});
+     }
+     continue;
+    }
+    const f=node(card,'form');
+    function field(name,type,value,options){
+     const control=node(node(f,'label',name),options?'select':'input');
+     if(options)for(const opt of options)control.add(new Option(opt,opt));
+     else control.type=type;
+     control.value=value??'';
+     return control;
+    }
+    if(trials){
+     const label=r.id?null:field('代號','text','');
+     if(label){label.maxLength=32;label.required=true}
+     const date=field('試教日','date',r.day);
+     const phase=field('進度','',r.stage||'詢問',['詢問','已約試教','試教完成','已轉正式','未合作']);
+     if(r.id){
+      const remove=node(f,'button','移除紀錄');remove.type='button';
+      remove.onclick=()=>{if(confirm('只移除此筆試教紀錄？'))load({item:r.id,stage:'移除'})};
+     }
+     f.onsubmit=e=>{e.preventDefault();load({item:r.id||null,label:label?.value.trim()||null,stage:phase.value,trial_day:date.value||null})};
+    }else{
+     const mode=field('方式','',r.mode||'到府',['到府','老師教室','約定場所','遠距自理']);
+     const area=field('行政區（勿填門牌）','text',r.area);area.maxLength=16;
+     const extra=field('另收交通費（元）','number',r.extra||0);extra.required=true;extra.min=0;extra.max=10000;
+     mode.onchange=()=>{area.disabled=extra.disabled=mode.value==='遠距自理'};mode.onchange();
+     f.onsubmit=e=>{e.preventDefault();if(!r.rev||confirm('送出新提案？對方同意前，原先確認的約定仍有效。'))load({lid:r.id,rev:r.rev,proposal:{mode:mode.value,area:area.disabled?'':area.value.trim(),extra:extra.disabled?0:Number(extra.value)}})};
+    }
+    node(f,'button',trials?'儲存進度':'送出約定').className='primary-button';
+   }
+  }catch{if(valid())status.textContent='無法同步，請核對內容及名額，關閉後重新開啟以確認最新狀態。'}
+  finally{busy=false}
+ }
+ d.showModal();void load();
+}
+function travelPlanner(){
+ const d=document.querySelector('#connect-now');
+ if(d.open)return;
+ d.setAttribute('aria-label','交通與時薪試算');
+ d.innerHTML=`<section class="travel"><button type="button" class="connect-close">關閉</button>
+ <small>實體家教 ／ 行程規劃</small><h2>這堂課來得及嗎？</h2>
+ <form><label>上課方式<select name="mode"><option>到府</option><option>老師教室</option><option>約定場所</option><option>遠距自理</option></select></label>
+ <label>開始時間<input required type="time" name="start" value="19:00"></label>
+ <label>日期<input required type="date" name="day"></label>
+ <label>上課分鐘<input required name="duration" type="number" min="1" max="960" value="90"></label>
+ <label>鐘點費（元）<input required name="rate" type="number" min="0" max="100000" value="700"></label>
+ <label>另收交通費（元）<input required name="extra" type="number" min="0" max="10000" value="100"></label>
+ <label>交通支出（元）<input required name="cost" type="number" min="0" max="10000" value="0"></label>
+ <label>前後各預留（分）<input required name="buffer" type="number" min="0" max="180" value="30"></label></form>
+ <div class="travel-result" role="status"></div><p>只比對目前畫面已載入的預排課，請再核對其他行程。試算不寫入課表或帳務。遠距聯絡方式由雙方私下約定。</p></section>`;
+ d.querySelector('button').onclick=()=>d.close();
+ const f=d.querySelector('form'),e=f.elements,out=d.querySelector('.travel-result');
+ e.day.value=new Date(Date.now()+28800000).toISOString().slice(0,10);
+ f.onsubmit=ev=>ev.preventDefault();
+ function recalc(){
+  for(const k of ['extra','cost','buffer'])e[k].disabled=e.mode.selectedIndex===3;
+  if(!f.checkValidity()){out.textContent='請確認欄位與數值範圍。';return}
+  const num=k=>e[k].disabled?0:Number(e[k].value);
+  const stamp=(day,time)=>Date.parse(day+'T'+time.slice(0,5)+':00+08:00');
+  const start=stamp(e.day.value,e.start.value),end=start+num('duration')*60000;
+  const total=Math.round(num('rate')*num('duration')/60)+num('extra'),gap=num('buffer')*60000;
+  const hourly=Math.round((total-num('cost'))*60/(num('duration')+2*num('buffer')));
+  const clashes=visibleLessons().filter(l=>l.type==='planned'&&l.start_time&&l.end_time&&stamp(l.lesson_date,l.start_time)<end+gap&&stamp(l.end_date||l.lesson_date,l.end_time)>start-gap);
+  out.textContent='每堂 NT$'+total+'　·　有效時薪 NT$'+hourly+'\n'+(clashes.length?'有 '+clashes.length+' 堂可能衝突，請調整時間。':'載入的預排課未發現衝突');
+  out.classList.toggle('warn',clashes.length>0);
+ }
+ f.oninput=recalc;recalc();d.showModal();
+}
+
+function bindHelp(){
+for(const box of document.querySelectorAll('.local-help')){
+ const q=document.createElement('input');q.type='search';q.placeholder='搜尋登入、邀請、改期、名額…';q.setAttribute('aria-label','搜尋自助說明');box.append(q);
+ const list=document.createElement('div');box.append(list);
+ const items=[
+ ['帳號登入失敗','請先確認是用 Google 還是 Email 註冊。使用原來的登入方式，並核對 Google 選擇的信箱。'],
+ ['沒有收到學生或家長邀請','用受邀的完整信箱登入，回首頁查看課程邀請。若邀請已過期，請老師核對學生後重發。請勿轉寄邀請。'],
+ ['學生名額已滿','在學生管理確認使用中名單。僅封存已停止上課的學生，保留歷史資料，無須刪除帳號。'],
+ ['請假、改期與補課','先確認是單堂還是整組固定課。查看課表異動紀錄，等對方確認後再核對新日期和費用。'],
+ ['教材權限與作業','切換到老師授權的 Google 帳號。仍無法開啟時，請老師核對原檔共用權限。作業顯示等待掃描時請稍後重新整理，不必重複繳交。'],
+ ['交通費與上課約定','首頁開啟「上課約定」，老師可在更多教學工具中找到。已連結家長時由家長回覆。改課後請老師重新送出，交通費需另行記帳。'],
+ ['試教和招生','老師可在更多教學工具登記私人試教。系統沒有開放公開媒合，合作確認後請新增學生並寄出邀請。'],
+ ['實體上課與簽到','提前私下確認地點。課前 15 分鐘起可使用老師提供的簽到碼。過期請老師重新產生，已成功則不用重掃。'],
+ ['學費與付款紀錄','學費由老師與家庭直接結算。若金額不符，請核對日期、堂數、費率與收款紀錄，不要重複付款。'],
+ ['安全、騷擾或帳號異常','請停止聯絡並保留必要紀錄，勿轉帳或傳送密碼。緊急危險請聯絡當地緊急服務。']
+ ];
+ function filterHelp(){
+  list.replaceChildren();
+  for(const [title,body] of items){
+   if(!(title+body).toLowerCase().includes(q.value.trim().toLowerCase()))continue;
+   const item=document.createElement('details'),s=document.createElement('summary'),p=document.createElement('p');
+   s.textContent=title;p.textContent=body;item.append(s,p);list.append(item);
+   item.ontoggle=()=>{
+    if(item.open)contact.href='mailto:zhichiang@rapid4grad.com?subject='+encodeURIComponent('好好上課｜'+title)+'&body='+encodeURIComponent('使用身分：\n卡住的步驟：\n已試過的方式：\n請勿提供密碼、住址或學生資料。');
+   };
+  }
+  if(!list.childElementCount)list.textContent='沒有相符項目，請換個關鍵字。';
+ }
+ q.oninput=()=>{contact.href=base;filterHelp()};
+ const contact=document.createElement('a');contact.href='mailto:zhichiang@rapid4grad.com?subject='+encodeURIComponent('好好上課｜使用協助');contact.textContent='仍未解決？寄信給客服';box.append(contact);const base=contact.href;filterHelp();
+ const tip=document.createElement('p');tip.textContent='請勿附上學生姓名、住址、密碼或付款資料。';box.append(tip);
+}
 }
 main();

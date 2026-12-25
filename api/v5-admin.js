@@ -102,17 +102,18 @@ async function handle(req,res,{env=process.env,fetchImpl=fetch}={}){
   try{
    const scope=/[?]center=(live|test|all)$/.exec(String(req.url||''))?.[1];
    if(scope){
-    const [data,counts,recovery,capacity]=await Promise.all([
+    const [data,counts,recovery,capacity,visits]=await Promise.all([
      privilegedRpc(fetchImpl,cfg,'center_data',{p_scope:scope}),
      privilegedRpc(fetchImpl,cfg,'ops_health_counts',{}).catch(()=>null),
      privilegedRpc(fetchImpl,cfg,'recovery_summary',{}).catch(()=>null),
-     privilegedRpc(fetchImpl,cfg,'lesson_capacity',{}).catch(()=>null)
+     privilegedRpc(fetchImpl,cfg,'lesson_capacity',{}).catch(()=>null),
+     privilegedRpc(fetchImpl,cfg,'in_person_counts',{}).catch(()=>null)
     ]);
     if(data?.scope!==scope||!Array.isArray(data.workspaces))throw Error();
     const keys=['expectedTables','review','lateGrants','scheduled','late','pendingCancel'];
     const health=keys.every(k=>Number.isSafeInteger(counts?.[k])&&counts[k]>=0)&&
      counts.expectedTables>0&&counts.late<=counts.scheduled?Object.fromEntries(keys.map(k=>[k,counts[k]])):null;
-    return send(res,200,{...data,health,recovery,capacity});
+    return send(res,200,{...data,health,recovery,capacity,visits});
    }
    if(String(req.url||'').endsWith('?ops=1')){
     const [workspaces,ops]=await Promise.all(['v5_admin_snapshot','ops_dashboard'].map(name=>privilegedRpc(fetchImpl,cfg,name,{})));

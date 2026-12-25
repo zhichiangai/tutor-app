@@ -23,3 +23,25 @@
 .material-hub .drive-guide a:hover{background:#e2f3ef}
 .material-hub .drive-guide p{font-size:14px;line-height:1.7;margin:10px 0 0;color:#365960}
 .material-hub form small:empty{display:none}
+.travel,.local-help{text-align:left;color:#153c3a;line-height:1.6}
+.travel small,.local-help a{color:#116454;font-weight:700}
+.travel form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.travel label{font-size:14px;font-weight:600;min-width:0}
+.travel input,.travel select,.local-help input{background:#fff;border:1px solid #adcac1;padding:10px;border-radius:10px;font:inherit;width:100%;box-sizing:border-box;min-width:0}
+.travel input:disabled{opacity:.45}
+.travel-result,.local-help[open]{border-radius:14px;background:#edf6f1;padding:14px;margin:12px 0}
+.travel-result{font-weight:700;white-space:pre-line}
+.travel-result.warn{background:#fff1d4;color:#784000}
+.travel p,.local-help,.local-help p{font-size:14px}
+.local-help summary{cursor:pointer;font-weight:650;padding:9px 0}
+.local-help details{border-bottom:1px solid #ccddd5}
+.local-help a{display:inline-block;padding-top:10px}
+@media(max-width:380px){.travel form{grid-template-columns:1fr}}
+
+.visit-list article{white-space:normal;overflow-wrap:anywhere}
+.visit-list button{background:#fff;color:#135b4e;border:1px solid #84b3a7;border-radius:12px;margin:8px 6px 0 0;min-height:44px;padding:10px}
+.visit-list .primary-button{color:white;background:#126950}
+.visit-list form{margin-top:10px;align-items:end}
+.visit-list strong{display:block;font-size:16px}
+.travel input,.travel select{max-width:100%;min-width:0;box-sizing:border-box}
+@media(max-width:520px){.visit-list form{grid-template-columns:1fr}}

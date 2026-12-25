@@ -15,7 +15,7 @@ export async function classroom(db,teaching,code=null){
  const button=(text,fn,parent)=>{
   const b=el('button',text,parent);b.type='button';b.onclick=fn;return b;
  };
- const title=code?'課堂簽到':'線上教室與簽到';
+ const title=code?'課堂簽到':'課堂與簽到';
  d.setAttribute('aria-label',title);
  const exit=()=>{if(code)sessionStorage.removeItem('room-check');d.close()};
  button('關閉',exit).className='connect-close';
@@ -65,7 +65,6 @@ export async function classroom(db,teaching,code=null){
    .sort((a,b)=>(a.day+a.starts).localeCompare(b.day+b.starts));
   status.textContent=rows.length?'台灣時間 · 單堂與固定課程。課前 15 分鐘起可簽到。':'未來 180 天沒有可查看的預排課程。';
   const list=el('div','');list.className='slot-list';
-  const format=/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
   const watchers=new Map();
   const key=r=>r.rule?r.rule+'/'+r.origin:r.lesson;
   for(const row of rows){
@@ -74,27 +73,11 @@ export async function classroom(db,teaching,code=null){
    const badge=el('p',row.student_name+' · '+(row.checked_at?'已簽到':row.available?'可簽到':'尚未開放簽到'),card);
    badge.setAttribute('role','status');
    if(row.checked_at)badge.className='room-success';
-   const link=el('a','進入 Google Meet ↗',card);
-   link.target='_blank';link.rel='noopener noreferrer';
-   const update=url=>{link.hidden=!format.test(url);if(link.hidden)link.removeAttribute('href');else link.href=url};
-   update(row.meet);
    if(!teaching)continue;
-   const input=el('input','',el('label','Google Meet 網址',card));
-   input.type='url';input.placeholder='https://meet.google.com/xxx-xxxx-xxx';input.value=row.meet||'';
    const note=el('p','',card);note.setAttribute('role','status');
    const configure=(issue,address=null)=>row.rule?
     rpc('configure_series_room',{rid:row.rule,original:row.origin,expected:row.day,issue,address}):
     rpc('configure_room',{lid:row.lesson,issue,address});
-   const save=button('儲存教室',async()=>{
-    const address=input.value.trim();
-    if(address&&!format.test(address)){note.textContent='請貼上完整 Google Meet 網址，不含參數。';return}
-    save.disabled=true;input.disabled=true;
-    try{
-     await configure(false,address);
-     update(address);note.textContent=address?'已儲存，已連結的學生可以進入。':'已移除教室連結。';
-    }catch{note.textContent='無法儲存，請重新開啟確認。'}
-    finally{save.disabled=false;input.disabled=false}
-   },card);
    if(!row.available||row.checked_at)continue;
    let timer,finished=false;
    const stop=()=>{clearInterval(timer);qr.replaceChildren()};
@@ -142,7 +125,7 @@ export async function classroom(db,teaching,code=null){
     if(!fresh){card.remove();return}
     badge.textContent=row.student_name+' · '+(fresh.checked_at?'已簽到':'時段已變更或結束');
     if(fresh.checked_at)badge.className='room-success';
-    note.textContent=fresh.checked_at?'出席已同步，簽到碼已停用。':'請重開教室確認最新時段。';
+    note.textContent=fresh.checked_at?'出席已同步，簽到碼已停用。':'請重新開啟課堂確認最新時段。';
    });
    d.addEventListener('close',stop,{once:true});
   }
