@@ -1,3 +1,4 @@
+import {handoffPanel,studioLabel,studioError} from './team-studio.js';
 // V5.3 Team students, enrollments and shared monthly lessons.
 // Everything is read with current Supabase Auth/JWT; PostgreSQL RLS is authoritative.
 export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onSaved,checkTime}){
@@ -13,7 +14,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
  };
  let generation=0,ready=false,busy=false,loading=false,error='';
  let teams=[],managed=[],projects=[],students=[],enrollments=[],assignments=[],lessons=[];
- let teamId='',projectId='',month=new Date();
+ let teamId='',projectId='',month=new Date(),members=[];
  month=new Date(month.getFullYear(),month.getMonth(),1);
  let attached=false;
  const valid=()=>Boolean(isReady()&&getUser()?.id&&getRole()==='teacher'&&getClient());
@@ -33,7 +34,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
   return [field('year'),field('month'),field('day')].join('-');
  };
  function clear(){
-  generation++;teams=[];managed=[];projects=[];students=[];enrollments=[];
+  generation++;teams=[];managed=[];projects=[];students=[];enrollments=[];members=[];
   assignments=[];lessons=[];teamId='';projectId='';ready=false;loading=false;busy=false;error='';
   $('v5-learning-card')?.classList.add('hidden');
   for(const id of ['v5-learning-students','v5-learning-calendar','v5-learning-lessons',
@@ -48,7 +49,11 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
  }
  function projectLabel(id){return projects.find(p=>p.id===id)?.name||'專案'}
  function teacherLabel(id){
-  return id===getUser()?.id?'我':'老師 · '+String(id).slice(-6);
+  return id===getUser()?.id?'我':studioLabel(roster(),id);
+ }
+ function roster(){
+  const ws=teams.find(t=>t.id===teamId)?.anchor_workspace_id;
+  return members.filter(m=>m.workspace_id===ws);
  }
  function render(){
   const card=$('v5-learning-card');
@@ -63,6 +68,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
    'Team 的學生與課程獨立於個人家教空間，只有管理者和獲指派的老師能查看。';
   const allowedTeams=teams.filter(t=>isManager(t.id)||
    projects.some(p=>p.team_id===t.id));
+  if(!teamId)teamId=$('team-studio')?.dataset?.team||'';
   if(!allowedTeams.some(t=>t.id===teamId))teamId=allowedTeams[0]?.id||'';
   syncSelect('v5-learning-team-select',allowedTeams.map(t=>({
    value:t.id,label:'Team · '+t.id.slice(-8)
@@ -206,6 +212,9 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
    const able=isManager()||l.teacher_user_id===getUser()?.id&&
     projectAssignments(l.project_id).some(a=>a.user_id===getUser()?.id);
    if(able&&l.status==='scheduled'){
+    row.append(handoffPanel({lesson:l,team:teamId,actor:getUser().id,manager:isManager(),members:roster(),
+     teachers:projectAssignments(l.project_id).map(a=>a.user_id),
+     save:args=>mutation(()=>getClient().rpc('studio_handoff',args),args.p_ack?'交接已讀':'已更新授課老師與交接')}));
     const details=el('details',undefined,'v5-learning-edit');
     details.append(el('summary','編輯課程'));
     const form=el('form',undefined,'v5-learning-edit-form');
@@ -274,9 +283,10 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
     client.from('v5_team_enrollments').select('team_id,project_id,student_id'),
     client.from('v5_team_project_members').select('workspace_id,project_id,user_id'),
     client.from('v5_team_lessons')
-      .select('id,team_id,project_id,student_id,teacher_user_id,subject,lesson_start,lesson_end,status,notes')
+      .select('id,team_id,project_id,student_id,teacher_user_id,subject,lesson_start,lesson_end,status,notes,handoff,handoff_seen,handoff_revision,replaced_teacher')
       .gte('lesson_start',start).lt('lesson_start',end).order('lesson_start')
-      .limit(500)
+      .limit(500),
+    client.from('v5_team_roster').select('workspace_id,user_id,studio_name,skills,availability')
    ]);
    if(token!==generation||getUser()?.id!==id||!valid())return;
    const problem=res.find(x=>x.error);
@@ -284,16 +294,16 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
     const msg=problem.error?.message||'';
     error=/PGRST202|PGRST205|relation .* does not exist|404/i.test(msg)?
      'V5.3 Team 資料庫尚未啟用。':'Team 資料暫時無法讀取，請再試一次。';
-    ready=false;teams=[];projects=[];students=[];enrollments=[];lessons=[];managed=[];assignments=[];
+    ready=false;teams=[];projects=[];students=[];enrollments=[];lessons=[];managed=[];assignments=[];members=[];
    }else{
-    [teams,managed,projects,students,enrollments,assignments,lessons]=
+    [teams,managed,projects,students,enrollments,assignments,lessons,members]=
      res.map(x=>x.data||[]);
     ready=true;
    }
   }catch{
    if(token!==generation||getUser()?.id!==id||!valid())return;
    error='無法連線 Team 資料，請重新進入設定頁。';ready=false;
-   teams=[];projects=[];students=[];enrollments=[];lessons=[];managed=[];assignments=[];
+   teams=[];projects=[];students=[];enrollments=[];lessons=[];managed=[];assignments=[];members=[];
   }finally{
    if(token===generation&&getUser()?.id===id&&valid()){
     loading=false;render();
@@ -309,7 +319,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
     throw result.error||new Error('No rows were changed');
    notify(message);await refresh();onSaved?.(studentsChanged);return true;
   }catch(err){
-   notify('操作未完成，請確認名額、專案指派與權限。');
+   notify(studioError(err));
    return false;
   }finally{busy=false;render()}
  }

@@ -1,0 +1,53 @@
+/* Compact daily workspace, role accents and visible context on small screens. */
+body[data-tone=parent],[data-tone=parent]{--accent:#82530c;--tint:#fbefd7}
+body[data-tone=teacher], [data-tone=teacher]{--accent:#a24431;--tint:#faeae0}
+body.teacher-team-workspace,[data-tone=manager]{--accent:#4259a3;--tint:#e9edf9}
+body[data-tone=student]{--accent:#176b56;--tint:#e0f1e9}
+body[data-tone]:not([data-tone=""]){--ink:#232f30;--muted:#566564;--paper:#f7f6f1;--border:#e8e7df}
+body[data-tone] .greeting h1{line-height:1.32;font-size:clamp(23px,2.3vw,33px)}
+body[data-tone] .greeting{margin:8px 0 16px}
+body[data-tone] .greeting #greeting-copy{font-size:15px;line-height:1.65;margin-top:5px}
+body[data-tone] .card,.path-card{border-radius:18px;border:1px solid var(--border);box-shadow:0 3px 10px #23322a04}
+#team-studio[hidden],body:not(.teacher-team-workspace) #team-studio,body:not(.team-section-projects) #team-studio,.path-card[hidden]{display:none!important}
+#journey-actions:has(.brand-entry) .brand-entry{color:var(--accent);background:var(--tint);border-color:transparent}
+#team-studio :is(button,summary,input,textarea),#journey-actions :is(button,summary),#lesson-desk :is(button,summary){scroll-margin-block:86px 94px}
+#journey-actions .brand-entry:before{content:'✳';margin-right:6px}
+#journey-actions:not([hidden]){gap:7px;margin-bottom:14px}
+#journey-actions>button,#journey-actions select{border-radius:12px;font-size:14px;padding:9px 12px}
+#journey-actions .more-teaching{width:auto}
+#journey-actions .more-teaching[open]{flex-basis:100%;background:white;border-radius:14px;padding:5px 12px 10px}
+#journey-actions .more-teaching summary{color:var(--accent);padding:10px;font-size:14px;min-height:44px}
+body.teacher-personal-workspace:has(#lesson-desk:not([hidden])) #course-strip.home-strip:not(.unified),
+body.teacher-team-workspace:has(#team-studio:not([hidden])) #course-strip.home-strip:not(.unified),
+body[data-tone=parent]:has(.home-parent-grid) #course-strip.home-strip{display:none}
+body[data-tone=parent] .next-card{display:none}
+#course-strip.home-strip{border:0;border-radius:18px;background:var(--tint);padding:21px 23px}
+body[data-tone=student] #course-strip.home-strip p{font-weight:700;font-size:18px}
+.path-card{background:white;padding:22px;margin-block:18px;position:relative;overflow-wrap:anywhere}
+.path-card small,.path-card h2 span{font-size:14px;font-weight:600;color:var(--accent)}
+.path-card h2{margin:4px 0 18px;font-size:21px;display:flex;gap:15px;align-items:baseline}
+.path-card select,.path-card button{border-radius:11px;border:1px solid var(--border);font:inherit;color:var(--accent);background:#fff;padding:8px 12px;min-height:44px;min-width:0;max-width:100%}
+.path-card select{position:absolute;right:20px;top:23px;max-width:43%}
+.path-card ol{margin:0 0 0 6px;list-style:none;padding:0}
+.path-card li{position:relative;border-left:2px solid var(--tint);padding:0 0 18px 20px;line-height:1.6}
+.path-card li:before{position:absolute;content:'';top:6px;left:-6px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--tint)}
+.path-card li strong{display:block;font-size:16px}.path-card p{font-size:15px;margin:2px 0;color:var(--muted);white-space:pre-wrap}
+.v5-plan-option p{font-size:14px;line-height:1.55;margin:5px 0 12px}
+#account-modal.login-modal{max-height:94dvh;border-radius:24px}
+#account-modal .login-illustration{width:46px;height:46px;display:grid;place-items:center;margin-bottom:8px}
+#account-modal .login-welcome .modal-description{font-size:15px;line-height:1.55}
+#account-modal .login-helper,#account-modal .email-login-hint{font-size:14px;line-height:1.5}
+#account-modal .login-welcome summary:focus-visible{outline:2px solid #9d4435;outline-offset:1px;border-radius:10px}
+#account-modal .modal-inner{padding:clamp(18px,3vw,30px)}
+#visit-notice:not([hidden]){border:1px solid var(--accent);border-radius:14px;background:var(--tint);color:var(--accent);font-size:15px;min-height:48px}
+body[data-tone=student] #student-today-panel:has(.path-card:not([hidden])) .student-today-welcome{display:none}
+@media(max-width:700px){
+ body[data-tone] .greeting #greeting-copy{display:none}
+ #journey-actions>button,#journey-actions .more-teaching summary{font-size:14px;padding:8px 10px}
+ #journey-actions:not([hidden]){gap:6px}
+ #journey-actions select{flex-basis:100%}
+ .path-card{padding:17px}.path-card select{position:static;max-width:100%;margin-bottom:16px}
+ #account-modal .modal-inner{padding:20px}
+ body[data-tone] .greeting h1{font-size:22px}
+}
+@media(prefers-reduced-motion:reduce){body[data-tone] *,#first-journey *{animation-duration:.01ms!important;transition-duration:.01ms!important}}

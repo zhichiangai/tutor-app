@@ -369,7 +369,8 @@ try{
    await expect(person.locator('.visit-list')).toContainText('大安區');
    await person.locator('#connect-now .connect-close').click();
    console.log('private trial, teacher proposal and student read PASS');
-   await teacher.getByText('交通與時薪試算',{exact:true}).click();
+   if(!await teacher.locator('#journey-actions').getByText('交通與時薪試算',{exact:true}).isVisible())await teacher.getByText('更多教學工具',{exact:true}).click();
+   await teacher.locator('#journey-actions').getByText('交通與時薪試算',{exact:true}).click();
    const trip=teacher.locator('.travel');
    await expect(trip).toContainText('每堂 NT$1150');
    await trip.locator('select').selectOption({index:3});

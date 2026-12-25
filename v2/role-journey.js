@@ -1,9 +1,9 @@
 // Preferences never grant access. Membership, invitations and finance remain server-authorized.
 const choices=[
- ['teacher','老師','安排課程、管理學生與收款','教'],
+ ['teacher','老師','個人接課或加入教學團隊','教'],
  ['student','學生','查看課表與學習回饋','學'],
  ['parent','家長','關心孩子的課程與費用','家'],
- ['manager','團隊管理','管理已獲授權的團隊','管']
+ ['manager','團隊管理','安排團隊老師與管理帳務','管']
 ];
 export function preference(values,first,teaching){
  const roles=[...new Set(values.map(v=>v==='manager'?'teacher':v).filter(v=>['teacher','student','parent'].includes(v)))];
@@ -17,9 +17,9 @@ export function beginJourney({defaults,save,exit}){
  dialog.setAttribute('aria-labelledby','journey-title');
  dialog.innerHTML='<form><div class="journey-brand">好好上課　·　初次設定</div>'+
  '<h2 id="journey-title">你想怎麼使用好好上課？</h2>'+
- '<div id="identity-step"><p>可以複選，日後也能在設定調整。</p><div class="identity-grid">'+
+ '<div id="identity-step"><p>可以複選。自己接課或受邀授課，請選「老師」。</p><div class="identity-grid">'+
  choices.map(([value,title,detail,icon])=>'<label data-tone="'+value+'"><input type="checkbox" value="'+value+'"><b>'+icon+'</b><strong>'+title+'</strong><small>'+detail+'</small></label>').join('')+
- '</div><p>選擇身分只會調整畫面。加入團隊或查看學生資料仍須接受邀請及取得授權。</p></div>'+
+ '</div><p>日後可在設定調整。加入團隊或查看孩子資料，仍須接受邀請及取得授權。</p></div>'+
  '<div id="preference-step" hidden><label>優先開啟<select id="first-mode"></select></label>'+
  '<label id="teaching-choice">教學方式<select id="teaching-kind"><option value="personal">個人家教</option><option value="team">團隊授課</option><option value="both">兩者都有，先開啟個人家教</option></select></label>'+
  '<p id="journey-note"></p></div><div role="alert"></div>'+

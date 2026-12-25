@@ -1,6 +1,14 @@
 {
   "crons": [{"path":"/api/backup-drive","schedule":"0 20 * * *"}],
   "rewrites": [
+    {"source":"/brand.css","destination":"/v2/brand.css"},
+    {"source":"/studio.css","destination":"/v2/studio.css"},
+    {"source":"/lesson-desk.css","destination":"/v2/lesson-desk.css"},
+    {"source":"/team-studio.css","destination":"/v2/team-studio.css"},
+    {"source":"/lesson-desk.js","destination":"/v2/lesson-desk.js"},
+    {"source":"/team-studio.js","destination":"/v2/team-studio.js"},
+    {"source":"/learning-path.js","destination":"/v2/learning-path.js"},
+
     {"source":"/file-panel.js","destination":"/v2/file-panel.js"},
     {"source":"/materials.js","destination":"/v2/materials.js"},
     {"source":"/materials.css","destination":"/v2/materials.css"},

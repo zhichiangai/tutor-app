@@ -14,9 +14,10 @@ export function describeV5TeamLoadError(failure){
 
 // V5.2 Team projects and invitations. PostgreSQL RLS/RPC is authoritative.
 // This module never grants V4 lesson or payment access to teammates.
-export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspace,notify}){
+export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspace,notify,createStudio,goSection,openBrand,onStudioSaved}){
  let generation=0,identity='',loading=false,ready=false,error='',data=null,writing=false;
  let selectedManagedWorkspace='';
+ const studio=createStudio?.({getClient,getUser,notify,refresh,selectWorkspace:chooseManagedWorkspace,goSection,openBrand,onStudioSaved});
  const $=id=>document.getElementById(id);
  const text=(element,value)=>{element.textContent=String(value??'');return element};
  const node=(tag,className,value)=>{
@@ -26,6 +27,7 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
   return el;
  };
  function clear(){
+  studio?.clear();
   generation++;identity='';loading=false;ready=false;error='';data=null;writing=false;selectedManagedWorkspace='';
   $('v5-team-card')?.classList.add('hidden');
   if($('v5-team-role-scope'))$('v5-team-role-scope').textContent='';
@@ -40,11 +42,12 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
  function render(){
   const card=$('v5-team-card');
   if(!card)return;
-  if(!valid()){card.classList.add('hidden');return}
+  if(!valid()){studio?.clear();card.classList.add('hidden');return}
   if(!ready&&!loading&&!error){card.classList.add('hidden');return}
   // If the Team backend is missing, never render a fake empty-project state.
   // In-flight and failed requests must also discard prior manager-only rows.
   if(loading||error){
+   studio?.clear();
    card.classList.remove('hidden');
    $('v5-team-message').textContent=loading?
     '正在確認 Team 權限與專案資料…':error;
@@ -58,13 +61,15 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
   const current=data||{plan:null,managed:[],projects:[],invites:[],
    members:[],assignments:[],transfers:[]};
   const managed=current.managed||[];
-  const chosen=managed.find(t=>t.workspace_id===selectedManagedWorkspace)||managed[0]||null;
+  const active=current.studios?.find(t=>t.workspace===selectedManagedWorkspace)||current.studios?.[0];
+  if(active)selectedManagedWorkspace=active.workspace;
+  const chosen=managed.find(t=>t.workspace_id===selectedManagedWorkspace)||(!active&&managed[0])||null;
   const ws=chosen?{id:chosen.workspace_id}:null;
   const isOwner=Boolean(chosen?.manager_user_id===getUser()?.id);
   if(ws)selectedManagedWorkspace=ws.id;
   const incoming=current.invites.filter(i=>i.status==='pending'&&
     i.recipient_email===String(getUser()?.email||'').toLowerCase());
-  const assigned=current.projects.filter(p=>current.assignments.some(a=>
+  const assigned=current.projects.filter(p=>(!active||p.workspace_id===active.workspace)&&current.assignments.some(a=>
     a.project_id===p.id&&a.user_id===getUser()?.id));
   const memberOfTeam=current.members.some(m=>m.user_id===getUser()?.id&&
     m.workspace_id!==ws?.id);
@@ -73,7 +78,8 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
   const show=loading||!!error||isOwner||incoming.length>0||
     assigned.length>0||memberOfTeam||hasIncomingTransfer;
   card.classList.toggle('hidden',!show);
-  if(!show)return;
+  if(!show){studio?.clear();return}
+  studio?.render(current,selectedManagedWorkspace);
   const msg=$('v5-team-message');
   msg.textContent=loading?'正在確認 Team 權限與專案資料…':error||
     (isOwner?'你可以管理自己的 Team 專案及邀請。':
@@ -152,7 +158,7 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
    if(!ownMembers.length)members.append(node('p','section-sub','尚無其他老師加入。'));
    for(const m of ownMembers){
     const row=node('div','v5-team-row');
-    row.append(node('span','','老師（帳號末碼 '+m.user_id.slice(-6)+'）'));
+    row.append(node('span','',m.studio_name||'老師（帳號末碼 '+m.user_id.slice(-6)+'）'));
     const button=node('button','secondary-button','移除老師');
     button.type='button';button.dataset.v5TeamAction='remove-teacher';
     button.dataset.id=m.user_id;row.append(button);
@@ -165,8 +171,8 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
   for(const p of ownProjects.filter(p=>p.status==='active')){
    const option=node('option','',p.name);option.value=p.id;projectSelect.append(option);
   }
-  for(const m of ownMembers){
-   const option=node('option','','老師（末碼 '+m.user_id.slice(-6)+'）');
+  for(const m of current.members.filter(m=>m.workspace_id===ws?.id)){
+   const option=node('option','',(m.studio_name||'老師（末碼 '+m.user_id.slice(-6)+'）')+(m.user_id===getUser()?.id?'（我）':''));
    option.value=m.user_id;teacherSelect.append(option);
   }
   $('v5-team-assign-submit').disabled=writing||
@@ -174,7 +180,7 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
   const successorSelect=$('v5-team-successor-select');
   successorSelect.replaceChildren();
   for(const m of ownMembers){
-   const opt=node('option','','老師（末碼 '+m.user_id.slice(-6)+'）');
+   const opt=node('option','',m.studio_name||'老師（末碼 '+m.user_id.slice(-6)+'）');
    opt.value=m.user_id;successorSelect.append(opt);
   }
   const pendingForTeam=(current.transfers||[]).some(t=>
@@ -187,7 +193,7 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
    for(const m of current.assignments.filter(a=>a.workspace_id===ws.id)){
     const row=node('div','v5-team-row');
     row.append(node('span','',(byId.get(m.project_id)||'專案')+
-      ' · 老師末碼 '+m.user_id.slice(-6)));
+      ' · '+(current.members.find(r=>r.workspace_id===ws.id&&r.user_id===m.user_id)?.studio_name||'老師末碼 '+m.user_id.slice(-6))));
     const button=node('button','secondary-button','取消指派');
     button.type='button';button.dataset.v5TeamAction='unassign';
     button.dataset.project=m.project_id;button.dataset.id=m.user_id;
@@ -225,15 +231,17 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
   const client=getClient();
   if(!client){error='尚未連線到授權資料庫';loading=false;render();return true}
   try{
+   const inStudio=!!studio&&document.body?.classList?.contains('teacher-team-workspace');
    const r=await Promise.all([
     client.rpc('v5_my_plan'),
     client.from('v5_team_projects').select('id,workspace_id,name,status,created_by').order('created_at'),
     client.from('v5_team_invitations').select('id,workspace_id,recipient_email,status').order('created_at'),
-    client.from('v5_team_roster').select('workspace_id,user_id'),
+    client.from('v5_team_roster').select(inStudio?'workspace_id,user_id,studio_name,skills,availability':'workspace_id,user_id'),
     client.from('v5_team_project_members').select('project_id,workspace_id,user_id'),
     client.rpc('v5_my_managed_teams'),
     client.from('v5_team_manager_transfers')
-      .select('id,workspace_id,from_user_id,to_user_id,status').order('created_at')
+      .select('id,workspace_id,from_user_id,to_user_id,status').order('created_at'),
+    inStudio?client.rpc('studio_overview'):{data:[]}
    ]);
    if(stamp!==generation||getUser()?.id!==id||!valid())return false;
    const failure=r.find(x=>x.error);
@@ -244,7 +252,7 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
    }else{
     data={plan:r[0].data,projects:r[1].data||[],invites:r[2].data||[],
      members:r[3].data||[],assignments:r[4].data||[],
-     managed:r[5].data||[],transfers:r[6].data||[]};
+     managed:r[5].data||[],transfers:r[6].data||[],studios:r[7].data||[]};
     error='';ready=true;
    }
   }catch{
@@ -269,7 +277,7 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
  }
  function ownerTeam(){
   const managed=(data?.managed||[]).find(t=>
-   t.workspace_id===selectedManagedWorkspace)||(data?.managed||[])[0];
+   t.workspace_id===selectedManagedWorkspace)||(!selectedManagedWorkspace&&(data?.managed||[])[0]);
   return managed?.manager_user_id===getUser()?.id?{id:managed.workspace_id}:null;
  }
  async function handleSubmit(ev){
