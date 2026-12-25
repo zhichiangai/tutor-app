@@ -1,3 +1,4 @@
+import {studioOverview,studioRoster} from './team-studio.js';
 // Supabase/PostgREST error codes distinguish absent schema objects from
 // temporary network failures and permission errors. Never display raw
 // backend messages (which can contain internal details) to end users.
@@ -171,7 +172,7 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
   for(const p of ownProjects.filter(p=>p.status==='active')){
    const option=node('option','',p.name);option.value=p.id;projectSelect.append(option);
   }
-  for(const m of current.members.filter(m=>m.workspace_id===ws?.id)){
+  for(const m of active?current.members.filter(m=>m.workspace_id===ws?.id):ownMembers){
    const option=node('option','',(m.studio_name||'老師（末碼 '+m.user_id.slice(-6)+'）')+(m.user_id===getUser()?.id?'（我）':''));
    option.value=m.user_id;teacherSelect.append(option);
   }
@@ -236,12 +237,12 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
     client.rpc('v5_my_plan'),
     client.from('v5_team_projects').select('id,workspace_id,name,status,created_by').order('created_at'),
     client.from('v5_team_invitations').select('id,workspace_id,recipient_email,status').order('created_at'),
-    client.from('v5_team_roster').select(inStudio?'workspace_id,user_id,studio_name,skills,availability':'workspace_id,user_id'),
+    studioRoster(client,inStudio),
     client.from('v5_team_project_members').select('project_id,workspace_id,user_id'),
     client.rpc('v5_my_managed_teams'),
     client.from('v5_team_manager_transfers')
       .select('id,workspace_id,from_user_id,to_user_id,status').order('created_at'),
-    inStudio?client.rpc('studio_overview'):{data:[]}
+    inStudio?studioOverview(client):{data:[]}
    ]);
    if(stamp!==generation||getUser()?.id!==id||!valid())return false;
    const failure=r.find(x=>x.error);

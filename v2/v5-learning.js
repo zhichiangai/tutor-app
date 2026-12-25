@@ -1,4 +1,4 @@
-import {handoffPanel,studioLabel,studioError} from './team-studio.js';
+import {handoffPanel,studioLabel,studioError,studioColumns,studioRoster} from './team-studio.js';
 // V5.3 Team students, enrollments and shared monthly lessons.
 // Everything is read with current Supabase Auth/JWT; PostgreSQL RLS is authoritative.
 export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onSaved,checkTime}){
@@ -212,7 +212,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
    const able=isManager()||l.teacher_user_id===getUser()?.id&&
     projectAssignments(l.project_id).some(a=>a.user_id===getUser()?.id);
    if(able&&l.status==='scheduled'){
-    row.append(handoffPanel({lesson:l,team:teamId,actor:getUser().id,manager:isManager(),members:roster(),
+    if(Number.isInteger(l.handoff_revision))row.append(handoffPanel({lesson:l,team:teamId,actor:getUser().id,manager:isManager(),members:roster(),
      teachers:projectAssignments(l.project_id).map(a=>a.user_id),
      save:args=>mutation(()=>getClient().rpc('studio_handoff',args),args.p_ack?'交接已讀':'已更新授課老師與交接')}));
     const details=el('details',undefined,'v5-learning-edit');
@@ -282,11 +282,12 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
     client.from('v5_team_students').select('id,team_id,display_name,is_archived,created_by'),
     client.from('v5_team_enrollments').select('team_id,project_id,student_id'),
     client.from('v5_team_project_members').select('workspace_id,project_id,user_id'),
-    client.from('v5_team_lessons')
-      .select('id,team_id,project_id,student_id,teacher_user_id,subject,lesson_start,lesson_end,status,notes,handoff,handoff_seen,handoff_revision,replaced_teacher')
+    studioColumns(extended=>client.from('v5_team_lessons')
+      .select('id,team_id,project_id,student_id,teacher_user_id,subject,lesson_start,lesson_end,status,notes'+
+       (extended?',handoff,handoff_seen,handoff_revision,replaced_teacher':''))
       .gte('lesson_start',start).lt('lesson_start',end).order('lesson_start')
-      .limit(500),
-    client.from('v5_team_roster').select('workspace_id,user_id,studio_name,skills,availability')
+      .limit(500)),
+    studioRoster(client)
    ]);
    if(token!==generation||getUser()?.id!==id||!valid())return;
    const problem=res.find(x=>x.error);

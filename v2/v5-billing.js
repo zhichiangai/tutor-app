@@ -1,6 +1,6 @@
 import {deriveV5ManagerOperations} from './v5-operations-summary.js';
 import {createV56AdjustmentsUI} from './v56-adjustments.js';
-import {studioLabel} from './team-studio.js';
+import {studioLabel,studioRoster} from './team-studio.js';
 // Only work with already-authorized, confirmed fees. Round once per teacher.
 export function localSplit(cents,percent){
  if(!Number.isSafeInteger(cents)||cents<0||!/^\d{1,3}(?:\.\d{1,2})?$/.test(String(percent))||Number(percent)>100)return null;
@@ -642,7 +642,7 @@ export function createV5BillingUI({getClient,getUser,getRole,isReady,notify}){
    const [managed,teams,roster]=await Promise.all([
     client.rpc('v5_my_managed_teams'),
     client.from('v5_teams').select('id,anchor_workspace_id'),
-    client.from('v5_team_roster').select('workspace_id,user_id,studio_name')
+    studioRoster(client)
    ]);
    if(stamp!==generation||!valid()||getUser()?.id!==userId)return;
    if(managed.error||teams.error)throw managed.error||teams.error;

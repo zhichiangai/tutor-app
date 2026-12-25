@@ -1,3 +1,19 @@
+// During a rolling upgrade the older schema still serves Team operations.
+// Retry only a missing optional column, never a denial or network error.
+export async function studioColumns(query){
+ const response=await query(true);
+ if(!['42703','PGRST204'].includes(response.error?.code))return response;
+ return query(false);
+}
+export function studioRoster(client,extended=true){
+ const base='workspace_id,user_id';
+ const read=extra=>client.from('v5_team_roster').select(base+(extra?',studio_name,skills,availability':''));
+ return extended?studioColumns(read):read(false);
+}
+export async function studioOverview(client){
+ const result=await client.rpc('studio_overview');
+ return ['PGRST202','42883'].includes(result.error?.code)?{data:[]}:result;
+}
 // Dashboard data is restricted again on the server. No profile or draft is cached across accounts.
 const el=(tag,text,cls)=>{
  const n=document.createElement(tag);
