@@ -392,11 +392,21 @@ function setMinutes(n){
  $("#record-end").value=String(Math.floor(end/60)).padStart(2,"0")+":"+String(end%60).padStart(2,"0");
  $("#record-end").dispatchEvent(new Event("input",{bubbles:true}));
 }
+async function sharedPageClient(){
+ if(!logoutLocked())return ensureClient();
+ // INITIAL_SESSION on the account client would reapply the logout gate and
+ // close this dialog. Read shared pages without restoring any session.
+ await initializeV4BackendConfig();
+ if(!V4_CONFIG_VALID||!SUPABASE_URL||!window.supabase?.createClient)throw Error("無法連線至介紹頁");
+ return window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
+  auth:{storageKey:"tutor-v2-public-brand",persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
+ });
+}
 async function launchPages(edit=false,handle=null){
  const uid=activeUser?.id;
  try{
   const {teacherPages}=await import("./teacher-pages.js");
-  const db=await ensureClient();
+  const db=edit?await ensureClient():await sharedPageClient();
   if(uid!==activeUser?.id||edit&&(!uid||state.role!=="teacher"))return;
   const role=state.role;
   await teacherPages(db,edit,handle,{role:uid?role:null,email:activeUser?.email,
@@ -4853,7 +4863,7 @@ function main(){
  initializeLive().then(()=>{
   const studio=new URLSearchParams(location.search).get("studio");
   if(/^[a-z][a-z0-9-]{2,39}$/.test(studio||"")){
-   void import("./teacher-pages.js").then(async m=>m.teamBrandPublic(await ensureClient(),studio)).catch(()=>toast("暫時無法讀取團隊介紹"));
+   void import("./teacher-pages.js").then(async m=>m.teamBrandPublic(await sharedPageClient(),studio)).catch(()=>toast("暫時無法讀取團隊介紹"));
    return;
   }
   const handle=new URLSearchParams(location.search).get("teacher");

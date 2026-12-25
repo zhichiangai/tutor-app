@@ -162,6 +162,20 @@ try{
    await expect(directory.locator('article')).toContainText('<b>練習</b>');
    await expect(directory.locator('article b')).toHaveCount(0);
    await expect(directory).not.toContainText(accounts.teacher.email);
+   // A signed-out visitor may read an explicitly shared card. The logout
+   // lock must survive across pages and keep private views inaccessible.
+   await visitor.evaluate(()=>localStorage.setItem('tutor_v4_explicit_logout','1'));
+   await visitor.reload();
+   await expect(directory).toBeVisible();
+   await expect(directory.locator('article')).toContainText('QA 教學室');
+   await directory.locator('.page-close').click();
+   await expect(visitor.locator('#account-modal')).toBeVisible();
+   await visitor.goto(fixture.baseUrl+'/v2/index.html?studio='+handle);
+   await expect(directory).toBeVisible();
+   await expect(directory).toContainText('尚未公開');
+   await expect(visitor.locator('body')).toHaveClass(/login-required/);
+   assert.equal(await visitor.evaluate(()=>localStorage.getItem('tutor_v4_explicit_logout')),'1');
+   console.log('signed-out visitor, locked account and separate Team slug PASS');
   }
   await expect(directory.getByText('搜尋其他老師')).toHaveCount(0);
   await expect(editor.locator('option[value=listed]')).toHaveCount(0);
