@@ -56,6 +56,14 @@ function harness(href="https://tutor.rapid4grad.com/v2/index.html"){
  return {api,node,location,replaced,storage};
 }
 const token="a".repeat(64);
+test("OAuth callback without session is actionable and does not keep the code",async()=>{
+ const h=harness("https://tutor.rapid4grad.com/v2/index.html?code=synthetic");
+ h.api.setClient({auth:{getSession:async()=>({data:{session:null},error:null})}});
+ await h.api.initializeLive();
+ assert.equal(h.api.phase(),"signedOut");
+ assert.match(h.node("#login-description").textContent,/重新選擇帳號/);
+ assert.equal(h.location.search,"");
+});
 
 test("new OAuth redirect is canonical and never preserves stale error or arbitrary search",()=>{
  const h=harness("https://tutor.rapid4grad.com/v2/index.html?error=invalid_request&error_code=bad_oauth_state&error_description=OAuth+state+has+expired&from=evil");
@@ -88,12 +96,15 @@ test("OAuth errors in URL fragment are consumed but a session token fragment is 
 });
 test("Google button uses canonical redirect without corrupting invitation deep links",async()=>{
  const h=harness("https://tutor.rapid4grad.com/?v4invite="+token+"&error=invalid_request");
- let captured;
+ let captured,calls=0;
+ h.api.setClient({auth:{getSession:async()=>({data:{session:null}})}});
+ await h.api.initializeLive();
  h.api.setClient({auth:{signInWithOAuth:async options=>{
-  captured=options;
+  calls++;captured=options;
   return {error:null};
  }}});
- await h.api.googleLogin();
+ await Promise.all([h.api.googleLogin(),h.api.googleLogin()]);
+ assert.equal(calls,1);
  assert.equal(captured.provider,"google");
  assert.equal(captured.options.redirectTo,"https://tutor.rapid4grad.com/v2/index.html?v4invite="+token);
 });

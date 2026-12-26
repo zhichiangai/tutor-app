@@ -573,6 +573,20 @@ try{
  await expect(view).toContainText('請核對快照日期');
  await expect(view).toContainText('驗證失敗');
  await expect.poll(()=>ops.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await expect(view).toContainText('目前無最新快照可比對');
+ const matched=await ops.evaluate(async()=>{
+  const {matchesAccount,renderOps}=await import('/v2/ops-ui.js');
+  const timestamp=new Date(Date.now()-3600000).toISOString(),now=new Date().toISOString();
+  const proof={status:'verified',snapshot_at:timestamp,verified_at:now};
+  renderOps({checked_at:now,workspaces:[],accounts:[],backups:[{created_at:timestamp,bytes:1024,table_count:109}],health:{expectedTables:109},
+   recovery:{drive:proof,archive:proof,restore:{...proof,snapshot_at:new Date(Date.now()-86400000).toISOString()}}});
+  const d={code:'abcdef01',tester:'D',email:'t•••@example.invalid'};
+  return ['D','rap48-d-student1','test+rap48-d-student1@example.invalid','rap48-a-manager','t•••@example.invalid'].map(q=>matchesAccount(d,q));
+ });
+ assert.deepEqual(matched,[true,true,true,false,true]);
+ await expect(view.locator('.recovery-grid .verified')).toHaveCount(3);
+ await expect(view.locator('.recovery-grid .pending')).toContainText('前期已核對');
+ await expect(view).toContainText('尚未核對最新快照');
  console.log('admin health and backup (mock counts) PASS');
  if(bridge){
   await bridge.operator(ops);

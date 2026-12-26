@@ -527,7 +527,11 @@ function journeyActions(){
  const team=isTeamWorkspace(),teacher=state.role==="teacher";
  const add=(label,run)=>{
   const b=document.createElement("button");b.type="button";b.textContent=label;
-  b.onclick=run;bar.append(b);bar.hidden=false;return b;
+  b.onclick=async()=>{
+   if(b.disabled)return;
+   b.disabled=true;b.setAttribute("aria-busy","true");
+   try{await run()}finally{b.disabled=false;b.removeAttribute("aria-busy")}
+  };bar.append(b);bar.hidden=false;return b;
  };
  const focus=(view,id)=>{
   setView(view);
@@ -1604,7 +1608,7 @@ function syncInbox(user){
  form.onsubmit=e=>{e.preventDefault();const body=form.querySelector('textarea').value.trim();if(body.length>=3)void load(body)};
 }
 function renderAuthUI(){
- const waiting=authPhase==="checking";
+ const waiting=authPhase==="checking"||logoutPending;
  const failed=authPhase==="error";
  const previewUnavailable=previewBackendUnavailable();
  const oauthFailed=!waiting&&!failed&&!!oauthCallbackIssue;
@@ -1619,6 +1623,13 @@ function renderAuthUI(){
   failed?"你的課程暫時無法顯示，請再試一次。":
   oauthFailed?oauthCallbackIssue:
   "實體家教的每一堂課，從排課、出席到學費，老師和家庭一起確認。";
+ if(logoutPending){
+  $("#login-heading").textContent="正在安全登出";
+  $("#login-description").textContent="清除這台裝置的登入資訊後，就能切換帳號。";
+ }else if(googlePending&&waiting){
+  $("#login-heading").textContent="正在前往 Google";
+  $("#login-description").textContent="請在 Google 選擇要使用的帳號。";
+ }
  $("#login-progress").hidden=!waiting;
  $("#google-login").hidden=waiting||failed||previewUnavailable;
  $("#email-login-form").hidden=waiting||failed||previewUnavailable;
@@ -4059,6 +4070,7 @@ function registerHistoryGuards(){
  });
  window.addEventListener?.("pageshow",event=>{
   if(!event.persisted)return;
+  googlePending=false;
   if(logoutLocked()){scrubOAuthCallback();showLogoutGate();return}
   authPhase="checking";activeUser=null;clearUserSessionState();
   render();showModal("account-modal");void initializeLive();
@@ -4233,6 +4245,7 @@ async function ensureClient(){
 async function initializeLive(){
  if(signOutRequested)return;
  if(logoutLocked()){scrubOAuthCallback();showLogoutGate();return}
+ const returnedWithCode=typeof window!=="undefined"&&new URLSearchParams(window.location?.search||"").has("code");
  const callbackIssue=captureOAuthCallbackError();
  if(callbackIssue)oauthCallbackIssue=callbackIssue;
  const bootGeneration=authDataGeneration;
@@ -4328,6 +4341,7 @@ async function initializeLive(){
    closeModal("account-modal");
    toast("歡迎回來，課程都準備好了");
   }else{
+   if(returnedWithCode&&!oauthCallbackIssue)oauthCallbackIssue="Google 未能完成這次登入。請在同一個分頁重新選擇帳號，並確認瀏覽器允許網站儲存登入資訊。";
    clearUserSessionState();
    authPhase="signedOut";
   }
@@ -4377,6 +4391,7 @@ async function initializeLive(){
 }
 // Existing-account Email/password sign-in. Supabase Auth verifies passwords.
 let emailLoginBusy=false;
+let logoutPending=false,googlePending=false;
 let emailRegistering=false;
 function canRegister(config){
  return !!config&&validateV4Backend(config)&&(
@@ -4433,7 +4448,7 @@ function prepareEmailChallenge(config){
 }
 async function emailPasswordLogin(event){
  event.preventDefault();
- if(emailLoginBusy||authPhase==="checking"||authPhase==="ready")return;
+ if(emailLoginBusy||logoutPending||googlePending||authPhase==="checking"||authPhase==="ready")return;
  const emailInput=$("#email-login-email"),passwordInput=$("#email-login-password");
  const status=$("#email-login-error"),button=$("#email-login-submit");
  const email=emailInput.value.trim().toLowerCase(),password=passwordInput.value;
@@ -4484,6 +4499,8 @@ async function emailPasswordLogin(event){
  }
 }
 async function googleLogin(){
+ if(logoutPending||googlePending||emailLoginBusy||authPhase==="checking"||authPhase==="ready")return;
+ googlePending=true;
  try{
   allowGoogleLogin();
   signOutRequested=false;
@@ -4495,6 +4512,7 @@ async function googleLogin(){
   const {error}=await db.auth.signInWithOAuth({provider:"google",options:{redirectTo:oauthRedirectUrl()}});
   if(error)throw error;
  }catch(err){
+  googlePending=false;
   markLogout();activeUser=null;clearUserSessionState();
   console.error(err);
   authPhase="signedOut";
@@ -4504,6 +4522,8 @@ async function googleLogin(){
  }
 }
 async function signOut(){
+ if(logoutPending)return;
+ logoutPending=true;googlePending=false;
  // Persist logout intent before asynchronous Supabase requests.
  markLogout();
  oauthCallbackIssue="";
@@ -4530,6 +4550,7 @@ async function signOut(){
   }
  }finally{
   forgetCachedAuth();signOutRequested=false;
+  logoutPending=false;renderAuthUI();
  }
 }
 function bindEvents(){
