@@ -15,12 +15,15 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function backupCards(data){
  const b=data.backups[0],events=data.recovery||{};
  const ok=b&&b.bytes>0&&recent(b.created_at,1.5)&&b.table_count===data.health?.expectedTables;
- const card=(label,good,detail)=>'<article class="'+(good?'verified':'pending')+'"><small>'+label+'</small><strong>'+(good?'已核對':'待確認')+'</strong><span>'+esc(detail)+'</span></article>';
+ const card=(label,good,detail,previous=false)=>'<article class="'+(good?'verified':'pending')+'"><small>'+label+'</small><strong>'+(previous?'前期已核對':good?'已核對':'待確認')+'</strong><span>'+esc(detail)+'</span></article>';
  const proof=(key,label,days)=>{
   const e=events[key],good=e?.status==='verified'&&recent(e.snapshot_at,days)&&
    Date.parse(e.snapshot_at)<=Date.parse(e.verified_at)&&Date.parse(e.verified_at)<=Math.min(Date.now(),Date.parse(data.checked_at));
   const reason=e?.status==='failed'?'驗證失敗':e?.status==='running'?'驗證中':e?.verified_at?'請核對快照日期':'尚無驗證紀錄';
-  return card(label,good,good?'快照 '+time(e.snapshot_at)+' · 驗證 '+time(e.verified_at):reason);
+  const previous=good&&b&&Date.parse(e.snapshot_at)<Date.parse(b.created_at);
+  const same=good&&ok&&Date.parse(e.snapshot_at)===Date.parse(b.created_at);
+  if(!b&&good)return card(label,true,'歷史快照 '+time(e.snapshot_at)+' · 目前無最新快照可比對',true);
+  return card(label,same,good?'快照 '+time(e.snapshot_at)+' · 驗證 '+time(e.verified_at)+(previous?' · 尚未核對最新快照':''):reason,previous);
  };
  const c=data.capacity;
  const storage=c?'<article class="'+(c.used>=c.limit*.8||c.oldest&&!recent(c.oldest,1/24)?'pending':'verified')+'"><small>全站附件 · 免費空間</small><strong>'+esc((c.used/1e6).toFixed(1))+' / '+esc(c.limit/1e6)+' MB</strong><progress aria-label="附件容量" max="'+esc(c.limit)+'" value="'+esc(c.used)+'"></progress><span>已備份 '+esc(c.ready)+' · 待掃描 '+esc(c.queued)+' · 未通過 '+esc(c.rejected)+'</span><span>達上限停止上傳，不自動加購。私人連結不計入。</span></article>':'';
@@ -99,13 +102,23 @@ function choose(id){
  sel.value=id;sel.dispatchEvent(new Event('change'));
  $('usage-note').scrollIntoView({block:'center'});
 }
+export function matchesAccount(u,q){
+ const term=q.trim().toLowerCase();
+ const tag=String(u.tester||'').toLowerCase();
+ const alias=term.match(/(?:^|\+)rap48-([a-h])(?:-|@|$)/);
+ if(alias)return tag===alias[1];
+ if(/^[a-h]$/.test(term)&&tag)return tag===term;
+ return (u.code+' '+u.email+(tag?' 測試 '+tag:'')).toLowerCase().includes(term);
+}
 function users(){
  const q=$('lookup').value.trim().toLowerCase(),r=$('roleFilter').value,f=$('userFilter').value;
  const filtered=data.accounts.filter(u=>(!r||userRoles(u).includes(r)||({learning:u.learning?.length,family:u.family?.length,unconfirmed:u.configured===false,dual:u.roles?.includes("teacher")&&u.roles?.includes("student"),invited:u.pending>0})[r])&&(!f||({verified:u.verified,pending:!u.verified,new:recent(u.joined),recent:recent(u.last_seen),paused:u.paused})[f])&&
- (u.code+' '+u.email+(u.tester?' 測試 '+u.tester:'')).toLowerCase().includes(q));
+ matchesAccount(u,q));
  let count=50;
  const show=()=>{
- $('accounts').innerHTML=muted('符合 '+filtered.length+' 個帳號 · 使用模式由本人選擇，綁定依目前資料範圍顯示。')+table(['帳號','信箱','身分','狀態','最近登入','操作'],filtered.slice(0,count).map(u=>[
+ $('accounts').innerHTML='<div class="lookup-note" role="status">'+(filtered.length?'':'沒有符合的帳號。')+
+  (data.scope==='test'?'內部測試可輸入 A 至 H 或 RAP48 別名。':'查找測試帳號時，請將資料範圍切換至「內部測試」或「全部資料」。')+
+  '一般帳號請輸入代碼或遮罩信箱。</div>'+muted('符合 '+filtered.length+' 個帳號 · 使用模式由本人選擇，綁定依目前資料範圍顯示。')+table(['帳號','信箱','身分','狀態','最近登入','操作'],filtered.slice(0,count).map(u=>[
  person(u),esc(u.email),esc(roleText(u))+'<br><small>'+connections(u)+'</small>',tag(u.paused?'暫停':u.verified?'已驗證':'待驗證'),date(u.last_seen),action('profile','查看詳情',u.id)]))+
  (filtered.length>count?'<button id="more">再顯示 50 筆</button>':'');
  if($('more'))$('more').onclick=()=>{count+=50;show()};

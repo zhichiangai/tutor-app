@@ -1,3 +1,13 @@
+/* Keep navigation targets stationary when changing views. */
+html:root{scroll-behavior:auto}
+#journey-actions button, #google-login, #sign-out{touch-action:manipulation;min-height:44px}
+#journey-actions button[aria-busy=true]{opacity:.72;cursor:progress}
+#journey-actions button:focus-visible,#sign-out:focus-visible,#google-login:focus-visible{outline:3px solid var(--accent,#17624e);outline-offset:3px}
+#journey-actions button:active:not(:disabled){box-shadow:inset 0 0 0 2px currentColor}
+@media(max-width:560px){
+ #journey-actions:not([hidden])>button{flex:1 1 42%;line-height:1.35;padding:11px 8px;border-radius:13px}
+ #journey-actions>select{flex:1 1 100%;max-width:100%;min-height:44px}
+}
 /* Compact daily workspace, role accents and visible context on small screens. */
 body[data-tone=parent],[data-tone=parent]{--accent:#82530c;--tint:#fbefd7}
 body[data-tone=teacher], [data-tone=teacher]{--accent:#a24431;--tint:#faeae0}

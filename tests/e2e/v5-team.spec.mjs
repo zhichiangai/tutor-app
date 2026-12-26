@@ -842,6 +842,10 @@ test('V5.3 shared calendar shows two teachers; assigned teacher has no manager c
  });
  await page.locator('#v5-learning-lesson-student').selectOption(student);
  await page.locator('#v5-learning-lesson-teacher').selectOption(teacherActor.id);
+ // Re-render the current project while the manager is filling in the lesson.
+ await page.locator('#v5-learning-project-select').selectOption(project);
+ await expect(page.locator('#v5-learning-lesson-teacher')).toHaveValue(teacherActor.id);
+ await expect(page.locator('#v5-learning-lesson-student')).toHaveValue(student);
  await page.locator('#v5-learning-lesson-subject').fill('Cross Teacher English GUI');
  await page.locator('#v5-learning-lesson-start').fill(month+'-16T14:00');
  await page.locator('#v5-learning-lesson-end').fill(month+'-16T15:30');
