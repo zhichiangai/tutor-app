@@ -33,7 +33,9 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
   const field=k=>parts.find(x=>x.type===k)?.value||'00';
   return [field('year'),field('month'),field('day')].join('-');
  };
+ let lessonScope='';
  function clear(){
+  lessonScope='';
   generation++;teams=[];managed=[];projects=[];students=[];enrollments=[];members=[];
   assignments=[];lessons=[];teamId='';projectId='';ready=false;loading=false;busy=false;error='';
   $('v5-learning-card')?.classList.add('hidden');
@@ -43,9 +45,19 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
  function syncSelect(id,values,selected){
   const select=$(id);
   if(!select)return;
+  const lessonField=id==='v5-learning-lesson-teacher'||id==='v5-learning-lesson-student';
+  const preserve=lessonField&&select.options.length>0&&lessonScope===JSON.stringify([getUser()?.id,teamId,projectId]);
+  const previous=select.value;
   select.replaceChildren();
   for(const o of values)select.append(option(o.value,o.label));
-  if(values.some(v=>v.value===selected))select.value=selected;
+  // A refresh must never silently reassign a lesson to the manager.
+  if(preserve){
+   if(values.some(v=>v.value===previous))select.value=previous;
+   else{
+    select.prepend(option('','選項已變更，請重新選擇'));
+    select.value='';
+   }
+  }else if(values.some(v=>v.value===selected))select.value=selected;
  }
  function projectLabel(id){return projects.find(p=>p.id===id)?.name||'專案'}
  function teacherLabel(id){
@@ -134,6 +146,7 @@ export function createV5LearningUI({getClient,getUser,getRole,isReady,notify,onS
   syncSelect('v5-learning-lesson-teacher',allowedTeachers.map(a=>({
    value:a.user_id,label:teacherLabel(a.user_id)
   })),getUser()?.id);
+  lessonScope=JSON.stringify([getUser()?.id,teamId,projectId]);
   const canCreateLesson=Boolean(projectId&&allowedTeachers.length&&
    related.some(s=>!s.is_archived));
   $('v5-learning-lesson-submit').disabled=busy||!canCreateLesson;
