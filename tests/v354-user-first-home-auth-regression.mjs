@@ -107,7 +107,7 @@ test("parent overview shows linked child's next lesson, feedback and separate pa
   assert.ok(body.includes(term),term);
  }
  assert.ok(body.includes('data-view="calendar"'));
- assert.ok(body.includes('data-view="students"'));
+ assert.ok(body.includes('data-view="progress"'));
  assert.ok(body.includes('data-view="billing"'));
  assert.ok(!body.includes("另一家庭的孩子"));
  assert.ok(!body.includes("PRIVATE OTHER FAMILY"));

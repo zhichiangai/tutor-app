@@ -101,7 +101,8 @@ test("selected billing export applies date range and preserves payment direction
   const ctx={
    state:{role:"teacher",students:[{id:"student-1",name:"測試學生"}],
     paymentCorrections:[{batch_id:chosen.id,amount:100}]},
-   $:selector=>selector==="[data-billing-export-id]:checked"?selectedInputs:inputs[selector],
+   $:selector=>inputs[selector],
+   $$:selector=>selector==="#payment-batch-history [data-billing-export-id]:checked"?selectedInputs:[],
    visiblePaymentBatches:()=>[chosen,unselected],
    billingDateInRange(value,start,end){return /^\d{4}-\d{2}-\d{2}$/.test(String(value||""))&&value>=start&&value<=end},
    num:value=>Number(value)||0,isQaBatch:()=>false,paymentBatchStatus:()=>"老師已確認收款",

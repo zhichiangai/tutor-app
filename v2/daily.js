@@ -1,0 +1,123 @@
+import {homeworkSummary} from "./homework.js";
+const byId=id=>document.getElementById(id);
+const paths={
+ home:"M3 11 12 3l9 8v10H3z M9 21v-8h6v8",
+ calendar:"M4 5h16v16H4z M4 10h16 M8 3v4 M16 3v4 M8 14h1 M14 14h1 M8 17h1",
+ progress:"M4 20V4 M4 20h17 M7 15l4-5 3 2 6-7",
+ learning:"M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+ billing:"M5 3h14v18l-4-2-3 2-3-2-4 2z M9 8h6 M9 12h6",
+ students:"M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M5 20v-1a7 6 0 0 1 14 0v1z",
+ work:"M8 4H4v17h16V4h-4 M8 3h8v4H8z M8 14l3 3 5-6",
+ admissions:"M3 9h6l11-5v16L9 15H3z M6 15l2 6h4l-2-6 M9 9v6",
+ settings:"M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0M12 2v2M12 20v2M2 12h2M20 12h2"
+};
+const svg=d=>'<svg aria-hidden="true" viewBox="0 0 24 24" class="daily-icon"><path d="'+d+'"/></svg>';
+const names={home:"今天",calendar:"課表",progress:"進度",students:"學生",billing:"收款",admissions:"招生",settings:"設定",
+ "student-today":"今天","student-calendar":"課表","student-learning":"學習","student-work":"作業","student-teachers":"老師"};
+const hints={home:"",calendar:"點選日期查看安排，請假、改期及補課都在這裡。",progress:"依月份回顧學習重點、作業與老師分享的教材。",
+ admissions:"從分享介紹、安排試教，到建立正式學生。",students:"",billing:"課費依上課月份統計，付款紀錄另依實際收付日期查詢。"};
+export function dailyNavigation(state,identified,team){
+ const role=state.role,view=state.view,parent=role==="parent";
+ document.body.dataset.daily=identified&&!team?view:"";
+ const routes={...names,...(parent?{billing:"課費",students:"孩子"}:{})};
+ for(const b of document.querySelectorAll(".side-nav [data-view],.mobile-nav [data-view]")){
+  const v=b.dataset.view;
+  const key=({"student-today":"home","student-calendar":"calendar","student-learning":"learning","student-work":"work","student-teachers":"students"})[v]||v;
+  if(!paths[key]||b.dataset.daily===routes[v])continue;
+  b.dataset.daily=routes[v];
+  b.innerHTML=svg(paths[key]);b.append(document.createTextNode(routes[v]));
+  b.setAttribute("aria-label",v==="students"&&parent?"我的孩子":routes[v]);
+ }
+ if(team)for(const b of document.querySelectorAll(".nav-team[data-team-section]")){
+  const key=({learning:"calendar",projects:"students",settings:"settings",billing:"billing"})[b.dataset.teamSection];
+  if(!paths[key]||b.dataset.daily)continue;
+  const label=b.lastChild.textContent.trim();
+  b.dataset.daily=label;
+  b.innerHTML=svg(paths[key]);b.append(document.createTextNode(label));
+ }
+ if(!identified||team)return;
+ if(role==="teacher"||parent)for(const nav of document.querySelectorAll(".side-nav,.mobile-nav")){
+  const students=nav.querySelector('[data-view="students"]'),billing=nav.querySelector('[data-view="billing"]');
+  if(!students||!billing)continue;
+  const [first,second]=parent?[billing,students]:[students,billing];
+  if(first.nextElementSibling!==second)nav.insertBefore(first,second);
+ }
+ const page=byId("greeting-title");
+ const title={home:parent?"孩子的上課安排":"今天的行程",admissions:"招生與試教",progress:"學習進度",calendar:"我的課表",
+ "student-today":"今天的學習","student-teachers":"我的老師","student-work":"我的作業"};
+ page.textContent=title[view]||byId("breadcrumb-name").textContent;
+ byId("greeting-copy").textContent=hints[view]||"";
+ byId("account-action").setAttribute("aria-current",view==="settings"?"page":"false");
+}
+export function dailyFamily(state,people,change,teacherName){
+ const root=byId("daily-children");
+ root.replaceChildren();root.hidden=true;
+ if(state.role!=="parent"||state.view==="settings"||state.mode!=="live"||!document.body.dataset.daily)return;
+ const current=state.childFocus||"";
+ const missing=!!current&&!people.some(p=>p.id===current);
+ if(!people.length&&!missing)return;
+ root.hidden=false;
+ const label=document.createElement("label");
+ label.htmlFor="daily-child-select";label.textContent=missing?"請重新選擇孩子":"查看範圍";
+ const select=document.createElement("select");
+ select.id=label.htmlFor;select.setAttribute("aria-label","選擇孩子");
+ select.add(new Option("全部孩子（"+people.length+"）",""));
+ if(missing){
+  const stale=new Option("連結已變更，請重新選擇",current);stale.disabled=true;select.add(stale);
+ }
+ for(const p of people){
+  const title=[p.name,p.subject,teacherName(p.teacher_id)].filter(Boolean).join(" · ");
+  select.add(new Option(title,p.id));
+ }
+ select.value=current;
+ select.onchange=()=>{change(select.value);byId("daily-child-select")?.focus({preventScroll:true})};
+ root.append(label,select);
+}
+let active=null,epoch=0;
+const ids=["daily-work","teacher-assignments","student-workbook"];
+function resetWork(){
+ ++epoch;
+ for(const id of ids){const root=byId(id);root.replaceChildren();root.hidden=true}
+ active=null;
+}
+export function clearDaily(){
+ resetWork();
+ for(const id of ["daily-children","current-teachers","admission-options","calendar-requests-list"]){
+  byId(id)?.replaceChildren();
+ }
+}
+export function dailyHomework(ctx,force=false){
+ const key=ctx&&[ctx.uid,ctx.role,ctx.view,ctx.ready].join("/");
+ if(!force&&active?.key===key)return;
+ resetWork();
+ if(!ctx)return;
+ active={key,ctx};
+ const {role,view,ready,openWork,client,setView}=ctx;
+ if(role==="student"&&view==="student-work"){
+  const zone=byId("student-workbook"),host=document.createElement("div");zone.hidden=false;zone.append(host);
+  void openWork(host);return;
+ }
+ if(!ready||!["home","student-today"].includes(view))return;
+ const student=role==="student",ticket=epoch;
+ const root=byId(student?"daily-work":"teacher-assignments");
+ function show(title,details){
+  if(ticket!==epoch)return;
+  const b=document.createElement("button"),label=document.createElement("strong"),desc=document.createElement("span");
+  b.type="button";label.textContent=title;desc.textContent=details;b.append(label,desc);
+  b.onclick=()=>student?setView("student-work"):openWork();
+  root.hidden=false;root.replaceChildren(b);
+ }
+ homeworkSummary(client,role).then(data=>{
+  const date=data.next?new Date(data.next.due_at).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}):"";
+  if(student)show(data.pending?"待交作業 "+data.pending+" 份":"我的作業",
+    data.next?data.next.title+" · "+date+(data.overdue?" 已逾期，可補交":" 前繳交"):
+    data.submitted?data.submitted+" 份已繳交，等待老師查看":"目前沒有待交的作業");
+  else if(data.submitted)show("待批閱作業",data.submitted+" 份作業等你查看");
+ }).catch(()=>show(student?"我的作業":"作業管理","摘要暫時無法載入，點此再查詢"));
+}
+document.addEventListener("homework-updated",()=>{
+ if(active&&active.ctx.view!=="student-work")dailyHomework(active.ctx,true);
+});
+document.addEventListener("visibilitychange",()=>{
+ if(!document.hidden&&active&&["home","student-today"].includes(active.ctx.view))dailyHomework(active.ctx,true);
+});

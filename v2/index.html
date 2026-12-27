@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="./brand.css">
   <link rel="stylesheet" href="./team-studio.css">
   <link rel="stylesheet" href="./lesson-desk.css">
+  <link rel="stylesheet" href="./homework.css">
+  <link rel="stylesheet" href="./daily.css">
 </head>
 <body class="auth-pending">
   <div class="auth-loading-screen" role="status" aria-live="polite"><div class="auth-loading-content"><span class="auth-loading-symbol" aria-hidden="true">✳</span><strong>正在確認登入身分</strong><p>正在為你準備課程與學習紀錄。</p></div></div>
@@ -28,8 +30,10 @@
       <nav class="side-nav" aria-label="功能導覽">
         <button class="nav-item nav-standard active" data-view="home"><span class="nav-icon">⌂</span>今天<span class="nav-active-dot"></span></button>
         <button class="nav-item nav-standard" data-view="calendar"><span class="nav-icon">▦</span>課程月曆</button>
+        <button class="nav-item nav-standard daily-family" data-view="progress"><span aria-hidden="true"></span>進度</button>
         <button class="nav-item nav-standard" data-view="billing"><span class="nav-icon">◈</span>收付款</button>
         <button class="nav-item nav-standard" data-view="students"><span class="nav-icon">♧</span>學生與家長</button>
+        <button class="nav-item nav-standard daily-owner" data-view="admissions"><span aria-hidden="true"></span>招生</button>
         <button class="nav-item nav-standard" data-view="settings"><span class="nav-icon">⚙</span>設定</button>
         <button class="nav-item nav-team" data-team-section="projects"><span class="nav-icon">♧</span>團隊總覽</button>
         <button class="nav-item nav-team" data-team-section="learning"><span class="nav-icon">▦</span>學生與課表</button>
@@ -37,7 +41,9 @@
         <button class="nav-item nav-team" data-team-section="settings"><span class="nav-icon">⚙</span>設定與切換</button>
         <button class="nav-item nav-student" data-view="student-today"><span class="nav-icon">⌂</span>今天<span class="nav-active-dot"></span></button>
         <button class="nav-item nav-student" data-view="student-calendar"><span class="nav-icon">▦</span>課表</button>
+        <button class="nav-item nav-student" data-view="student-work"><span aria-hidden="true"></span>作業</button>
         <button class="nav-item nav-student" data-view="student-learning"><span class="nav-icon">✎</span>學習紀錄</button>
+        <button class="nav-item nav-student" data-view="student-teachers"><span aria-hidden="true"></span>老師</button>
         <button class="nav-item nav-student" data-view="settings"><span class="nav-icon">⚙</span>設定</button>
       </nav>
       <div class="sidebar-bottom">
@@ -50,6 +56,7 @@
       <div class="content-wrap">
         <section class="greeting" id="greeting"><div><p class="eyebrow">A LITTLE PROGRESS, EVERY DAY <span class="eyebrow-line"></span></p><h1 id="greeting-title">把每一堂課，<em>好好記下來。</em></h1><p id="greeting-copy">從課程到收款，讓重要的小事都有自己的位置。</p></div><button class="primary-button" id="top-add"><span>＋</span> 排課</button></section>
         <button type="button" id="visit-notice" aria-live="polite" hidden></button>
+        <div id="daily-children" hidden></div>
         <div id="student-next" hidden></div><div id="journey-actions" hidden></div>
         <section id="course-strip" hidden aria-label="課程速覽"></section>
 
@@ -64,8 +71,9 @@
         <section id="view-student" class="page-view hidden">
           <section id="student-today-panel" class="student-view-panel" aria-label="學生今日首頁">
             <div class="section-row page-head"><div><h2>今天，看看我的課程</h2><p class="section-sub">下一堂課與最近的學習回饋，都在這裡。</p></div></div>
+            <div id="daily-work" hidden></div>
             <div id="student-today-content" class="student-today-grid" aria-live="polite"></div>
-            <section id="study-timeline" class="path-card" hidden></section>
+
             <article class="card hidden" id="v5-team-student-today-card" aria-label="我的 Team 課程"><h3>我的 Team 課程</h3><div id="v5-team-student-today-list" aria-live="polite"></div></article>
           </section>
           <section id="student-calendar-panel" class="student-view-panel hidden" aria-label="學生課表">
@@ -96,17 +104,26 @@
             <section id="student-recent-changes" class="recent-changes-card" aria-label="學生最近變更"></section>
             <article class="card hidden" id="v5-team-student-calendar-card" aria-label="我的 Team 課表"><h3>我的 Team 課表</h3><p class="section-sub">只顯示你本人已接受連結的 Team 課程，課程時間均為臺灣時間。</p><div id="v5-team-student-calendar-list" aria-live="polite"></div></article>
           </section>
+          <section id="student-work-panel" class="student-view-panel hidden">
+            <div id="student-workbook"></div>
+          </section>
+          <section id="student-teachers-panel" class="student-view-panel hidden">
+            <div id="current-teachers"></div>
+            <article class="card"><div class="section-row"><h2>課程邀請</h2></div><div id="student-invites"></div></article>
+          </section>
           <section id="student-learning-panel" class="student-view-panel hidden" aria-label="學生學習紀錄">
             <div class="section-row page-head"><div><h2>我的學習紀錄</h2><p class="section-sub">只顯示老師授權給我的課程與回饋，不包含帳務資料。</p></div></div>
-            <article class="card"><div class="section-row"><h2>課程邀請</h2></div><div id="student-invites"></div></article>
+
             <article class="card"><div class="section-row"><h2>課程與老師回饋</h2></div><div id="student-portal-content"></div></article>
+            <section id="study-timeline" class="path-card" hidden></section>
             <article class="card hidden" id="v5-team-student-learning-card" aria-label="Team 學生個人課程"><h3>我的 Team 課程與學習</h3><p class="section-sub">只顯示本人獲授權的 Team 課程；不顯示老師私人備註、學費或收付款。</p><div id="v5-team-student-lesson-list" aria-live="polite"></div></article>
           </section>
         </section>
  <section id="view-home" class="page-view">
           <section id="lesson-desk" hidden aria-label="個人教學工作台"></section>
           <section id="home-focus" class="home-focus" aria-live="polite" aria-label="今天的重要資訊"></section>
-          <section id="family-timeline" class="path-card" hidden></section>
+
+          <div id="teacher-assignments" hidden></div>
           <div class="metrics-grid" id="metrics"></div><article class="card parent-learning-home hidden" id="parent-learning-home"></article>
           <div class="home-grid" id="home-grid">
             <div class="column-stack">
@@ -133,16 +150,17 @@
           <div class="calendar-month-list hidden" id="calendar-list-view">
             <div id="month-lesson-list" aria-live="polite"></div>
           </div>
-          <div class="card agenda-card"><div class="section-row"><div><h2 id="selected-date-title">當日課程</h2><p class="section-sub">點選月曆中的課程先查看詳情，需要修改時再進入編輯；空白日期可安排新課</p></div><button class="text-link" id="agenda-add">＋ 安排課程</button></div><div id="agenda-list"></div></div>
+          <div class="card agenda-card"><div class="section-row"><div><h2 id="selected-date-title">當日課程</h2><p class="section-sub">點選月曆中的課程先查看詳情，需要修改時再進入編輯。</p></div><button class="text-link" id="agenda-add">＋ 安排課程</button></div><div id="agenda-list"></div></div>
           <article class="card shared-course-card hidden" id="shared-parent-card"><div class="section-row"><h2>與老師共同排課</h2></div><div id="shared-parent-content"></div></article>
           <div class="calendar-month-preview card" id="calendar-month-preview">
             <div class="section-row"><div><h2>本月課程一覽</h2><p class="section-sub">手機點日期可看完整課程；下方顯示姓名、科目、時間與狀態</p></div><button class="text-link" id="show-full-month" type="button">查看全部 ↗</button></div>
             <div id="month-lesson-preview"></div>
           </div>
+          <article class="card requests-card"><h2>請假與上課時間更正</h2><div id="calendar-requests-list"></div></article>
           <section id="calendar-recent-changes" class="recent-changes-card" aria-label="最近課程變更"></section>
         </section>
         <section id="view-billing" class="page-view hidden">
-          <div class="section-row page-head"><div><h2 id="billing-title">收付款整理</h2><p class="section-sub">清楚對帳，不再一筆一筆慢慢算</p></div><div class="month-controls"><button id="billing-prev" aria-label="上個月">‹</button><strong id="billing-month"></strong><button id="billing-next" aria-label="下個月">›</button></div></div>
+          <div class="section-row page-head"><div><h2 id="billing-title">收付款整理</h2><p class="section-sub">依上課月份統計，付款紀錄可按實際收付日期查詢。<span class="daily-family">團隊帳務請切換至全部孩子與全部老師查看。</span></p></div><div class="month-controls"><button id="billing-prev" aria-label="上個月">‹</button><strong id="billing-month"></strong><button id="billing-next" aria-label="下個月">›</button></div></div>
           <label id="qa-accounting-control" class="section-sub hidden"><input id="qa-accounting-toggle" type="checkbox"> 在帳務中顯示已標記的 QA 測試資料（正式總計預設排除）</label>
           <div class="billing-summary" id="billing-summary"></div>
           <article class="card hidden" id="v56-parent-family-panel" aria-label="團隊家長專屬帳務">
@@ -154,12 +172,21 @@
             <div id="v56-parent-family-content" role="status" aria-live="polite"></div>
           </article>
           <article class="card" id="billing-student-card"><div class="section-row"><div><h2>每位學生的本月收款</h2><p class="section-sub">依科目與學生彙總，點開查看每堂課；已確認與家長回報分開計算</p></div></div><div id="billing-student-summary"></div></article>
-          <article class="card period-records-card"><div class="section-row"><div><h2>期間付款／收款紀錄</h2><p class="section-sub">依付款／收款日期區間篩選，並保留課程期間與兩種日期</p><p class="helper-note" id="payment-history-scope" aria-live="polite"></p></div></div><div class="billing-export-tools" aria-label="選擇並匯出帳務明細">
+
+          <article class="card daily-receipt"><div class="section-row"><div><h2>課程與付款明細</h2><p class="section-sub">家長回報與老師收款分開紀錄</p></div><button class="primary-button" type="button" id="direct-receipt" hidden>登記收款</button><button class="secondary-button" id="batch-action" type="button">選擇付款期間</button></div><div id="billing-list"></div></article>
+          <article class="card requests-card"><div class="section-row"><h2>付款申請</h2><span class="muted-small">待確認會優先顯示</span></div><div id="requests-list"></div></article>
+        <article class="card period-records-card"><div class="section-row"><div><h2>期間付款／收款紀錄</h2><p class="section-sub">依付款／收款日期區間篩選，並保留課程期間與兩種日期</p><p class="helper-note" id="payment-history-scope" aria-live="polite"></p></div></div><div class="billing-export-tools" aria-label="選擇並匯出帳務明細">
             <div class="form-row"><label>開始日期<input id="billing-export-start" type="date"></label><label>結束日期<input id="billing-export-end" type="date"></label></div>
             <p class="helper-note">勾選要匯出的紀錄；付款日期或老師登錄收款日期符合區間就會顯示。只匯出目前角色有權查看的資料。</p>
             <div class="billing-export-actions"><button class="secondary-button" type="button" data-billing-export-format="excel">匯出 Excel</button><button class="secondary-button" type="button" data-billing-export-format="pdf">匯出 PDF</button></div><div id="payment-batch-history"></div></div></article>
-          <article class="card"><div class="section-row"><div><h2>課程與付款明細</h2><p class="section-sub">家長回報與老師收款分開紀錄</p></div><button class="primary-button" type="button" id="direct-receipt" hidden>登記收款</button><button class="secondary-button" id="batch-action" type="button">選擇付款期間</button></div><div id="billing-list"></div></article>
-          <article class="card requests-card"><div class="section-row"><h2>請假與付款申請</h2><span class="muted-small">待確認會優先顯示</span></div><div id="requests-list"></div></article>
+        </section>
+        <section id="view-progress" class="page-view hidden">
+          <article class="card hidden" id="parent-learning-card"><div class="section-row"><div><h2>孩子的學習紀錄</h2><p class="section-sub">依科目查看老師記錄的專注度、學生心情與課後回饋</p></div></div><div id="parent-learning"></div></article>
+          <section id="family-timeline" class="path-card" hidden></section>
+        </section>
+        <section id="view-admissions" class="page-view hidden">
+          <div class="daily-admissions" id="admission-options"></div>
+          <p class="daily-note">介紹頁由你決定分享對象。試教轉正式後，再邀請學生或家長連結課程。</p>
         </section>
         <section id="view-students" class="page-view hidden">
           <div class="section-row page-head"><div><h2 id="students-page-title">學生管理</h2><p class="section-sub" id="students-page-subtitle">學生、時薪與家長帳號都整理在這裡。</p></div><button class="secondary-button" id="add-student">＋ 新增學生</button></div>
@@ -172,9 +199,9 @@
             </div>
             <div class="student-manager-list" id="teacher-student-list" aria-live="polite"></div>
           </section>
-          <article class="card hidden" id="parent-learning-card"><div class="section-row"><div><h2>孩子的學習紀錄</h2><p class="section-sub">依科目查看老師記錄的專注度、學生心情與課後回饋</p></div></div><div id="parent-learning"></div></article><div class="student-grid" id="student-grid"></div><article class="card" id="student-invite-teacher-card"><div class="section-row"><div><h2>邀請學生自己查看課程</h2><p class="section-sub">學生須以受邀信箱登入；僅能查看自己的課程、科目與回饋，不能操作帳務</p></div></div><div id="student-invite-teacher-content"></div></article>
+          <div class="student-grid" id="student-grid"></div><article class="card" id="student-invite-teacher-card"><div class="section-row"><div><h2>邀請學生自己查看課程</h2><p class="section-sub">學生須以受邀信箱登入；僅能查看自己的課程、科目與回饋，不能操作帳務</p></div></div><div id="student-invite-teacher-content"></div></article>
           <article class="card invite-card" id="guardian-invite-card"><div class="section-row"><div><h2 id="invite-title">邀請家長加入</h2><p class="section-sub" id="invite-description">請使用家長的登入信箱連結課程資料</p></div></div><div id="invite-content"></div></article>
-          <article class="card v4-connection-card hidden" id="v4-connection-card"><div class="section-row"><div><h2 id="v4-connections-title">課程連結與邀請</h2><p class="section-sub">老師、家長都可以提出連結。雙方確認後，才會開放指定學生的課程。</p></div></div><p class="section-sub">V4 Beta · 郵件通知尚未啟用；請使用站內邀請與分享連結</p><div id="v4-connection-content" aria-live="polite"></div><div id="v4-share-result" class="v4-share-result" aria-live="polite"></div></article>
+          <article class="card v4-connection-card hidden" id="v4-connection-card"><div class="section-row"><div><h2 id="v4-connections-title">課程連結與邀請</h2><p class="section-sub">老師、家長都可以提出連結。雙方確認後，才會開放指定學生的課程。</p></div></div><p class="section-sub">只連結已認識的老師或家庭。你可以使用站內邀請或分享連結。</p><div id="v4-connection-content" aria-live="polite"></div><div id="v4-share-result" class="v4-share-result" aria-live="polite"></div></article>
           <article class="card v4-connection-card hidden" id="v4-account-contact-card"><div class="section-row"><div><h2>我的聯絡人</h2><p class="section-sub">先連結老師或家長，之後再決定是否共享學生課程。</p></div></div><div id="v4-account-contact-content" aria-live="polite"></div></article>
         </section>
         <section id="view-settings" class="page-view hidden">
@@ -516,17 +543,21 @@
     <nav class="mobile-nav" aria-label="手機導覽">
       <button class="nav-standard active" data-view="home"><span>⌂</span>今天</button>
       <button class="nav-standard" data-view="calendar"><span>▦</span>月曆</button>
-      <button class="nav-standard" data-view="billing"><span>◈</span>帳務</button>
+      <button class="nav-standard daily-family" data-view="progress"><span aria-hidden="true"></span>進度</button>
+        <button class="nav-standard" data-view="billing"><span>◈</span>帳務</button>
       <button class="nav-standard" data-view="students"><span>♧</span>學生</button>
-      <button class="nav-standard" data-view="settings"><span>⚙</span>設定</button>
+      <button class="nav-standard daily-owner" data-view="admissions"><span aria-hidden="true"></span>招生</button>
+        <button class="nav-standard" data-view="settings"><span>⚙</span>設定</button>
       <button class="nav-team" data-team-section="projects"><span>♧</span>團隊</button>
       <button class="nav-team" data-team-section="learning"><span>▦</span>課表</button>
       <button class="nav-team" data-team-section="billing"><span>◈</span>帳務</button>
       <button class="nav-team" data-team-section="settings"><span>⚙</span>設定</button>
       <button class="nav-student" data-view="student-today"><span>⌂</span>今天</button>
       <button class="nav-student" data-view="student-calendar"><span>▦</span>課表</button>
-      <button class="nav-student" data-view="student-learning"><span>✎</span>學習</button>
-      <button class="nav-student" data-view="settings"><span>⚙</span>設定</button>
+      <button class="nav-student" data-view="student-work"><span aria-hidden="true"></span>作業</button>
+        <button class="nav-student" data-view="student-learning"><span>✎</span>學習</button>
+      <button class="nav-student" data-view="student-teachers"><span aria-hidden="true"></span>老師</button>
+        <button class="nav-student" data-view="settings"><span>⚙</span>設定</button>
     </nav>
   </div>
 

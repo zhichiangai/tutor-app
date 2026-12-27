@@ -19,7 +19,7 @@ export function safeMaterial(raw){
   return {url:u.href,source:sources.get(u.host)};
  }catch{return null}
 }
-export async function materials(db,mode,students,valid,child,studentId=null){
+export async function materials(db,mode,students,valid,scope,studentId=null){
  const d=document.querySelector('#connect-now');
  if(d.open||!valid())return;
  d.replaceChildren();
@@ -40,7 +40,7 @@ export async function materials(db,mode,students,valid,child,studentId=null){
   if(!alive())return;
   if(error)throw error;
   list.replaceChildren();
-  const items=data.filter(m=>!child||child===m.student_id);
+  const items=mode==='parent'?scope(data):data;
   status.textContent=msg+(items.length?'共 '+items.length+' 份教材':'目前沒有分享的教材');
   for(const m of items){
    const info=safeMaterial(m.url);
@@ -99,7 +99,7 @@ export async function materials(db,mode,students,valid,child,studentId=null){
  toggle.setAttribute('aria-expanded','false');
  toggle.onclick=async()=>{
   panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));
-  if(!panel.hidden&&!panel.childElementCount)await filePanel(db,mode,child,panel,add,alive);
+  if(!panel.hidden&&!panel.childElementCount)await filePanel(db,mode,scope,panel,add,alive);
  };
  if(owner){box.insertBefore(toggle,note.nextSibling);toggle.after(panel)}
  d.showModal();

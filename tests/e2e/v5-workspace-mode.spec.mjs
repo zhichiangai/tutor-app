@@ -105,7 +105,7 @@ test('320/375/390/430 mobile workspace switch keeps distinct personal and Team t
   const page=await browser.newPage({viewport:{width,height:760}});
   try{
    await signIn(page,'teacher');
-   await page.locator('.mobile-nav .nav-standard[data-view="settings"]').click();
+   await page.locator('#account-action').click();
    await expect(page.locator('#workspace-mode-card')).toBeVisible();
    await chooseWorkspace(page,'team');
    await expect(page.locator('.mobile-nav .nav-team[data-team-section="projects"]')).toBeVisible();
@@ -139,7 +139,7 @@ test('V5.5.1 mobile parent/student role isolation, no Team switch or student fin
     if(role==='parent'){
      await expect(page.locator('.mobile-nav .nav-standard[data-view="billing"]')).toBeVisible();
      await expect(page.locator('.mobile-nav .nav-student[data-view="student-calendar"]')).toBeHidden();
-     await page.locator('.mobile-nav .nav-standard[data-view="settings"]').click();
+     await page.locator('#account-action').click();
      await expect(page.locator('#workspace-mode-card')).toBeHidden();
      await page.locator('.mobile-nav .nav-standard[data-view="billing"]').click();
      await expect(page.locator('#view-billing')).toBeVisible();
@@ -155,7 +155,7 @@ test('V5.5.1 mobile parent/student role isolation, no Team switch or student fin
       await expect(page.locator('#'+panel)).toBeVisible();
       await expect(page.locator('#'+panel)).not.toContainText('NT$');
      }
-     await page.locator('.mobile-nav .nav-student[data-view="settings"]').click();
+     await page.locator('#account-action').click();
      await expect(page.locator('#workspace-mode-card')).toBeHidden();
     }
     const widths=await page.evaluate(()=>({
@@ -165,7 +165,7 @@ test('V5.5.1 mobile parent/student role isolation, no Team switch or student fin
     expect(widths.page,role+' mobile viewport '+width+' must not overflow horizontally')
      .toBeLessThanOrEqual(widths.viewport);
     // The sign-out action belongs to Settings, never the billing view.
-    if(role==='parent')await page.locator('.mobile-nav .nav-standard[data-view="settings"]').click();
+    if(role==='parent')await page.locator('#account-action').click();
     await page.locator('#sign-out').click();
     await expect(page.locator('body')).toHaveClass(/login-required/);
     await expect(page.locator('#workspace-mode-card')).toBeHidden();

@@ -67,7 +67,10 @@ export async function classroom(db,teaching,code=null,focusId=null){
   const list=el('div','');list.className='slot-list';
   const watchers=new Map();
   const key=r=>r.rule?r.rule+'/'+r.origin:r.lesson;
-  if(focusId)rows.sort((a,b)=>Number(b.lesson===focusId)-Number(a.lesson===focusId));
+  if(focusId){
+   const selected=row=>row.lesson===focusId||Boolean(row.rule&&'rule:'+row.rule+':'+row.origin===focusId);
+   rows.sort((a,b)=>Number(selected(b))-Number(selected(a)));
+  }
   for(const row of rows){
    const card=el('article','',list);
    el('strong',row.subject+' · '+row.day+' '+row.starts+'–'+row.ends,card);
