@@ -97,9 +97,11 @@ export async function homework(db,mode,students,valid,child=null,studentId=null,
    const rows=await tasks(db,mode,scope,family?teacher:null,false);
    if(!alive())return;
    show(rows);
+   if(mode==="student"&&host)document.dispatchEvent(new CustomEvent("student-work-count",{detail:rows.filter(t=>!t.submitted_at).length}));
    status.textContent=msg||(!rows.length?'目前沒有作業。':'');
   }catch(e){
    if(!alive())return;
+   if(mode==="student"&&host)document.dispatchEvent(new CustomEvent("student-work-count",{detail:0}));
    if(saved||!fn||e?.message==='homework denied')board.replaceChildren();
    status.textContent=saved?'已儲存。暫時讀不到最新進度，請按「更新作業」。':
     messages[e?.message]||(fn?'無法確認是否已儲存，請先更新作業再試。':'目前無法讀取作業，請稍後再試。');

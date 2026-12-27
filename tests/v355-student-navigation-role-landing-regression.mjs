@@ -9,11 +9,11 @@ const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 const code=read("../v2/app.js");
 const html=read("../v2/index.html");
 const css=read("../v2/style.css");
-const standard=["home","calendar","billing","students","settings"];
-const student=["student-today","student-calendar","student-learning","settings"];
-const pages=["view-home","view-calendar","view-billing","view-students","view-student","view-settings"];
+const standard=["home","calendar","students","billing","admissions","find-teacher","settings"];
+const student=["student-today","student-calendar","student-work","student-learning","student-teachers"];
+const pages=["view-home","view-calendar","view-billing","view-students","view-admissions","view-find-teacher","view-student","view-settings"];
 
-function harness(){
+function harness({courseChoices,showPath}={}){
  const nodes=new Map();
  function get(selector){
   if(!nodes.has(selector)){
@@ -35,7 +35,7 @@ function harness(){
  const pageNodes=pages.map(id=>{const el=get("#"+id);el.id=id;return el});
  const navItems=[
   ...standard.map((value,i)=>{const el=get("#standard-"+i);el.dataset.view=value;el.navRole="standard";return el}),
-  ...student.map((value,i)=>{const el=get("#student-"+i);el.dataset.view=value;el.navRole="student";return el})
+  ...[...student,"settings"].map((value,i)=>{const el=get("#student-"+i);el.dataset.view=value;el.navRole="student";return el})
  ];
  const navMobile=[
   ...standard.map((value,i)=>{const el=get("#m-standard-"+i);el.dataset.view=value;el.navRole="standard";return el}),
@@ -53,16 +53,17 @@ function harness(){
  const localStorage={getItem:key=>storage.get(key)||null,setItem:(key,val)=>storage.set(key,String(val))};
  const src=code.replace(/^import .* from "\.\/[^"]+";/gm,"").replace(/\nmain\(\);\s*$/,"");
  const overrides=[
+  "saveLastRole=async()=>{};",
   "renderRoleSettings=()=>{};renderWorkspaceUI=()=>{};",
   "renderNext=()=>{};renderRecent=()=>{};renderMiniCalendar=()=>{};renderFullCalendar=()=>{};",
   "renderBilling=()=>{};renderStudents=()=>{};refreshDaySheet=()=>{};renderSharedPlanner=()=>{};",
-  "renderStudentPortal=()=>{};renderStudentCalendar=()=>{};renderRecentChanges=()=>{};renderHomeFocus=()=>{};toast=()=>{};",
-  "return {state,render,setView,setRole,normalizeView,syncCurrentView,renderStudentToday,clearUserSessionState,",
+  "renderStudentCalendar=()=>{};renderRecentChanges=()=>{};renderHomeFocus=()=>{};toast=()=>{};",
+  "return {state,render,setView,setRole,normalizeView,syncCurrentView,renderStudentToday,clearUserSessionState,passStudents,",
   "setUser(u){activeUser=u},setAuthPhase(p){authPhase=p}};"
  ].join("\n");
  const app=new Function("document","localStorage","window","crypto","setTimeout",
-  "FormData","expandSchedules","lessonAllocation",
-  src+"\n"+overrides)(document,localStorage,{}, {randomUUID:()=>"test"},()=>0,FormData,expandSchedules,lessonAllocation);
+  "FormData","expandSchedules","lessonAllocation","courseChoices","showPath",
+  src+"\n"+overrides)(document,localStorage,{}, {randomUUID:()=>"test"},()=>0,FormData,expandSchedules,lessonAllocation,courseChoices,showPath);
  return {app,get,nav:[...navItems,...navMobile],pages:pageNodes};
 }
 function init(app,role){
@@ -73,13 +74,14 @@ function init(app,role){
  app.state.students=[];app.state.lessons=[];
  app.state.studentPortal={students:[],lessons:[],schedules:[],exceptions:[]};
 }
-test("HTML has four student tabs in desktop and mobile, without student billing",()=>{
- for(const v of ["student-today","student-calendar","student-learning"]){
+test("HTML has five student destinations in desktop and mobile, with top-right account settings",()=>{
+ for(const v of student){
   assert.ok(html.includes('data-view="'+v+'"'));
   assert.equal([...html.matchAll(new RegExp('data-view="'+v+'"','g'))].length,2,v);
  }
- assert.ok(html.includes('class="nav-student" data-view="settings"'));
- for(const id of ["student-today-panel","student-calendar-panel","student-learning-panel","student-today-content"])
+ assert.match(html,/<button[^>]+id="account-action"[^>]+aria-label="帳號與設定"/);
+ assert.match(html,/<button[^>]+class="nav-item nav-student" data-view="settings"/);
+ for(const id of [...student.map(v=>v+"-panel"),"student-today-content"])
   assert.ok(html.includes('id="'+id+'"'));
  assert.match(css,/\.nav-student\{display:none!important\}/);
  assert.match(css,/\.student-mode \.nav-standard\{display:none!important\}/);
@@ -100,30 +102,95 @@ test("student login immediately shows Today and selected tab",()=>{
  assert.ok(nav.filter(x=>x.dataset.view==="student-today"&&x.navRole==="student")
   .every(x=>x.classList.contains("active")&&x.getAttribute("aria-current")==="page"));
 });
-test("student schedule, learning, and settings switch panels and active tabs",()=>{
+test("student schedule, homework, courses, teacher connections and settings switch independently",()=>{
  const {app,get,nav}=harness();init(app,"student");
  for(const [view,panel,title] of [
   ["student-calendar","student-calendar-panel","我的課表"],
-  ["student-learning","student-learning-panel","學習紀錄"],
+  ["student-work","student-work-panel","作業"],
+  ["student-learning","student-learning-panel","我的課"],
+  ["student-teachers","student-teachers-panel","找老師"],
   ["settings",null,"設定"],["student-today","student-today-panel","今天"]]){
   app.setView(view);
   assert.equal(app.state.view,view);
   assert.equal(get("#breadcrumb-name").textContent,title);
   assert.equal(get("#view-settings").classList.contains("hidden"),view!=="settings");
   assert.equal(get("#view-student").classList.contains("hidden"),view==="settings");
-  for(const section of ["student-today-panel","student-calendar-panel","student-learning-panel"])
+  for(const section of student.map(v=>v+"-panel"))
    assert.equal(get("#"+section).classList.contains("hidden"),section!==panel);
-  assert.ok(nav.filter(n=>n.navRole==="student"&&n.dataset.view===view).every(n=>n.classList.contains("active")));
+  const selected=nav.filter(n=>n.navRole==="student"&&n.classList.contains("active"));
+  assert.equal(selected.length,view==="settings"?1:2);
+  for(const n of selected){
+   assert.equal(n.dataset.view,view);
+   assert.equal(n.getAttribute("aria-current"),"page");
+  }
  }
 });
 test("student cannot navigate into teacher billing, but previous learning route works",()=>{
  const {app,get}=harness();init(app,"student");
  app.setView("student");assert.equal(app.state.view,"student-learning");
- for(const v of ["billing","students","calendar","home"]){
+ for(const v of ["billing","students","calendar","home","progress","find-teacher","admissions"]){
   app.setView(v);assert.equal(app.state.view,"student-today");
   assert.equal(get("#view-billing").classList.contains("hidden"),true);
   assert.equal(get("#view-students").classList.contains("hidden"),true);
+  assert.equal(get("#view-find-teacher").classList.contains("hidden"),true);
  }
+});
+test("My courses keeps feedback, recurring slots, timeline and reports together by link, not by name",()=>{
+ let choose,selected,timeline;
+ const {app,get}=harness({
+  courseChoices(_,id,change){selected=id;choose=change},
+  showPath(mode,lessons){if(mode==="study")timeline=lessons.map(l=>l.student_id)}
+ });
+ init(app,"student");
+ const portal=app.state.studentPortal;
+ portal.students=["one","two"].map(id=>({id,name:"同名",subject:"數學"}));
+ for(const id of ["one","two","unlinked"]){
+  portal.lessons.push({student_id:id,lesson_date:"2026-10-30",type:"lesson",subject:"數學",
+   remarks:id+"回饋",lesson_content:id+"筆記",total_amount:975318});
+  portal.schedules.push({student_id:id,subject:id+"時段",weekdays:[1],start_time:"17:00",end_time:"18:00"});
+ }
+ app.setView("student-learning");
+ const content=()=>get("#student-portal-content").innerHTML;
+ assert.match(content(),/one回饋/);
+ assert.match(content(),/two回饋/);
+ for(const [id,other] of [["one","two"],["two","one"]]){
+  choose(id);
+  assert.equal(selected,id);
+  assert.deepEqual(timeline,[id]);
+  assert.deepEqual(app.passStudents().map(s=>s.id),[id]);
+  assert.ok(get("#student-learning-panel").classList.contains("one-personal-course"));
+  for(const part of ["回饋","時段","筆記"])assert.ok(content().includes(id+part));
+  assert.match(content(),/個人家教學習月報/);
+  assert.ok(!content().includes(other));
+  assert.doesNotMatch(content(),/975318|NT\$|unlinked/);
+ }
+ portal.students=portal.students.slice(0,1);
+ app.render();
+ assert.equal(app.state.courseFocus,"");
+ assert.equal(get("#student-learning-panel").classList.contains("one-personal-course"),false);
+ assert.doesNotMatch(content(),/two回饋|two筆記|two時段|unlinked/);
+ app.setRole("parent");
+ assert.equal(get("#view-student").classList.contains("hidden"),true);
+});
+test("family progress redirects to children and the two rightmost role routes stay private",()=>{
+ const {app,get,nav}=harness();
+ init(app,"parent");
+ for(const [legacy,view] of [["progress","students"],["find-teacher","find-teacher"],["admissions","home"]]){
+  app.setView(legacy);
+  assert.equal(app.state.view,view);
+  assert.equal(get("#view-"+view).classList.contains("hidden"),false);
+  assert.equal(get("#view-admissions").classList.contains("hidden"),true);
+  assert.deepEqual(nav.filter(n=>n.getAttribute("aria-current")==="page").map(n=>n.dataset.view),[view,view]);
+ }
+ app.setView("find-teacher");
+ app.setRole("teacher");
+ assert.equal(get("#view-find-teacher").classList.contains("hidden"),true);
+ for(const view of ["find-teacher","progress","student-teachers","student-learning"]){
+  app.setView(view);
+  assert.equal(app.state.view,"home");
+ }
+ app.setView("admissions");
+ assert.equal(get("#view-admissions").classList.contains("hidden"),false);
 });
 test("teacher and parent login automatically select original five-tab Today",()=>{
  for(const role of ["teacher","parent"]){

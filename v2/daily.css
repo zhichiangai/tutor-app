@@ -18,7 +18,6 @@ body.teacher-team-workspace #view-settings select {min-width:0;max-width:100%;mi
 body.teacher-team-workspace .nav-team .daily-icon{color:currentColor}
 body[data-daily=billing] #greeting,body[data-daily=students] #greeting,body[data-daily=settings] #greeting,
 body[data-daily=calendar] #view-calendar .page-head h2,
-body[data-daily=progress] #view-progress #parent-learning-card>.section-row,
 body[data-daily=student-work] #greeting{display:none}
 body[data-daily=student-teachers] #greeting,body[data-daily=student-today] #greeting{display:flex}
 body[data-daily] .greeting h1{font-weight:760;letter-spacing:-.03em}
@@ -60,6 +59,7 @@ body[data-tone=student] #course-strip.home-strip button+button{background:transp
 .daily-admissions button:first-child :is(b,small){color:#ffeadc}
 .daily-admissions button:hover{box-shadow:0 7px 22px #51230612;border-color:var(--accent)}
 .daily-note{margin-top:18px}
+body.teacher-team-workspace:not(.preview-readonly) .app-shell .mobile-nav .nav-team[data-team-section=settings]{display:none!important}
 body #billing-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 body #billing-summary .metric-card:nth-child(3){grid-column:auto}
 body #course-strip:has(.daily-week:not([open])){padding:0;background:transparent;border:none;margin:0 0 8px}
@@ -82,7 +82,6 @@ body[data-tone] #calendar-requests-list{margin-top:12px}
  body:not(.login-required) .mobile-nav{display:flex;gap:4px;padding:6px 8px max(8px,env(safe-area-inset-bottom));height:auto;background:#fff}
  body .app-shell>.mobile-nav button{min-height:55px;flex:1;gap:5px;font-size:13px;justify-content:center;border-radius:13px}
  body.student-mode .app-shell>.mobile-nav button[data-view=settings],body:not(.login-required) .app-shell>.mobile-nav button[data-view=settings]{display:none!important}
- body:not(.login-required):not(.teacher-team-workspace) #account-action{display:inline-flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
  body:not(.login-required) .top-actions{min-width:0;gap:6px}
  body:not(.login-required) .role-indicator{min-width:0;max-width:48vw;overflow:hidden}
  body:not(.login-required) #role-indicator-text{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
@@ -108,5 +107,100 @@ body[data-tone] #calendar-requests-list{margin-top:12px}
  body:not(.login-required) .topbar{padding:0 12px}
  body:not(.login-required) .topbar #connection-status{display:none}
  body:not(.login-required) .topbar .round-icon{width:34px;height:36px}
- body:not(.login-required) .role-indicator{max-width:45vw}
+}
+/* The primary tasks stay in a consistent order across phone and desktop. */
+#account-action .daily-icon{width:22px;height:22px}
+body:not(.login-required) #account-action{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+body[data-tone] #account-action[aria-current=page]{background:var(--tint);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+body[data-tone] :is(.side-nav,.mobile-nav) button[data-pending]{position:relative}
+body[data-tone] :is(.side-nav,.mobile-nav) button[data-pending]:after{
+ content:attr(data-pending);background:#ab4027;color:#fff;line-height:17px;font-size:11px;border-radius:10px;min-width:17px;
+ text-align:center;padding:0 3px;font-weight:750;position:absolute;top:50%;right:11px;transform:translateY(-50%);box-sizing:border-box}
+body[data-daily=student-learning] #greeting,body[data-daily=find-teacher] #greeting,body[data-daily=students][data-tone=parent] #greeting{display:flex}
+body[data-tone=parent][data-daily=students] #view-students>.page-head{display:none}
+#view-students #view-progress:empty{display:none}
+#view-progress,#student-learning-panel{min-width:0}
+#student-learning-panel.one-personal-course #v5-team-student-learning-card{display:none!important}
+#connection-review[hidden]{display:none!important}
+#connection-review{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;margin:0 0 14px;
+ border:1px solid var(--accent);border-radius:14px;background:var(--tint);color:var(--accent);padding:12px 16px;font:inherit;font-weight:700;cursor:pointer}
+.v4-link-preview:focus{outline:2px solid var(--accent);outline-offset:2px}
+.v4-link-preview{scroll-margin-block:86px 100px}
+#student-learning-panel>.card,#view-students #parent-learning-card,#family-connections>.card,#class-connections>.card,#view-students #guardian-invite-card{margin-block:14px;min-width:0;overflow-wrap:anywhere}
+#student-learning-panel #current-teachers{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));margin:0}
+#current-teachers:empty{display:none!important}
+#current-teachers>:is(button,article){
+ background:white;border:1px solid var(--border);border-radius:16px;padding:15px;display:flex;align-items:center;
+ text-align:left;gap:12px;color:var(--ink);min-width:0;font:inherit;overflow-wrap:anywhere}
+#current-teachers button{cursor:pointer}
+#current-teachers>article,#current-teachers button[aria-pressed=true]{background:var(--tint);border-color:var(--accent)}
+#current-teachers>button[aria-pressed=true]:after{content:"✓";margin-left:auto;color:var(--accent);font-weight:800}
+#current-teachers>button:hover{border-color:var(--accent)}
+#current-teachers>*>span{height:37px;width:37px;background:var(--tint);color:var(--accent);border-radius:12px;display:grid;place-items:center;flex:none}
+#current-teachers>article>span,#current-teachers button[aria-pressed=true]>span{background:var(--accent);color:white}
+#current-teachers strong,#current-teachers small{display:block}
+#current-teachers strong{font-size:17px}
+#current-teachers small{font-size:14px;color:var(--muted);margin-top:3px}
+#student-portal-content .student-portal-summary{display:none}
+#my-course-invites,#guardian-invite-card,#v4-manual-link,#v4-connection-card,#v4-account-contact-card{scroll-margin-block:86px 100px}
+#student-learning-panel .course-invites{padding-block:15px}
+#student-learning-panel .course-invites .empty{padding:6px 0;text-align:left}
+#student-learning-panel .course-invites .section-row{margin-bottom:7px}
+#student-learning-panel .course-invites .section-row h2{font-size:17px}
+#student-learning-panel .student-portal-line{flex-wrap:wrap;gap:10px}
+#student-learning-panel .student-portal-line>span{min-width:0;overflow-wrap:anywhere}
+body[data-tone] #journey-actions.find-options:not([hidden]){
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+body[data-tone] #journey-actions.find-options>button{
+ display:grid;grid-template-columns:minmax(0,1fr) 24px;align-items:center;gap:4px 12px;text-align:left;
+ min-height:94px;line-height:1.55;padding:19px 20px;font-size:18px;border-radius:18px;color:var(--ink);
+ background:#fff;border:1px solid var(--border);font-weight:720;cursor:pointer}
+body[data-tone] #journey-actions.find-options>button small{
+ grid-area:2/1;font-size:14px;color:var(--muted);font-weight:500;overflow-wrap:anywhere}
+body[data-tone] #journey-actions.find-options>button:after{
+ content:"›";font-size:24px;grid-area:1/2/3/3;color:var(--accent);justify-self:end}
+body[data-tone] #journey-actions.find-options>button:first-child{
+ background:radial-gradient(circle at 101% -8%,transparent 0 75px,#ffffff30 76px,transparent 77px 86px,#ffffff28 87px,transparent 88px),var(--accent);color:#fff}
+body[data-tone] #journey-actions.find-options>button:first-child :is(small,svg),body[data-tone] #journey-actions.find-options>button:first-child:after{color:white}
+body[data-tone] #journey-actions.find-options>button:hover{border-color:var(--accent)}
+body[data-daily=student-teachers] #journey-actions.find-options>button:first-child{grid-column:1/-1}
+.private-only{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;
+ color:var(--muted);font-size:14px;line-height:1.55;padding:14px 17px;background:#eeeee9;border-radius:14px;margin-block:14px}
+.private-only strong{font-weight:650}
+.private-only span{font-size:13px}
+#family-connections :is(label,p,h3,small,strong){overflow-wrap:anywhere}
+#family-connections input,#family-connections select{background:#fff;color:var(--ink);border-radius:11px;border:1px solid #d2d9d6;padding:8px 10px;font:inherit}
+#family-connections .v4-actions{display:flex;align-items:stretch;flex-wrap:wrap;gap:8px}
+#family-connections .v4-columns{margin-top:16px}
+@media(max-width:900px){
+ body:not(.login-required) .app-shell>.mobile-nav{
+  border-top:1px solid var(--border);box-shadow:0 -5px 22px #152c2609;z-index:40}
+ body:not(.login-required) .app-shell>.mobile-nav button{
+  min-width:0;min-height:56px;line-height:1.2;padding:5px 1px;position:relative;white-space:nowrap;
+  font-size:13px;font-weight:580;color:#53615d;opacity:1;touch-action:manipulation}
+ body[data-tone] .app-shell>.mobile-nav button[aria-current=page]{font-weight:770;color:var(--accent);background:var(--tint)}
+ body[data-tone] .app-shell>.mobile-nav button[aria-current=page] .daily-icon{stroke-width:2.2}
+ body[data-tone] .app-shell>.mobile-nav button[data-pending]:after{right:auto;left:calc(50% + 5px);top:0;transform:none}
+ body:not(.login-required) .topbar #account-action{min-width:44px;height:44px}
+ body:not(.login-required) .topbar .role-switcher{min-width:0}
+ body:not(.login-required) .topbar .role-indicator{max-width:100%}
+ body[data-tone] .content-wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+}
+@media(max-width:700px){
+ body[data-tone] #journey-actions.find-options:not([hidden]){grid-template-columns:1fr;gap:10px}
+ body[data-tone] #journey-actions.find-options>button{padding:14px 17px;font-size:17px;min-height:80px;gap:3px 8px}
+ body[data-daily=student-teachers] .greeting #greeting-copy,body[data-daily=find-teacher] .greeting #greeting-copy{display:block;font-size:14px}
+ body[data-tone=parent][data-daily=students] #journey-actions:not([hidden])>button{flex:1 0 43%}
+ #student-learning-panel .student-portal-line>span{flex:1 0 100%}
+ .daily-admissions button{grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:center}
+ .daily-admissions button:after{grid-area:1/3}
+ .daily-admissions button span{grid-area:1/2;font-size:18px}
+ .daily-admissions button small{font-size:14px}
+ .daily-admissions button b{font-size:13px}
+ #student-learning-panel .course-invites:has(.empty){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+ #student-learning-panel .course-invites:has(.empty) .section-row{margin-bottom:0}
+ #student-learning-panel .course-invites:has(.empty) .empty{font-size:13px;padding:0}
+ #family-connections .v4-actions>button{flex:auto}
+ #family-connections input{font-size:16px}
+ .private-only{padding:12px 14px}
 }

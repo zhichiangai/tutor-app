@@ -1,4 +1,4 @@
-import { dailyNavigation, dailyFamily, clearDaily, dailyHomework } from "./daily.js";
+import { dailyNavigation, dailyFamily, clearDaily, dailyHomework, courseChoices } from "./daily.js";
 import { createTeamStudio } from "./team-studio.js";
 import { renderLessonDesk } from "./lesson-desk.js";
 import { showPath } from "./learning-path.js";
@@ -111,7 +111,20 @@ let adminShortcutUser="",adminShortcutEnabled=false;
 const state={mode:"live",workspaceMode:"personal",teamSection:"settings",enabledRoles:["teacher"],lessonRatings:{focus:null,mood:null},role:["teacher","parent","student"].includes(localStorage.getItem(ROLE_STORAGE))?localStorage.getItem(ROLE_STORAGE):"teacher",view:"home",month:new Date(new Date().getFullYear(),new Date().getMonth(),1),selected:dateKey(tick()),students:[],lessons:[],invites:[],guardians:[],requests:[],schedules:[],exceptions:[],editing:null,editingSchedule:null,changingLesson:null,calendarMode:"month",calendarRoleFilter:"all",studentCalendarMode:"month",recentChangesOpen:false,historyReadFailed:false,paymentBatches:[],paymentBatchItems:[],paymentCorrections:[],paymentCorrectionItems:[],profiles:[],workspaces:[],workspaceMembers:[],parentTeacherFilter:"all",studentInvites:[],studentLinks:[],studentLegacyInvites:[],managedStudentId:null,studentSearch:"",studentAccountFilter:"all",showArchivedStudents:false,studentPortal:{students:[],lessons:[],schedules:[]},sharedCourseDraft:null,sharedCourseHistory:{},receiptBatch:null,activeLesson:null,actualHoursManual:false,showQaAccounting:false,qaTags:{qaBatchIds:[],qaLessonIds:[],qaLegacyReceiptLessonIds:[]},qaClassificationReady:false};
 
 // Older Node harnesses evaluate app.js with imports stripped. Keep the V4 adapter optional there.
+function connectionPreview(available){
+ const review=document.getElementById("connection-review");
+ if(!review)return;
+ review.hidden=!available||authPhase!=="ready"||!activeUser||isTeamWorkspace();
+ review.onclick=review.hidden?null:()=>{
+  if(authPhase!=="ready"||!activeUser||isTeamWorkspace()||!["teacher","parent"].includes(state.role))return;
+  const destination=state.role==="parent"?"find-teacher":"students";
+  if(state.view!==destination)setView(destination);
+  const card=document.querySelector("#v4-connection-content .v4-link-preview");
+  if(card){card.scrollIntoView({block:"center"});card.focus({preventScroll:true})}
+ };
+}
 const v4ConnectionUI=typeof createV4Connections==="function"?createV4Connections({getClient:()=>client,getUser:()=>activeUser,
+ onPreview:connectionPreview,
  getRole:()=>state.role,getStudents:()=>state.students,getLinks:()=>visibleFamilyRows(state.guardians),getProfiles:()=>state.profiles,
  onChanged:async()=>{await refreshLive({withHistory:false});render()},notify:message=>toast(message)}):
  {render(){},clear(){},refresh(){},handleClick(){return false},handleSubmit(){return false}};
@@ -239,7 +252,10 @@ function resetJourney(){
 function updateCombinedViews(){
  if(!activeUser||authPhase!=="ready")return;
  courseStrip();
- if(state.role==="student"){renderStudentCalendar();renderStudentToday();renderSharedPlanner()}
+ if(state.role==="student"){
+  if(state.view==="student-learning")renderStudentPortal();
+  renderStudentCalendar();renderStudentToday();renderSharedPlanner();
+ }
  else if(state.view==="calendar")renderFullCalendar();
  else if(state.view==="home"){renderHomeFocus();renderNext();renderMiniCalendar()}
 }
@@ -299,8 +315,10 @@ function inviteRows(role){return role==="student"?state.studentInvites:state.inv
 function unlinkedInvites(){
  const email=activeUser?.email?.toLowerCase();
  if(!email)return [];
+ const joined=new Set(state.studentLinks.filter(l=>l.user_id===activeUser.id).map(l=>l.student_id));
  return ["student","parent"].flatMap(role=>inviteRows(role)
-  .filter(i=>i.email===email&&!linkedInvite(role,i)).map(i=>({role,id:i.id})));
+  .filter(i=>i.email===email&&!(role==="student"?joined.has(i.student_id):linkedInvite(role,i)))
+  .map(i=>({role,id:i.id})));
 }
 function linkedInvite(role,item){
  return role==="student"?state.studentLinks.some(x=>x.user_id===activeUser.id&&x.student_id===item.student_id):
@@ -431,13 +449,17 @@ async function launchPages(edit=false,handle=null){
    valid:()=>uid===activeUser?.id&&role===state.role&&authPhase==="ready"});
  }catch{toast("暫時無法開啟老師介紹")}
 }
+function passStudents(){
+ const focus=state.role==="parent"?state.childFocus:state.role==="student"?state.courseFocus:"";
+ return sharedCourseStudents().filter(s=>!focus||s.id===focus);
+}
 async function openPasses(){
  const id=activeUser?.id,mode=state.role,stamp=authDataGeneration;
  const valid=()=>id&&id===activeUser?.id&&mode===state.role&&stamp===authDataGeneration&&authPhase==="ready";
  try{
   const {lessonPasses}=await import("./lesson-passes.js");
   if(!valid())return;
-  const students=sharedCourseStudents().filter(s=>mode!=="parent"||!state.childFocus||s.id===state.childFocus);
+  const students=passStudents();
   await lessonPasses({client,mode,students,lessons:mode==="teacher"?state.lessons:[],
    refresh:async()=>{if(valid()){await refreshLive();if(valid())render()}}});
  }catch{toast("無法開啟套票")}
@@ -541,6 +563,7 @@ function journeyActions(){
  checkVisits();
  const bar=document.getElementById("journey-actions");
  if(!bar)return;
+ bar.classList.toggle("find-options",["student-teachers","find-teacher"].includes(state.view));
  bar.replaceChildren();bar.hidden=true;bar.classList.remove("has-learners");
  if(!activeUser||state.mode!=="live"||authPhase!=="ready")return;
  const team=isTeamWorkspace(),teacher=state.role==="teacher";
@@ -553,9 +576,21 @@ function journeyActions(){
   };bar.append(b);bar.hidden=false;return b;
  };
  const focus=(view,id)=>{
-  setView(view);
+  if(view!==state.view)setView(view);
   const el=document.getElementById(id);
-  if(el){el.scrollIntoView({block:"center"});el.tabIndex=-1;el.focus({preventScroll:true})}
+  if(el&&!el.closest(".hidden")){
+   el.scrollIntoView({block:"center"});
+   if(!el.matches("input,select,button,a"))el.tabIndex=-1;
+   el.focus({preventScroll:true});
+  }else toast("連結功能暫時無法使用，請查看下方說明。");
+ };
+ // Keep the original controls and their permission checks when changing entry points.
+ const choice=(label,description,run)=>{
+  const button=add(label,run);
+  button.setAttribute("aria-label",label);
+  const hint=document.createElement("small");
+  hint.textContent=description;
+  button.append(hint);
  };
  if(teacher){
   if(!team&&state.view==="home"){
@@ -638,35 +673,44 @@ function journeyActions(){
    add("上課約定",()=>visitDesk(false));
    add("課堂與簽到",()=>openClassroom());
   }
-  if(state.view==="student-learning"&&linked)add("我的教材",openMaterials);
-  if(state.view==="student-teachers"){
-   add("連結認識的老師",openConnection);
-   add("團隊邀請",()=>focus("settings","v5-student-auth-card"));
-   if(linked)add("課程套票",openPasses);
-   const current=$("#current-teachers");current.replaceChildren();
-   for(const s of state.studentPortal?.students||[]){
-    const item=document.createElement("article");item.className="card";
-    const title=document.createElement("h3");title.textContent=s.teacher_name||s.workspace_name||"授課老師";
-    const desc=document.createElement("p");desc.textContent=[s.name,s.subject,"已連結"].filter(Boolean).join(" · ");
-    item.append(title,desc);current.append(item);
+  const invitations=unlinkedInvites().filter(i=>i.role==="student").length;
+  if(state.view==="student-learning"){
+   if(linked){
+    add("我的教材",()=>openMaterials(currentCourse()?.id));
+    add("課程套票",openPasses);
    }
+   add(invitations?"課程邀請（"+invitations+"）":"課程邀請",()=>focus("student-learning","my-course-invites"));
+   if(!linked)add("找老師",()=>setView("student-teachers"));
+  }
+  if(state.view==="student-teachers"){
+   choice("連結認識的老師","複製邀請訊息，私下傳給老師",openConnection);
+   choice("查看課程邀請",invitations?"有 "+invitations+" 份邀請待確認":"在「我的課」核對老師與課程",()=>focus("student-learning","my-course-invites"));
+   choice("團隊邀請","加入已邀請你的教學團隊",()=>focus("settings","v5-student-auth-card"));
   }
  }else if(state.role==="parent"){
   const all=visibleStudents(true),some=visibleStudents().length;
   const pending=unlinkedInvites().filter(i=>i.role==="parent").length;
   if(state.view==="home"&&(!all.length||pending)){
    add(pending?"查看老師邀請（"+pending+"）":"連結孩子・接受邀請",()=>focus("students","guardian-invite-card"));
-   if(!all.length)add("連結認識的老師",()=>focus("students","v4-connection-card"));
+   if(!all.length)add("連結認識的老師",()=>setView("find-teacher"));
   }
   if(state.view==="students"){
-   add("連結認識的老師",()=>focus("students","v4-connection-card"));
-   if(some)add("上課約定",()=>visitDesk(false));
+   if(some){
+    add("作業進度",()=>openWork());
+    add("孩子的教材",()=>openMaterials());
+    add("上課約定",()=>visitDesk(false));
+   }
+   add("連結認識的老師",()=>setView("find-teacher"));
+   if(pending)add("課程邀請（"+pending+"）",()=>focus("students","guardian-invite-card"));
+  }
+  if(state.view==="find-teacher"){
+   choice("連結認識的老師","用老師信箱連結孩子的課程",()=>focus("find-teacher","v4-connection-card"));
+   choice("使用邀請碼或連結","貼上邀請或掃描條碼",()=>focus("find-teacher","v4-manual-link"));
+   choice("查看課程邀請",pending?"有 "+pending+" 份邀請待確認":"到「孩子」核對老師傳來的邀請",()=>focus("students","guardian-invite-card"));
+   choice("先加聯絡人","先與老師聯繫，暫不分享孩子的課程",()=>focus("find-teacher","v4-account-contact-card"));
   }
   if(state.view==="calendar"&&some){
    courseInboxButton(add,false);add("上課約定",()=>visitDesk(false));
-  }
-  if(state.view==="progress"&&some){
-   add("孩子的教材",openMaterials);add("作業進度",()=>openWork());
   }
   if(state.view==="billing"&&some)add("課程套票",openPasses);
  }
@@ -794,7 +838,7 @@ function openConnection(){
  const close=el("button","關閉");close.className="connect-close";close.onclick=()=>d.close();
  el("h2",teacher?"邀請學生或家長":"連結我的老師");
  if(!teacher){
-  el("p","把下方訊息傳給老師。老師在首頁按「邀請學生或家長」，選好學生並貼上這段訊息。");
+  el("p","把下方訊息傳給老師。請老師到「學生」按「邀請學生或家長」，選好學生並貼上這段訊息。");
   const box=el("textarea","");box.readOnly=true;box.rows=4;
   box.value="老師您好，請在好好上課邀請我加入課程。我的登入信箱是 "+activeUser.email;
   el("button","複製給老師的訊息").onclick=async e=>{
@@ -1185,7 +1229,8 @@ function normalizeView(view){
   if(view==="student")return "student-learning"; // previous internal route
   return STUDENT_VIEWS.includes(view)?view:"student-today";
  }
- if(state.role==="parent"&&view==="progress")return view;
+ if(state.role==="parent"&&view==="progress")return "students"; // legacy home links
+ if(state.role==="parent"&&view==="find-teacher")return view;
  if(state.role==="teacher"&&view==="admissions")return view;
  return ["home","calendar","billing","students","settings"].includes(view)?view:"home";
 }
@@ -1199,8 +1244,8 @@ function syncCurrentView(){
   button.setAttribute("aria-current",selected?"page":"false");
  });
  $("#breadcrumb-name").textContent=({
-  home:"今天",calendar:"課程月曆",billing:state.role==="parent"?"課費":"收款",students:state.role==="parent"?"我的孩子":"學生管理",settings:"設定",progress:"學習進度",admissions:"招生與試教","student-work":"作業","student-teachers":"我的老師",
-  "student-today":"今天","student-calendar":"我的課表","student-learning":"學習紀錄"
+  home:"今天",calendar:"課程月曆",billing:state.role==="parent"?"課費":"收款",students:state.role==="parent"?"我的孩子":"學生管理",settings:"設定","find-teacher":"找老師",admissions:"招生與試教","student-work":"作業","student-teachers":"找老師",
+  "student-today":"今天","student-calendar":"我的課表","student-learning":"我的課"
  })[state.view]||"今天";
  if(state.role==="student"){
   for(const [panel,route] of [
@@ -1347,6 +1392,7 @@ function setRole(role){
  state.role=role;
  restoreCalendarMode();
  if(roleChanged){
+  state.courseFocus="";
   state.calendarRoleFilter="all";
   document.getElementById?.("connect-now")?.close?.();state.childFocus="";
   state.recentChangesOpen=false;
@@ -1880,7 +1926,7 @@ function renderHomeFocus(){
   .sort((a,b)=>(a.lesson_date+" "+asText(a.start_time)).localeCompare(b.lesson_date+" "+asText(b.start_time)))[0];
  const completed=state.lessons.filter(l=>allowed.has(l.student_id)&&l.type==="lesson")
   .sort((a,b)=>(b.lesson_date+" "+asText(b.start_time)).localeCompare(a.lesson_date+" "+asText(a.start_time)));
- if(typeof showPath==="function"&&state.view==="progress")showPath("family",completed,children);
+ if(typeof showPath==="function"&&state.view==="students")showPath("family",completed,children);
  const latest=completed[0];
  const monthRecords=completed.filter(l=>asText(l.lesson_date).slice(0,7)===today.slice(0,7)&&inOfficialAccounting(l));
  const balance=monthRecords.reduce((a,l)=>{const b=lessonBalance(l);a.available+=b.available;a.pending+=b.pending;a.confirmed+=b.confirmed;return a},
@@ -2559,7 +2605,11 @@ function renderStudentToday(){
  const finished=lessons.filter(l=>l.type==="lesson").sort((a,b)=>
   (String(b.lesson_date)+" "+asText(b.start_time)).localeCompare(
    String(a.lesson_date)+" "+asText(a.start_time)))[0];
- if(typeof showPath==="function"&&state.view==="student-learning")showPath("study",lessons,people);
+ if(typeof showPath==="function"&&state.view==="student-learning"){
+  const selected=currentCourse();
+  if(selected)showPath("study",lessons.filter(l=>l.source!=="team"&&l.student_id===selected.id),[selected]);
+  else showPath("study",lessons,people);
+ }
  const personFor=l=>people.find(s=>s.id===l.student_id);
  const upcomingTitle=upcoming?esc((personFor(upcoming)?.name||"我")+" · "+(upcoming.subject||"課程")):
   "到課表看看下一堂課";
@@ -2584,6 +2634,9 @@ function renderStudentToday(){
   '<h3>'+lessonTitle+'</h3><p>'+lessonDetail+'</p>'+latestRating+
   '<button type="button" class="text-link" data-view="student-learning">查看學習紀錄 ↗</button></article>';
 }
+function currentCourse(){
+ return state.studentPortal?.students?.find(s=>s.id===state.courseFocus);
+}
 function renderStudentPortal(){
  if(state.mode==="live"&&!activeUser){
   $("#student-invites").innerHTML="";
@@ -2591,17 +2644,26 @@ function renderStudentPortal(){
   return;
  }
  const demo=state.mode==="demo";
- const me=activeUser?.id;
- const invitations=state.studentInvites.filter(i=>demo||i.email===activeUser?.email?.toLowerCase());
- const joined=new Set(state.studentLinks.filter(l=>demo||l.user_id===me).map(l=>l.student_id));
+ const invitations=demo?[]:unlinkedInvites().filter(i=>i.role==="student");
  $("#student-invites").innerHTML=demo?'<div class="helper-note">目前是預覽模式。正式登入 Google 後，才可接受老師發出的個人邀請。</div>':
- invitations.length?invitations.map(i=>'<div class="student-portal-line"><span>老師邀請加入課程 · '+esc(i.email)+'</span>'+
- (joined.has(i.student_id)?'<span class="pill paid">已連結</span>':'<button class="secondary-button" data-action="accept-student-invite" data-id="'+esc(i.id)+'">接受邀請</button>')+'</div>').join(""):
- '<div class="empty">目前沒有待接受的個人家教邀請。</div>';
+ invitations.length?invitations.map((i,index)=>'<div class="student-portal-line"><span>老師邀請你加入課程'+(invitations.length>1?' '+(index+1):'')+'</span>'+
+ '<button type="button" class="secondary-button" data-action="accept-student-invite" data-id="'+esc(i.id)+'">查看邀請</button></div>').join(""):
+ '<div class="empty">目前沒有待確認的邀請。</div>';
  const data=demo?{students:state.students.slice(0,1).map(({id,name,subject})=>({id,name,subject})),
   lessons:state.lessons.filter(l=>l.student_id===state.students[0]?.id).map(({id,student_id,lesson_date,subject,start_time,end_time,type,remarks,focus_rating,attitude_rating})=>({id,student_id,lesson_date,subject,start_time,end_time,type,remarks,focus_rating,attitude_rating})),schedules:[]}:
  state.studentPortal||{students:[],lessons:[],schedules:[]};
- const students=data.students||[],lessons=data.lessons||[],schedules=data.schedules||[];
+ const courses=data.students||[],lessons=data.lessons||[],schedules=data.schedules||[];
+ const selected=state.view==="student-learning"&&currentCourse();
+ if(!selected)state.courseFocus="";
+ const students=selected?[selected]:courses;
+ $("#student-learning-panel").classList.toggle("one-personal-course",!!selected);
+ if(typeof courseChoices==="function"&&state.view==="student-learning"){
+  courseChoices(courses,selected?.id,id=>{
+   state.courseFocus=id;
+   renderStudentPortal();
+   renderStudentToday();
+  },!!teamStudy.length);
+ }
  const studentsById=new Map(students.map(x=>[x.id,x]));
  const entries=lessons.filter(l=>studentsById.has(l.student_id)).sort((a,b)=>String(b.lesson_date).localeCompare(String(a.lesson_date)));
  const recurring=schedules.filter(r=>studentsById.has(r.student_id));
@@ -2997,10 +3059,10 @@ function renderTeacherStudentManagement(){
  $("#student-grid").classList.toggle("hidden",teacher);
  $("#guardian-invite-card").classList.toggle("hidden",teacher);
  $("#student-invite-teacher-card").classList.add("hidden");
- $("#students-page-title").textContent=teacher?"學生管理":"已連結的孩子";
+ $("#students-page-title").textContent=teacher?"學生管理":"我的孩子";
  $("#students-page-subtitle").textContent=teacher?
   "一眼看見學生、預設時薪，以及學生和家長的帳號連結。":
-  "管理孩子的課程連結、老師邀請與上課約定。";
+  "查看學習進度、任課老師與課程邀請。";
  if(!teacher){
   $("#teacher-student-list").innerHTML="";
   if($("#student-management-modal").open)closeModal("student-management-modal");
@@ -3021,13 +3083,13 @@ function renderStudents(){
  $("#add-student").style.display=state.role==="teacher"?"":"none";
  $("#student-grid").innerHTML=st.length?st.map(s=>'<article class="student-card"><div class="student-icon">✿</div><h3>'+esc(s.name)+(s.is_qa?' · QA 測試資料':'')+'</h3><p>'+esc(s.subject||"課程")+' · '+money(s.hourly_rate)+'／小時</p><div class="tag-line">'+esc(studentCourseSummary(s.id))+'</div></article>').join(""):'<div class="card empty">目前沒有學生資料。'+(state.role==="parent"?"請先接受老師的邀請。":"先新增一位學生吧。")+'</div>';
  const parent=state.role==="parent";
- $("#invite-title").textContent=parent?"家長邀請":"家長邀請與權限管理";
+ $("#invite-title").textContent=parent?"課程邀請與連結":"家長邀請與權限管理";
  $("#invite-description").textContent=parent?"老師邀請你後，可以在這裡確認連結。":"新增邀請、修改待接受 Email、撤銷邀請或解除已加入的家長。";
  if(parent){
   const connected=new Set(state.guardians.filter(g=>state.mode==="demo"||g.guardian_id===activeUser?.id).map(g=>g.invite_id));
   const invites=state.invites.filter(i=>(state.mode==="demo"||i.email===activeUser?.email?.toLowerCase())&&
    (!connected.has(i.id)||st.some(s=>s.id===i.student_id&&s.teacher_id===i.teacher_id)));
-  $("#invite-content").innerHTML=invites.length?invites.map(i=>'<div class="request-row"><div class="lesson-main"><strong>'+esc(state.students.find(s=>s.id===i.student_id)?.name||"學生邀請")+'</strong><small>'+esc(workspaceTitle(i.teacher_id))+' · '+esc(i.email)+'</small></div>'+(connected.has(i.id)?'<span class="pill paid">已連結</span>':'<button class="secondary-button" data-action="accept-invite" data-id="'+esc(i.id)+'">接受邀請</button>')+'</div>').join(""):'<div class="empty">尚未收到邀請。請老師使用你 Google 帳號的 Email 發送邀請。</div>';
+  $("#invite-content").innerHTML=invites.length?invites.map(i=>'<div class="request-row"><div class="lesson-main"><strong>'+esc(state.students.find(s=>s.id===i.student_id)?.name||"學生邀請")+'</strong><small>'+esc(workspaceTitle(i.teacher_id))+'</small></div>'+(connected.has(i.id)?'<span class="pill paid">已連結</span>':'<button class="secondary-button" data-action="accept-invite" data-id="'+esc(i.id)+'">查看邀請</button>')+'</div>').join(""):'<div class="empty">尚未收到邀請。請老師使用你的登入信箱發送邀請。</div>';
   return;
  }
  const invites=state.invites.filter(i=>state.mode==="demo"||i.teacher_id===activeUser?.id);
@@ -4239,6 +4301,7 @@ const SESSION_PRIVATE_DOM_IDS=[
  "profile-display-name","workspace-name","invite-edit-email"
 ];
 function clearUserSessionState(){
+ state.courseFocus="";
  if(typeof clearDaily==="function")clearDaily();
  if(typeof renderLessonDesk==="function")renderLessonDesk(null);
  if(typeof showPath==="function")showPath(null);
@@ -4773,6 +4836,10 @@ function bindEvents(){
   if(!ev.target.closest("#role-menu")){$("#role-menu").classList.add("hidden");$("#role-indicator").setAttribute("aria-expanded","false")}
   const modeChoice=ev.target.closest("[data-workspace-mode]");
   if(modeChoice){setWorkspaceMode(modeChoice.dataset.workspaceMode);return}
+  // Reselecting the current tab returns to its start without rebuilding an unfinished form.
+  if(ev.target.closest('.mobile-nav button[aria-current="page"]')){
+   window.scrollTo?.({top:0,behavior:"instant"});return;
+  }
   const teamNav=ev.target.closest("[data-team-section]");
   if(teamNav){
    if(document.body.classList.contains("preview-readonly")&&previewBackendUnavailable()){
@@ -4828,8 +4895,15 @@ function bindEvents(){
    if(kind==="stop-rule")await stopSchedule(id);
    
    if(kind==="payment-period-single"){const l=resolveLesson(id);if(l)openPeriodModal(l.student_id,l.lesson_date,l.lesson_date)}
-   if(kind==="accept-invite")await acceptInvite(id);
-   if(kind==="accept-student-invite")await acceptStudentInvite(id);
+   if(kind==="accept-invite"||kind==="accept-student-invite"){
+    const role=kind==="accept-invite"?"parent":"student";
+    if(state.mode==="demo"){
+     if(role==="parent")await acceptInvite(id);else await acceptStudentInvite(id);
+    }else if(role===state.role&&unlinkedInvites().some(i=>i.id===id&&i.role===role)){
+     sessionStorage.setItem(joinKey,JSON.stringify({role,id,at:Date.now()}));
+     nextInvite();
+    }
+   }
    if(kind==="remove-student-invite")await removeStudentInvite(id);
    if(kind==="edit-invite")editInvite(id);
    if(kind==="revoke-invite")await revokeInvite(id);

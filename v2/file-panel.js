@@ -5,7 +5,7 @@ async function encode(blob){
   const f=new FileReader();f.onload=()=>resolve(f.result.split(',')[1]);f.onerror=reject;f.readAsDataURL(blob)
  })
 }
-export async function filePanel(db,mode,scope,panel,add,alive){
+export async function filePanel(db,mode,scope,panel,add,alive,courseId=null){
  const teacher=mode==='teacher',readonly=mode==='parent';
  add(panel,'h3',teacher?'教材與學生作業':readonly?'家庭共讀':'我的作業與教材');
  const feedback=add(panel,'p','正在確認權限…');feedback.setAttribute('role','status');
@@ -27,8 +27,9 @@ export async function filePanel(db,mode,scope,panel,add,alive){
  }
  async function refresh(){
   const rows=await rpc('lesson_file_list',{mode});
-  const files=readonly?scope(rows):rows;
-  const pending=readonly?[]:await rpc('my_file_status');
+  const files=readonly||courseId?scope(rows):rows;
+  // Processing statuses have no student ID. Only show them in the all-course view.
+  const pending=readonly||courseId?[]:await rpc('my_file_status');
   entries.replaceChildren();
   for(const f of pending){
    const el=add(entries,'article');add(el,'strong',f.label);
@@ -51,12 +52,15 @@ export async function filePanel(db,mode,scope,panel,add,alive){
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);feedback.textContent='已核對檔案，請查看瀏覽器下載。'
    })
   }
-  feedback.textContent=files.length||pending.length?'可下載 '+files.length+' 份 · 處理中或未完成 '+pending.length+' 份':'目前沒有檔案'
+  feedback.textContent=courseId?'這門課可下載 '+files.length+' 份':
+   files.length||pending.length?'可下載 '+files.length+' 份 · 處理中或未完成 '+pending.length+' 份':'目前沒有檔案'
  }
+ if(courseId)add(panel,'small','目前只顯示這門課。尚在處理的附件請至「作業」的「我的教材與附件」查看。');
  add(panel,'button','重新整理檔案').onclick=()=>go(refresh);
  await go(async()=>{
   if(mode==='student'){
-   const targets=await rpc('lesson_upload_targets',{mode});
+   const allowed=await rpc('lesson_upload_targets',{mode});
+   const targets=courseId?allowed.filter(target=>target.id===courseId):allowed;
    if(targets.length){
     const form=document.createElement('form');panel.insertBefore(form,feedback);
     const who=add(form,'select');who.setAttribute('aria-label','作業對象');who.required=true;
@@ -106,7 +110,11 @@ export async function filePanel(db,mode,scope,panel,add,alive){
       feedback.textContent='正在上傳 '+(i+1)+' / '+Math.ceil(f.size/chunk);
       await call({op:'part',id,index:i,part:await encode(f.slice(i*chunk,(i+1)*chunk))})
      }
-     await call({op:'queue',id,hash});form.reset();check();void update();await refresh()
+     await call({op:'queue',id,hash});form.reset();check();void update();
+     try{await refresh()}catch{
+      feedback.textContent='已繳交，清單暫時無法更新。請重新整理檔案，無需再次繳交。';return
+     }
+     if(courseId)feedback.textContent='已繳交，等待掃描。請到「作業」的「我的教材與附件」查看進度。';
     })}
    }else add(panel,'p','請先與老師完成連結。')
   }

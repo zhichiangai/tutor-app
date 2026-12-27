@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {courseItems} from '../v2/materials.js';
 
 const read=name=>readFileSync(new URL('../v2/'+name+'.js',import.meta.url),'utf8');
 const moduleFns=(name,keys)=>new Function(read(name).replace(/^export /gm,'')+'\nreturn {'+keys+'}')();
@@ -135,23 +136,51 @@ test('same names cannot mix guardian and student changes or redirect a notificat
  state.role='student';
  assert.deepEqual(ids(app.visibleCourseRequests(requests)),['self']);
 });
-test('shared links and downloadable files apply the same family scope, including teacher-only filters',async()=>{
- const app=family(),{state}=app;
+function materialFixture(){
  const nodes=[];
  const createElement=tag=>{
   const el={tag,open:false,append(){},replaceChildren(){},setAttribute(){},removeAttribute(){},
+   dataset:{},files:[],insertBefore(){},options:[],
+   add(option){if(!this.options.length)this.value=option.value;this.options.push(option)},
    contains(){return true},showModal(){this.open=true},close(){this.open=false}};
   nodes.push(el);return el;
  };
  const dialog=createElement('dialog');
  const materialModule=read('materials').replace(/^import .*$/m,'').replace(/^export /gm,'');
- const materials=new Function('document','location',read('file-panel').replace(/^export /gm,'')+
-  '\n'+materialModule+'\nreturn materials')({createElement,querySelector:()=>dialog},{hostname:'localhost'});
- const db={rpc:async()=>({data:['a','b','c','x'].map(student_id=>({
-  student_id,student_name:'同名學生',title:'連結'+student_id,label:'檔案'+student_id,url:'https://drive.google.com/file/d/abc/view'
- }))})};
+ function Option(label,value){this.label=label;this.value=value}
+ const materials=new Function('document','location','Option',read('file-panel').replace(/^export /gm,'')+
+  '\n'+materialModule+'\nreturn materials')({createElement,querySelector:()=>dialog},{hostname:'localhost'},Option);
+ const db={rpc:async name=>{
+  if(name==='lesson_upload_targets')return {data:['a','b'].map(id=>({id,label:'同名學生'}))};
+  if(name==='lesson_upload_limits')return {data:{pdf:10,image:5,available:1e6}};
+  if(name==='my_file_status')return {data:[{label:'跨課程處理中的附件',state:'queued',bytes:30}]};
+  return {data:['a','b','c','x'].map(student_id=>({
+   student_id,student_name:'同名學生',title:'連結'+student_id,label:'檔案'+student_id,url:'https://drive.google.com/file/d/abc/view'
+  }))};
+ }};
+ return {db,nodes,materials};
+}
+test('shared links and downloadable files apply the same family scope, including teacher-only filters',async()=>{
+ const app=family(),{state}=app;
+ const {db,nodes,materials}=materialFixture();
  state.parentTeacherFilter='u';
  await materials(db,'parent',app.visibleStudents(),()=>true,app.visibleFamilyRows);
  await nodes.find(n=>n.className==='file-toggle').onclick();
  assert.deepEqual(nodes.filter(n=>n.tag==='strong').map(n=>n.textContent),['連結b','連結c','檔案b','檔案c']);
+});
+test('student course filters use link IDs and cannot override family or teacher visibility',()=>{
+ const rows=['a','b'].map(student_id=>({student_id,student_name:'同名學生'}));
+ const familyScope=items=>items.filter(x=>x.student_id==='a');
+ assert.deepEqual(courseItems(rows,'student',null,'b'),[rows[1]]);
+ assert.deepEqual(courseItems(rows,'student',null,'removed'),[]);
+ assert.deepEqual(courseItems(rows,'student',null,null),rows);
+ assert.deepEqual(courseItems(rows,'parent',familyScope,'b'),[rows[0]]);
+ assert.deepEqual(courseItems(rows,'teacher',null,'a'),rows);
+});
+test('my courses selects the matching links and attachments and skips unscoped pending uploads',async()=>{
+ const {db,nodes,materials}=materialFixture();
+ await materials(db,'student',[],()=>true,null,'b');
+ await nodes.find(n=>n.className==='file-toggle').onclick();
+ assert.deepEqual(nodes.find(n=>n.tag==='select').options.map(o=>o.value),['b']);
+ assert.deepEqual(nodes.filter(n=>n.tag==='strong').map(n=>n.textContent),['連結b','檔案b']);
 });

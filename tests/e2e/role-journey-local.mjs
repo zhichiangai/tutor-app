@@ -270,6 +270,24 @@ try{
   await person.goto(mailLink);
   await signIn(person,accounts[role]);
   await expect(person.locator('#join-confirm')).toBeVisible();
+  // Check the same private invitation via the new fifth tab without accepting on entry.
+  await person.click('#join-dismiss');
+  const findTab=role==='student'?'student-teachers':'find-teacher';
+  await openView(person,findTab);
+  if(role==='parent'){
+   await person.getByRole('button',{name:'使用邀請碼或連結',exact:true}).click();
+   const code=person.locator('#v4-manual-link');
+   await expect(code).toBeFocused();
+   await code.fill('example-draft');
+   await person.locator('.mobile-nav [data-view="find-teacher"]').click();
+   await expect(code).toHaveValue('example-draft');
+   await expect.poll(()=>person.evaluate(()=>window.scrollY)).toBe(0);
+  }
+  await person.locator('#journey-actions').getByRole('button',{name:'查看課程邀請',exact:true}).click();
+  const invites=person.locator(role==='student'?'#student-invites':'#invite-content');
+  await expect(invites).not.toContainText(accounts[role].email);
+  await invites.getByRole('button',{name:'查看邀請',exact:true}).click();
+  await expect(person.locator('#join-confirm')).toBeEnabled();
   await person.click('#join-confirm');
   await expect(person.locator('#course-strip')).toContainText(role==='student'?'QA lesson':'QA 預約');
   if(role==='parent'){
@@ -303,8 +321,32 @@ try{
    await person.locator('#connect-now .connect-close').click();
    console.log('guardian acceptance, teacher readback and pending change PASS');
   }
-  if(role==='student')await openAction(person,'student-learning','我的教材');
-  else await openAction(person,'progress','孩子的教材');
+  if(role==='student'){
+   await openView(person,'student-teachers');
+   const find=person.locator('#journey-actions');
+   await find.getByRole('button',{name:'連結認識的老師',exact:true}).click();
+   const connect=person.locator('#connect-now');
+   await expect(connect.locator('textarea')).toHaveValue(new RegExp('@local[.]invalid'));
+   await expect(connect).toContainText('「學生」按「邀請學生或家長」');
+   await expect(connect).not.toContainText('老師在首頁');
+   await connect.locator('.connect-close').click();
+   await find.getByRole('button',{name:'查看課程邀請',exact:true}).click();
+   await expect(person.locator('nav [data-view="student-learning"]:visible')).toHaveAttribute('aria-current','page');
+   await expect(person.locator('#student-learning-panel #current-teachers')).toBeVisible();
+   await expect(person.locator('#student-learning-panel #student-invites')).toBeVisible();
+   await openAction(person,'student-learning','我的教材');
+  }else{
+   await openAction(person,'students','連結認識的老師');
+   await expect(person.locator('nav [data-view="find-teacher"]:visible')).toHaveAttribute('aria-current','page');
+   await expect(person.locator('#view-find-teacher #v4-connection-card')).toBeVisible();
+   await expect(person.locator('#view-find-teacher #v4-account-contact-card')).toBeVisible();
+   await person.locator('#journey-actions').getByRole('button',{name:'查看課程邀請',exact:true}).click();
+   await expect(person.locator('#guardian-invite-card')).toBeVisible();
+   await expect(person.locator('nav [data-view="students"]:visible')).toHaveAttribute('aria-current','page');
+   await expect(person.locator('#view-students #view-progress')).toBeVisible();
+   await expect(person.locator('#journey-actions').getByText('作業進度',{exact:true})).toBeVisible();
+   await openAction(person,'students','孩子的教材');
+  }
   const shared=person.locator('.material-hub');
   await expect(shared.getByText('家庭共讀')).toBeVisible();
   await expect(shared.locator('article')).toHaveCount(role==='student'?2:1);
@@ -421,12 +463,12 @@ try{
    await offer.locator('.connect-close').click();
    console.log('teacher slot to student booking and both calendars PASS');
   }
-  await openAction(person,role==='student'?'student-teachers':'billing','課程套票');
+  await openAction(person,role==='student'?'student-learning':'billing','課程套票');
   await expect(person.locator('#connect-now')).toContainText('可用 9 堂 · 預留 1 堂');
   await expect(person.locator('#connect-now button')).toHaveCount(1);
   await person.locator('#connect-now .connect-close').click();
   console.log(role,'read-only passes PASS');
-  const view=role==='student'?'student-learning':'progress';
+  const view=role==='student'?'student-learning':'students';
   await openView(person,view);
   const report=person.locator('.learning-report:visible');
   await expect(report).toContainText('這個月尚無已完成');

@@ -16,7 +16,7 @@ export function invitationToken(value,origin){
  return token;
 }
 const guid=/^[a-f0-9-]{36}$/i;
-export function createV4Connections({getClient,getUser,getRole,getStudents,getLinks,getProfiles=()=>[],onChanged,notify}){
+export function createV4Connections({getClient,getUser,getRole,getStudents,getLinks,getProfiles=()=>[],onChanged,notify,onPreview=()=>{}}){
  const $=id=>document.getElementById(id);
  let stream=null,scanTurn=0,epoch=0;
  let inbox=[],enabled=false,loading=false,preview=null,token="",shareUrl="",seq=0,errorText="";
@@ -36,7 +36,7 @@ export function createV4Connections({getClient,getUser,getRole,getStudents,getLi
    ++scanTurn;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;
  }
  function clear(){
-   stopScan();++epoch;++seq;inbox=[];enabled=false;loading=false;preview=null;token="";shareUrl="";errorText="";
+   onPreview(false);stopScan();++epoch;++seq;inbox=[];enabled=false;loading=false;preview=null;token="";shareUrl="";errorText="";
    const root=$("v4-connection-content");if(root)root.innerHTML="";
    const share=$("v4-share-result");if(share)share.innerHTML="";
  }
@@ -45,6 +45,7 @@ export function createV4Connections({getClient,getUser,getRole,getStudents,getLi
    const card=$("v4-connection-card"),root=$("v4-connection-content"),share=$("v4-share-result");
    if(!card||!root)return;
    const role=getRole(),user=getUser(),relevant=!!user&&["parent","teacher"].includes(role);
+   onPreview(!!(enabled&&relevant&&preview));
    card.classList.toggle("hidden",!relevant);
    if(!relevant){stopScan();return;}
    if($("v4-connections-title"))$("v4-connections-title").textContent=role==="parent"?"我的孩子與老師":"課程連結與邀請";
@@ -102,12 +103,14 @@ export function createV4Connections({getClient,getUser,getRole,getStudents,getLi
      '<button class="secondary-button" type="button" data-v4-action="open-link">開啟邀請</button>'+
      '<div id="v4-scan-area" aria-live="polite"></div>'+
      linkList+'</div><div><h3>連結申請</h3>' +pendingList+history+'</div></div>'+
-     (preview?'<div class="v4-link-preview"><strong>有人分享了邀請連結</strong><p>來自：'+esc(preview.name||"一位使用者")+
+     (preview?'<div class="v4-link-preview" tabindex="-1"><strong>有人分享了邀請連結</strong><p>來自：'+esc(preview.name||"一位使用者")+
        '。請先確認對方身分，送出後還要經過對方同意。</p>'+
        (preview.side==="teacher"?'<label>孩子的稱呼<input id="v4-claim-child" maxlength="80" placeholder="例如：小明"></label>':
         '<label>選擇要連結的學生<select id="v4-claim-student">'+studentOptions()+'</select></label>')+
        '<div class="v4-actions"><button class="primary-button" type="button" data-v4-action="claim">送出連結申請</button>'+
        '<button class="secondary-button" type="button" data-v4-action="dismiss">稍後再說</button></div></div>':'');
+   const review=root.querySelector?.(".v4-link-preview");
+   if(review)root.prepend(review);
    if(share&&shareUrl){
      share.innerHTML='<p>連結已建立，請傳給要邀請的人。邀請碼有期限，收到的人仍需要登入並確認。</p>'+
        '<label>可分享的連結<input readonly value="'+esc(shareUrl)+'" aria-label="可分享的連結"></label>'+
@@ -132,7 +135,7 @@ export function createV4Connections({getClient,getUser,getRole,getStudents,getLi
      inbox=Array.isArray(data)?data:[];enabled=true;errorText="";
      const incoming=currentToken();
      if(incoming&&incoming!==token){
-       token=incoming;
+       token=incoming;preview=null;
        try{
          const candidate=invitationToken(incoming,location.origin);
          const result=await rpc("v4_preview_connection_link",{p_token:candidate});
@@ -180,7 +183,7 @@ export function createV4Connections({getClient,getUser,getRole,getStudents,getLi
            if(found.length){
              const value=invitationToken(found[0].rawValue,location.origin);
              stopScan();const url=new URL(location.href);url.searchParams.set('v4invite',value);
-             history.replaceState(null,'',url.toString());token='';await refresh();return;
+             history.replaceState(null,'',url.toString());token='';preview=null;await refresh();return;
            }
            window.requestAnimationFrame(detect);
          }catch{stopScan();area.textContent='無法讀取這個 QR Code。請掃描好好上課邀請碼，或貼上邀請連結。';}
@@ -193,7 +196,7 @@ export function createV4Connections({getClient,getUser,getRole,getStudents,getLi
      try{
        const value=invitationToken($('v4-manual-link')?.value,location.origin);
        const url=new URL(location.href);url.searchParams.set('v4invite',value);
-       history.replaceState(null,'',url.toString());token='';await refresh();
+       history.replaceState(null,'',url.toString());token='';preview=null;await refresh();
      }catch(e){errorText=e.message;display();notify(errorText);}
      return true;
    }
