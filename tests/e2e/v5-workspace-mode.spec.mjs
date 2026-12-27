@@ -197,9 +197,9 @@ test('QA-RWD-12 teacher: four widths, all personal tabs and three Team sections'
   await page.setViewportSize({width,height:780});
   for(const [view,selector] of [
    ['home','#view-home'],['calendar','#calendar-grid'],
-   ['billing','#billing-summary'],['students','#view-students'],
+   ['students','#view-students'],['billing','#billing-summary'],['admissions','#view-admissions'],
    ['settings','#view-settings']]){
-   const tab=page.locator('.mobile-nav .nav-standard[data-view="'+view+'"]');
+   const tab=view==='settings'?page.locator('#account-action'):page.locator('.mobile-nav .nav-standard[data-view="'+view+'"]');
    await expect(tab).toBeVisible();
    await tab.click();
    await expect(page.locator(selector)).toBeVisible();
@@ -232,10 +232,10 @@ test('QA-RWD-12 parent: four widths, five core tabs with no Team privileges',asy
   await page.setViewportSize({width,height:780});
   await expect(page.locator('.mobile-nav .nav-team[data-team-section="billing"]')).toBeHidden();
   for(const [view,selector] of [
-   ['home','#view-home'],['calendar','#view-calendar'],
+   ['home','#view-home'],['calendar','#view-calendar'],['progress','#view-progress'],
    ['billing','#billing-summary'],['students','#view-students'],
    ['settings','#view-settings']]){
-   const tab=page.locator('.mobile-nav .nav-standard[data-view="'+view+'"]');
+   const tab=view==='settings'?page.locator('#account-action'):page.locator('.mobile-nav .nav-standard[data-view="'+view+'"]');
    await expect(tab).toBeVisible();
    await tab.click();
    await expect(page.locator(selector)).toBeVisible();
@@ -256,9 +256,11 @@ test('QA-RWD-12 student: four widths, learning tabs and no billing/Team UI',asyn
   for(const [view,selector] of [
    ['student-today','#student-today-panel'],
    ['student-calendar','#student-calendar-panel'],
+   ['student-work','#student-work-panel'],
    ['student-learning','#student-learning-panel'],
+   ['student-teachers','#student-teachers-panel'],
    ['settings','#view-settings']]){
-   const tab=page.locator('.mobile-nav .nav-student[data-view="'+view+'"]');
+   const tab=view==='settings'?page.locator('#account-action'):page.locator('.mobile-nav .nav-student[data-view="'+view+'"]');
    await expect(tab).toBeVisible();
    await tab.click();
    await expect(page.locator(selector)).toBeVisible();

@@ -36,7 +36,7 @@ export async function signInLocalApp(page,{apiUrl,anonKey,email,password,role}){
 
 export async function openSettings(page){
  const settingsNav=page.locator([
-  '.mobile-nav .nav-standard[data-view="settings"]:visible',
+  'body:not(.teacher-team-workspace) #account-action:visible',
   '.mobile-nav .nav-team[data-team-section="settings"]:visible',
   '.side-nav .nav-standard[data-view="settings"]:visible',
   '.side-nav .nav-team[data-team-section="settings"]:visible'

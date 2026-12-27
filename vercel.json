@@ -1,6 +1,10 @@
 {
   "crons": [{"path":"/api/backup-drive","schedule":"0 20 * * *"}],
   "rewrites": [
+    {"source":"/daily.css","destination":"/v2/daily.css"},
+    {"source":"/daily.js","destination":"/v2/daily.js"},
+    {"source":"/homework.css","destination":"/v2/homework.css"},
+    {"source":"/homework.js","destination":"/v2/homework.js"},
     {"source":"/brand.css","destination":"/v2/brand.css"},
     {"source":"/studio.css","destination":"/v2/studio.css"},
     {"source":"/lesson-desk.css","destination":"/v2/lesson-desk.css"},
