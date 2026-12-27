@@ -112,7 +112,8 @@ test('320/375/390/430 mobile workspace switch keeps distinct personal and Team t
    await expect(page.locator('.mobile-nav .nav-standard[data-view="billing"]')).toBeHidden();
    await page.locator('.mobile-nav .nav-team[data-team-section="learning"]').click();
    await expect(page.locator('#settings-page-title')).toHaveText('Team 學生與課表');
-   await page.locator('.mobile-nav .nav-team[data-team-section="settings"]').click();
+   await page.locator('#account-action').click();
+   await expect(page.locator('#settings-page-title')).toHaveText('設定');
    await chooseWorkspace(page,'personal');
    await expect(page.locator('.mobile-nav .nav-standard[data-view="calendar"]')).toBeVisible();
    await page.locator('.mobile-nav .nav-standard[data-view="calendar"]').click();
@@ -178,6 +179,33 @@ test('V5.5.1 mobile parent/student role isolation, no Team switch or student fin
 
 // QA-RWD-12: three real locally authenticated roles across all four required
 // mobile viewport widths. This is Chromium evidence only, NOT Codex IAB GUI.
+const personalTabs={
+ teacher:[['home','今天'],['calendar','課表'],['students','學生'],['billing','收款'],['admissions','招生']],
+ parent:[['home','今天'],['calendar','課表'],['students','孩子'],['billing','課費'],['find-teacher','找老師']],
+ student:[['student-today','今天'],['student-calendar','課表'],['student-work','作業'],['student-learning','我的課'],['student-teachers','找老師']]
+};
+async function assertFiveTabs(page,role,width){
+ const buttons=page.locator('.mobile-nav button:visible');
+ await expect(buttons).toHaveCount(5);
+ const layout=await buttons.evaluateAll(items=>items.map(el=>{
+  const {left,right,width,height}=el.getBoundingClientRect();
+  const copy=el.cloneNode(true);
+  copy.querySelectorAll('svg,[aria-hidden=true],.sr-only').forEach(item=>item.remove());
+  return {view:el.dataset.view,label:copy.textContent.trim(),left,right,width,height};
+ }));
+ expect(layout.map(item=>[item.view,item.label]),role+' five tabs at '+width).toEqual(personalTabs[role]);
+ let end=0;
+ for(const item of layout){
+  expect(item.left).toBeGreaterThanOrEqual(end-.5);
+  expect(item.width).toBeGreaterThanOrEqual(44);
+  expect(item.height).toBeGreaterThanOrEqual(44);
+  end=item.right;
+ }
+ expect(end).toBeLessThanOrEqual(width+.5);
+ const gear=page.locator('.topbar #account-action');
+ await expect(gear).toBeVisible();
+ await expect(gear).toHaveAccessibleName('帳號與設定');
+}
 async function assertMobilePageFits(page,role,width,view){
  const dimensions=await page.evaluate(()=>({
   viewport:document.documentElement.clientWidth,
@@ -187,6 +215,21 @@ async function assertMobilePageFits(page,role,width,view){
  expect(dimensions.viewport,role+' '+view+' viewport').toBe(width);
  expect(dimensions.scroll,role+' '+view+' horizontal overflow at '+width)
   .toBeLessThanOrEqual(dimensions.viewport);
+ if(['admissions','student-teachers','find-teacher'].includes(view)){
+  const notice=page.locator('.private-only:visible');
+  await expect(notice).toContainText('公開媒合尚未開放');
+  await expect(notice.locator('a,button,input,form')).toHaveCount(0);
+ }
+ if(!view.startsWith('Team ')){
+  const active=page.locator('.mobile-nav button[aria-current="page"]:visible');
+  if(view==='settings'){
+   await expect(active).toHaveCount(0);
+   await expect(page.locator('#account-action')).toHaveAttribute('aria-current','page');
+  }else{
+   await expect(active).toHaveCount(1);
+   await expect(active).toHaveAttribute('data-view',view);
+  }
+ }
 }
 test('QA-RWD-12 teacher: four widths, all personal tabs and three Team sections',async({page})=>{
  test.setTimeout(100_000);
@@ -195,6 +238,7 @@ test('QA-RWD-12 teacher: four widths, all personal tabs and three Team sections'
  await signIn(page,'teacher');
  for(const width of [320,375,390,430]){
   await page.setViewportSize({width,height:780});
+  await assertFiveTabs(page,'teacher',width);
   for(const [view,selector] of [
    ['home','#view-home'],['calendar','#calendar-grid'],
    ['students','#view-students'],['billing','#billing-summary'],['admissions','#view-admissions'],
@@ -214,7 +258,9 @@ test('QA-RWD-12 teacher: four widths, all personal tabs and three Team sections'
    await expect(page.locator('#view-settings')).toBeVisible();
    await assertMobilePageFits(page,'teacher',width,'Team '+section);
   }
-  await page.locator('.mobile-nav .nav-team[data-team-section="settings"]').click();
+  await expect(page.locator('.mobile-nav .nav-team[data-team-section="settings"]')).toBeHidden();
+  await page.locator('#account-action').click();
+  await expect(page.locator('#account-action')).toHaveAttribute('aria-current','page');
   await chooseWorkspace(page,'personal');
   await expect(page.locator('body')).toHaveClass(/teacher-personal-workspace/);
  }
@@ -230,15 +276,18 @@ test('QA-RWD-12 parent: four widths, five core tabs with no Team privileges',asy
  await expect(page.locator('#role-indicator-text')).toContainText('家長');
  for(const width of [320,375,390,430]){
   await page.setViewportSize({width,height:780});
+  await assertFiveTabs(page,'parent',width);
   await expect(page.locator('.mobile-nav .nav-team[data-team-section="billing"]')).toBeHidden();
   for(const [view,selector] of [
-   ['home','#view-home'],['calendar','#view-calendar'],['progress','#view-progress'],
-   ['billing','#billing-summary'],['students','#view-students'],
+   ['home','#view-home'],['calendar','#view-calendar'],['students','#view-students'],
+   ['billing','#billing-summary'],['find-teacher','#view-find-teacher'],
    ['settings','#view-settings']]){
    const tab=view==='settings'?page.locator('#account-action'):page.locator('.mobile-nav .nav-standard[data-view="'+view+'"]');
    await expect(tab).toBeVisible();
    await tab.click();
    await expect(page.locator(selector)).toBeVisible();
+   if(view==='students')await expect(page.locator('#view-students #view-progress')).toBeVisible();
+   if(view==='find-teacher')await expect(page.locator('#view-find-teacher #v4-connection-card')).toBeVisible();
    await assertMobilePageFits(page,'parent',width,view);
   }
   await expect(page.locator('#workspace-mode-card')).toBeHidden();
@@ -251,6 +300,7 @@ test('QA-RWD-12 student: four widths, learning tabs and no billing/Team UI',asyn
  await expect(page.locator('body')).toHaveClass(/student-mode/);
  for(const width of [320,375,390,430]){
   await page.setViewportSize({width,height:780});
+  await assertFiveTabs(page,'student',width);
   await expect(page.locator('.mobile-nav .nav-standard[data-view="billing"]')).toBeHidden();
   await expect(page.locator('.mobile-nav .nav-team[data-team-section="billing"]')).toBeHidden();
   for(const [view,selector] of [

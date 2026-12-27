@@ -58,7 +58,7 @@ async function checkLesson(page,wanted,forbidden){
  expect(width.scroll).toBeLessThanOrEqual(width.viewport);
 }
 async function logout(page){
- await page.locator('[data-view="settings"]:visible').first().click();
+ await page.locator('#account-action').click();
  await page.locator('#sign-out').click();
  await expect(page.locator('body')).toHaveClass(/login-required/);
 }
@@ -86,7 +86,7 @@ test('D/E/H each see own Team lessons; first-login H accepts invite in teacher m
    try{
     await login(page,'studentB');
     await expect(page.locator('body')).not.toHaveClass(/student-mode/);
-    await page.locator('[data-view="settings"]:visible').first().click();
+    await page.locator('#account-action').click();
     await expect(page.locator('#v5-student-auth-card')).toBeVisible();
     await expect(page.locator('#v5-student-auth-invitations')).toContainText('RAP12 Beta Student');
     await page.locator('#v5-student-auth-invitations [data-v5-student-action="accept"]').click();
@@ -118,7 +118,7 @@ test('Team manager sees only their own student links and teachers cannot invite'
  const teacher=await browser.newPage({viewport:{width:390,height:844}});
  try{
   await login(a,'managerA');
-  await a.locator('[data-view="settings"]:visible').first().click();
+  await a.locator('#account-action').click();
   await a.locator('#workspace-mode-card .workspace-access summary').click();
   const mode=a.locator('#workspace-mode-card [data-workspace-mode="team"]');
   await expect(mode).toBeVisible();
@@ -133,7 +133,7 @@ test('Team manager sees only their own student links and teachers cannot invite'
   await a.locator('#v5-learning-student-form button[type="submit"]').click();
   await expect(a.locator('#v5-student-auth-admin-select')).toContainText('RAP49 New Student');
   await login(teacher,'teacherA');
-  await teacher.locator('[data-view="settings"]:visible').first().click();
+  await teacher.locator('#account-action').click();
   await teacher.locator('#workspace-mode-card .workspace-access summary').click();
   const teachMode=teacher.locator('#workspace-mode-card [data-workspace-mode="team"]');
   await expect(teachMode).toBeVisible();

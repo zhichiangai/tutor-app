@@ -19,6 +19,11 @@ export function safeMaterial(raw){
   return {url:u.href,source:sources.get(u.host)};
  }catch{return null}
 }
+export function courseItems(rows,mode,scope,studentId){
+ if(mode==='parent')return scope(rows);
+ if(mode==='student'&&studentId)return rows.filter(row=>row.student_id===studentId);
+ return rows;
+}
 export async function materials(db,mode,students,valid,scope,studentId=null){
  const d=document.querySelector('#connect-now');
  if(d.open||!valid())return;
@@ -40,7 +45,7 @@ export async function materials(db,mode,students,valid,scope,studentId=null){
   if(!alive())return;
   if(error)throw error;
   list.replaceChildren();
-  const items=mode==='parent'?scope(data):data;
+  const items=courseItems(data,mode,scope,studentId);
   status.textContent=msg+(items.length?'共 '+items.length+' 份教材':'目前沒有分享的教材');
   for(const m of items){
    const info=safeMaterial(m.url);
@@ -99,7 +104,7 @@ export async function materials(db,mode,students,valid,scope,studentId=null){
  toggle.setAttribute('aria-expanded','false');
  toggle.onclick=async()=>{
   panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));
-  if(!panel.hidden&&!panel.childElementCount)await filePanel(db,mode,scope,panel,add,alive);
+  if(!panel.hidden&&!panel.childElementCount)await filePanel(db,mode,rows=>courseItems(rows,mode,scope,studentId),panel,add,alive,mode==='student'?studentId:null);
  };
  if(owner){box.insertBefore(toggle,note.nextSibling);toggle.after(panel)}
  d.showModal();

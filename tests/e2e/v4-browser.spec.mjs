@@ -163,10 +163,24 @@ test('student mobile navigation never exposes financial information',async ({pag
  await page.setViewportSize({width:320,height:740});
  await login(page,'student');
  await expect(page.locator('#role-indicator-text')).toContainText('同學');
- for(const [view,panel] of [['student-today','student-today-panel'],['student-calendar','student-calendar-panel'],['student-learning','student-learning-panel']]){
-  await page.locator('.mobile-nav [data-view="'+view+'"]').click();
-  await expect(page.locator('#'+panel)).toBeVisible();
-  await expect(page.locator('#'+panel)).not.toContainText('NT$');
+ for(const view of ['student-today','student-calendar','student-work','student-learning','student-teachers']){
+  const tab=page.locator('.mobile-nav [data-view="'+view+'"]');
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-current','page');
+  const panel=page.locator('#'+view+'-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel).not.toContainText('NT$');
+  await expect(page.locator('#view-billing')).toBeHidden();
+  if(view==='student-learning'){
+   await expect(panel.locator('#student-invites')).toHaveCount(1);
+   await expect(panel.locator('#current-teachers')).toHaveCount(1);
+  }
+  if(view==='student-teachers'){
+   await expect(page.locator('#student-learning-panel')).toBeHidden();
+   await expect(page.locator('#journey-actions').getByRole('button',{name:'連結認識的老師',exact:true})).toBeVisible();
+   await expect(page.locator('#v4-connection-card')).toBeHidden();
+   await expect(page.locator('#v4-account-contact-card')).toBeHidden();
+  }
  }
  const dims=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,
   scroll:document.documentElement.scrollWidth}));
@@ -182,6 +196,10 @@ test('unlinked other parent cannot see the synthetic child or billing',async ({p
  await expect(page.locator('#billing-summary')).not.toContainText('NT$ 1,000');
  await navigate(page,'students');
  await expect(page.locator('#student-grid')).not.toContainText('CI Student');
+ await expect(page.locator('#view-students #parent-learning')).not.toContainText('CI Student');
+ await navigate(page,'find-teacher');
+ await expect(page.locator('#view-find-teacher')).not.toContainText('CI Student');
+ await expect(page.locator('#view-students')).toBeHidden();
 });
 
 test('historical QA-confirmed batch does not block genuine partial payments on the same lesson',async ({browser})=>{
