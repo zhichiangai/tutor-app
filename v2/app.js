@@ -1282,7 +1282,8 @@ function setView(view){
  state.view=normalizeView(view);
  render();
  applyPreviewReadOnlyControls();
- if(previous!==state.view)window.scrollTo?.({top:0,behavior:"instant"});
+ // Team sections and the workspace switch share the settings view.
+ if(previous!==state.view||view==="settings")window.scrollTo?.({top:0,behavior:"instant"});
  // V4 personal views do not request Team records, and Team mode refreshes
  // only the currently selected, database-authorised section.
  refreshWorkspacePanels(isTeamWorkspace()&&state.teamSection==="projects");

@@ -13,7 +13,7 @@ const standard=["home","calendar","students","billing","admissions","find-teache
 const student=["student-today","student-calendar","student-work","student-learning","student-teachers"];
 const pages=["view-home","view-calendar","view-billing","view-students","view-admissions","view-find-teacher","view-student","view-settings"];
 
-function harness({courseChoices,showPath}={}){
+function harness({courseChoices,showPath,scrollTo}={}){
  const nodes=new Map();
  function get(selector){
   if(!nodes.has(selector)){
@@ -58,12 +58,12 @@ function harness({courseChoices,showPath}={}){
   "renderNext=()=>{};renderRecent=()=>{};renderMiniCalendar=()=>{};renderFullCalendar=()=>{};",
   "renderBilling=()=>{};renderStudents=()=>{};refreshDaySheet=()=>{};renderSharedPlanner=()=>{};",
   "renderStudentCalendar=()=>{};renderRecentChanges=()=>{};renderHomeFocus=()=>{};toast=()=>{};",
-  "return {state,render,setView,setRole,normalizeView,syncCurrentView,renderStudentToday,clearUserSessionState,passStudents,",
+  "return {state,render,setView,setTeamSection,setWorkspaceMode,setRole,normalizeView,syncCurrentView,renderStudentToday,clearUserSessionState,passStudents,",
   "setUser(u){activeUser=u},setAuthPhase(p){authPhase=p}};"
  ].join("\n");
  const app=new Function("document","localStorage","window","crypto","setTimeout",
   "FormData","expandSchedules","lessonAllocation","courseChoices","showPath",
-  src+"\n"+overrides)(document,localStorage,{}, {randomUUID:()=>"test"},()=>0,FormData,expandSchedules,lessonAllocation,courseChoices,showPath);
+  src+"\n"+overrides)(document,localStorage,{scrollTo}, {randomUUID:()=>"test"},()=>0,FormData,expandSchedules,lessonAllocation,courseChoices,showPath);
  return {app,get,nav:[...navItems,...navMobile],pages:pageNodes};
 }
 function init(app,role){
@@ -74,6 +74,28 @@ function init(app,role){
  app.state.students=[];app.state.lessons=[];
  app.state.studentPortal={students:[],lessons:[],schedules:[],exceptions:[]};
 }
+test("Team navigation returns to the top even though sections share the settings view",()=>{
+ const positions=[];
+ const {app}=harness({scrollTo:opts=>positions.push(opts.top)});
+ init(app,"teacher");
+ app.state.view="settings";
+ app.state.workspaceMode="team";
+ app.state.teamSection="projects";
+ for(const section of ["learning","billing","settings","projects"]){
+  app.setTeamSection(section);
+  assert.equal(app.state.teamSection,section);
+  assert.equal(app.state.view,"settings");
+ }
+ app.setWorkspaceMode("personal");
+ assert.equal(app.state.workspaceMode,"personal");
+ assert.deepEqual(positions,[0,0,0,0,0]);
+});
+test("the student settings shortcut names the same destination as the course tab",()=>{
+ const {app}=harness();init(app,"student");
+ const target=html.match(/id="settings-back-student" data-view="([^"]+)">← 返回我的課<\/button>/);
+ assert.ok(target);
+ assert.equal(app.normalizeView(target[1]),"student-learning");
+});
 test("HTML has five student destinations in desktop and mobile, with top-right account settings",()=>{
  for(const v of student){
   assert.ok(html.includes('data-view="'+v+'"'));
