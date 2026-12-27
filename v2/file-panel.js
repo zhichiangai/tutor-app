@@ -5,7 +5,7 @@ async function encode(blob){
   const f=new FileReader();f.onload=()=>resolve(f.result.split(',')[1]);f.onerror=reject;f.readAsDataURL(blob)
  })
 }
-export async function filePanel(db,mode,child,panel,add,alive){
+export async function filePanel(db,mode,scope,panel,add,alive){
  const teacher=mode==='teacher',readonly=mode==='parent';
  add(panel,'h3',teacher?'教材與學生作業':readonly?'家庭共讀':'我的作業與教材');
  const feedback=add(panel,'p','正在確認權限…');feedback.setAttribute('role','status');
@@ -26,7 +26,8 @@ export async function filePanel(db,mode,child,panel,add,alive){
   finally{locked=false;panel.removeAttribute('aria-busy')}
  }
  async function refresh(){
-  const files=(await rpc('lesson_file_list',{mode})).filter(f=>!child||child===f.student_id);
+  const rows=await rpc('lesson_file_list',{mode});
+  const files=readonly?scope(rows):rows;
   const pending=readonly?[]:await rpc('my_file_status');
   entries.replaceChildren();
   for(const f of pending){

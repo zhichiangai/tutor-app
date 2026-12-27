@@ -105,7 +105,7 @@ test('320/375/390/430 mobile workspace switch keeps distinct personal and Team t
   const page=await browser.newPage({viewport:{width,height:760}});
   try{
    await signIn(page,'teacher');
-   await page.locator('.mobile-nav .nav-standard[data-view="settings"]').click();
+   await page.locator('#account-action').click();
    await expect(page.locator('#workspace-mode-card')).toBeVisible();
    await chooseWorkspace(page,'team');
    await expect(page.locator('.mobile-nav .nav-team[data-team-section="projects"]')).toBeVisible();
@@ -139,7 +139,7 @@ test('V5.5.1 mobile parent/student role isolation, no Team switch or student fin
     if(role==='parent'){
      await expect(page.locator('.mobile-nav .nav-standard[data-view="billing"]')).toBeVisible();
      await expect(page.locator('.mobile-nav .nav-student[data-view="student-calendar"]')).toBeHidden();
-     await page.locator('.mobile-nav .nav-standard[data-view="settings"]').click();
+     await page.locator('#account-action').click();
      await expect(page.locator('#workspace-mode-card')).toBeHidden();
      await page.locator('.mobile-nav .nav-standard[data-view="billing"]').click();
      await expect(page.locator('#view-billing')).toBeVisible();
@@ -155,7 +155,7 @@ test('V5.5.1 mobile parent/student role isolation, no Team switch or student fin
       await expect(page.locator('#'+panel)).toBeVisible();
       await expect(page.locator('#'+panel)).not.toContainText('NT$');
      }
-     await page.locator('.mobile-nav .nav-student[data-view="settings"]').click();
+     await page.locator('#account-action').click();
      await expect(page.locator('#workspace-mode-card')).toBeHidden();
     }
     const widths=await page.evaluate(()=>({
@@ -165,7 +165,7 @@ test('V5.5.1 mobile parent/student role isolation, no Team switch or student fin
     expect(widths.page,role+' mobile viewport '+width+' must not overflow horizontally')
      .toBeLessThanOrEqual(widths.viewport);
     // The sign-out action belongs to Settings, never the billing view.
-    if(role==='parent')await page.locator('.mobile-nav .nav-standard[data-view="settings"]').click();
+    if(role==='parent')await page.locator('#account-action').click();
     await page.locator('#sign-out').click();
     await expect(page.locator('body')).toHaveClass(/login-required/);
     await expect(page.locator('#workspace-mode-card')).toBeHidden();
@@ -197,9 +197,9 @@ test('QA-RWD-12 teacher: four widths, all personal tabs and three Team sections'
   await page.setViewportSize({width,height:780});
   for(const [view,selector] of [
    ['home','#view-home'],['calendar','#calendar-grid'],
-   ['billing','#billing-summary'],['students','#view-students'],
+   ['students','#view-students'],['billing','#billing-summary'],['admissions','#view-admissions'],
    ['settings','#view-settings']]){
-   const tab=page.locator('.mobile-nav .nav-standard[data-view="'+view+'"]');
+   const tab=view==='settings'?page.locator('#account-action'):page.locator('.mobile-nav .nav-standard[data-view="'+view+'"]');
    await expect(tab).toBeVisible();
    await tab.click();
    await expect(page.locator(selector)).toBeVisible();
@@ -232,10 +232,10 @@ test('QA-RWD-12 parent: four widths, five core tabs with no Team privileges',asy
   await page.setViewportSize({width,height:780});
   await expect(page.locator('.mobile-nav .nav-team[data-team-section="billing"]')).toBeHidden();
   for(const [view,selector] of [
-   ['home','#view-home'],['calendar','#view-calendar'],
+   ['home','#view-home'],['calendar','#view-calendar'],['progress','#view-progress'],
    ['billing','#billing-summary'],['students','#view-students'],
    ['settings','#view-settings']]){
-   const tab=page.locator('.mobile-nav .nav-standard[data-view="'+view+'"]');
+   const tab=view==='settings'?page.locator('#account-action'):page.locator('.mobile-nav .nav-standard[data-view="'+view+'"]');
    await expect(tab).toBeVisible();
    await tab.click();
    await expect(page.locator(selector)).toBeVisible();
@@ -256,9 +256,11 @@ test('QA-RWD-12 student: four widths, learning tabs and no billing/Team UI',asyn
   for(const [view,selector] of [
    ['student-today','#student-today-panel'],
    ['student-calendar','#student-calendar-panel'],
+   ['student-work','#student-work-panel'],
    ['student-learning','#student-learning-panel'],
+   ['student-teachers','#student-teachers-panel'],
    ['settings','#view-settings']]){
-   const tab=page.locator('.mobile-nav .nav-student[data-view="'+view+'"]');
+   const tab=view==='settings'?page.locator('#account-action'):page.locator('.mobile-nav .nav-student[data-view="'+view+'"]');
    await expect(tab).toBeVisible();
    await tab.click();
    await expect(page.locator(selector)).toBeVisible();

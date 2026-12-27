@@ -69,7 +69,19 @@ test('Preview denial can be dismissed read-only, regular unauthenticated login s
 });
 
 test('teacher period modal excludes tagged QA when hidden and ignores stale month preferences', () => {
- assert.match(app,/state\.role==="teacher"&&!state\.showQaAccounting\?all\.filter\(s=>s\.is_qa!==true\):all/);
+ const fn=app.match(/function periodStudents\(\)\{[\s\S]*?\n\}/)[0];
+ const rows=[{id:'real'},{id:'qa',is_qa:true}];
+ const ctx={visibleStudents:()=>rows,state:{role:'teacher',showQaAccounting:false},directReceiptKey:null};
+ const current=()=>vm.runInNewContext(fn+'\nperiodStudents();',ctx).map(x=>x.id);
+ assert.deepEqual(current(),['real']);
+ ctx.state.showQaAccounting=true;
+ assert.deepEqual(current(),['real','qa']);
+ ctx.directReceiptKey='receipt';
+ assert.deepEqual(current(),['real']);
+ ctx.state.role='parent';ctx.directReceiptKey=null;
+ assert.deepEqual(current(),['real']);
+ ctx.state.role='student';
+ assert.equal(current().length,0);
  assert.match(app,/validSavedDates=last\.start\?\.slice\(0,7\)===currentMonth/);
  assert.match(app,/validSavedDates\?last\.start/);
  assert.match(app,/validSavedDates\?last\.end/);

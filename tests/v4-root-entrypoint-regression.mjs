@@ -18,6 +18,13 @@ function redirect(from){
  return redirected;
 }
 
+test('Alternate root entry resolves daily routes and homework assets from v2',()=>{
+ for(const name of ['daily.js','daily.css','homework.js','homework.css']){
+  assert.equal(vercel.rewrites.find(r=>r.source==='/'+name)?.destination,'/v2/'+name);
+  assert.ok(readFileSync(new URL('../v2/'+name,import.meta.url)).length>0);
+ }
+});
+
 test('Vercel fallback always opens maintained V4/V3 app',()=>{
  assert.equal(redirect('https://preview.example.vercel.app/'),'https://preview.example.vercel.app/v2/index.html');
  assert.equal(redirect('https://tutor.rapid4grad.com/'),'https://tutor.rapid4grad.com/v2/index.html');

@@ -6,6 +6,8 @@ const taipei=t=>new Date(t+480*min).toISOString();
 const when=(row,field)=>/^([01]\d|2[0-3]):[0-5]\d/.test(row[field]||'')
  ?Date.parse(row.lesson_date+'T'+row[field].slice(0,5)+':00+08:00'):NaN;
 const shortDate=iso=>iso.slice(5,10).replace('-','/');
+const starts=row=>when(row,'start_time');
+const ends=row=>when(row,'end_time');
 const money=n=>'NT$ '+n.toLocaleString('zh-TW',{maximumFractionDigits:2});
 const decimal=n=>Math.round(n*100)/100;
 const modes=['到府','約定場所','老師教室','遠距自理'];
@@ -31,17 +33,57 @@ export function dailyDesk(lessons,now=Date.now()){
   .sort((a,b)=>when(a,'start_time')-when(b,'start_time'));
  const future=[],late=[];
  for(const row of sorted)((when(row,'end_time')||when(row,'start_time'))>now?future:late).push(row);
- late.reverse();
+ late.sort((a,b)=>(ends(b)||starts(b))-(ends(a)||starts(a)));
  const done=lessons.filter(l=>l.type==='lesson').sort((a,b)=>
   (b.lesson_date+b.start_time).localeCompare(a.lesson_date+a.start_time));
  return {future,late,done};
+}
+// People often update the class they just left while checking how soon
+// they need to leave for the next one. Keep both on screen during this hour.
+export function deskPlan(lessons,now=Date.now()){
+ const {future,late,done}=dailyDesk(lessons,now);
+ const today=taipei(now).slice(0,10);
+ const current=future.find(l=>starts(l)<=now);
+ const next=future.find(l=>starts(l)>now);
+ const recent=late.find(l=>ends(l)>=now-60*min);
+ const focus=current||recent||next||late[0]||done[0];
+ const stage=current?'live':recent?'recent':next?'upcoming':late.length?'late':done.length?'done':'empty';
+ const count=[...future,...late,...done].filter(l=>l.lesson_date===today).length;
+ const day=Number(today.slice(-2));
+ const closing=new Date(Date.UTC(Number(today.slice(0,4)),Number(today.slice(5,7)),0)).getUTCDate()-day<3;
+ return {future,late,done,today,count,closing,focus,stage,next};
+}
+// Compare the teacher's own travel estimate to the gap between lessons.
+// No addresses, routing service or guessed travel times are involved.
+export function transferNotice(lessons,target,route){
+ if(!target||target.type!=='planned')return '';
+ const start=starts(target);
+ let end=-Infinity;
+ for(const row of lessons){
+  if(row===target||row.id&&row.id===target.id||!['planned','lesson'].includes(row.type))continue;
+  const from=row.type==='lesson'?when(row,'actual_start_time')||starts(row):starts(row);
+  const to=row.type==='lesson'?when(row,'actual_end_time')||ends(row):ends(row);
+  if(from<=start&&to>from)end=Math.max(end,to);
+ }
+ if(!Number.isFinite(end))return '';
+ const gap=Math.floor((start-end)/min);
+ if(gap<0)return '上課時段重疊，請先核對課表。';
+ if(!route)return gap<30?'兩堂相隔 '+gap+' 分鐘，請確認移動時間。':'';
+ const need=route.travel+route.early;
+ if(gap>=need)return '';
+ return '兩堂相隔 '+gap+' 分鐘，移動與提早抵達需 '+need+' 分鐘，還差 '+(need-gap)+' 分鐘。';
+}
+function teachingHours(row){
+ // Actual clock time may differ from billable time after a correction.
+ if(!row.actual_start_time&&!row.actual_end_time)return Number(row.actual_hours??row.hours);
+ return (when(row,'actual_end_time')-when(row,'actual_start_time'))/(60*min);
 }
 export function monthFigures(lessons,month,readRoute){
  const report={month,count:0,missing:0,invalid:0,tuition:0,fees:0,cost:0,hours:0,commute:0,net:0,rate:null};
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('請選擇月份');
  for(const row of lessons){
   if(row.type!=='lesson'||row.source==='team'||row.is_qa||row.lesson_date?.slice(0,7)!==month)continue;
-  const hours=Number(row.actual_hours??row.hours),gross=Number(row.total_amount),fee=Number(row.visit_fee??0);
+  const hours=teachingHours(row),gross=Number(row.total_amount),fee=Number(row.visit_fee??0);
   if(![hours,gross,fee].every(Number.isFinite)||hours<=0||gross<fee||fee<0||row.total_amount==null){
    report.invalid++;continue;
   }
@@ -83,6 +125,7 @@ export function renderLessonDesk(ctx){
  const people=new Map(ctx.students.filter(s=>s.teacher_id===uid&&personal(s)).map(s=>[s.id,s]));
  if(!people.size)return;
  const lessons=ctx.lessons.filter(l=>people.has(l.student_id)&&l.owner_id===uid&&personal(l)&&l.source!=='team');
+ const active=lessons.filter(l=>!people.get(l.student_id).is_archived);
  const official=l=>!l.is_qa&&!people.get(l.student_id)?.is_qa&&ctx.official?.(l)===true;
  const title=l=>[people.get(l.student_id)?.name||'學生',l.subject||'課程'].join(' · ');
  const date=l=>shortDate(l.lesson_date)+'　'+String(l.start_time||'').slice(0,5)+'–'+String(l.end_time||'').slice(0,5);
@@ -97,7 +140,12 @@ export function renderLessonDesk(ctx){
  root.hidden=false;
  function button(parent,label,fn,primary=false){
   const b=el(parent,'button',label,primary?'ld-button ld-main':'ld-button');
-  b.type='button';b.onclick=()=>{if(ok())fn()};return b;
+  let busy=false;
+  b.type='button';b.onclick=async()=>{
+   if(!ok()||busy)return;
+   busy=true;
+   try{await fn()}finally{busy=false}
+  };return b;
  }
  function modal(heading,copy){
   close();
@@ -128,14 +176,24 @@ export function renderLessonDesk(ctx){
    ['lesson','planned'].includes(r.type)&&!read(r));
   same.append('也套用到同一學生 '+l.lesson_date.slice(0,7)+' 其他未設定課程（'+related.length+' 堂）');
   same.hidden=!related.length;
-  const note=el(form,'p','僅存此瀏覽器。請勿填門牌。供行前提醒及時薪估算，不會更動上課約定或向家庭收費。');
+  const preview=el(form,'div','','ld-preview');
+  preview.setAttribute('role','status');
+  const note=el(form,'p','僅存此瀏覽器。請勿填門牌。以你設定的移動時間估算，沒有即時路況。此處不會更動上課約定或向家庭收費。');
   note.setAttribute('role','status');
-  const update=()=>{for(const x of [zone,travel,early,cost])x.disabled=mode.value==='遠距自理'};
-  mode.onchange=update;update();
+  const values=()=>routeOf({mode:mode.value,zone:zone.value,travel:travel.valueAsNumber,early:early.valueAsNumber,cost:cost.valueAsNumber});
+  const update=()=>{
+   for(const x of [zone,travel,early,cost])x.disabled=mode.value==='遠距自理';
+   const route=values();
+   const warning=route&&transferNotice(active,l,route);
+   const details=route?[departure(l,route),warning].filter(Boolean).join('。'):'';
+   preview.hidden=!details;preview.textContent=details;
+   preview.className=warning?'ld-preview ld-alert':'ld-preview';
+  };
+  form.oninput=update;mode.onchange=update;update();
   el(form,'button','儲存行前設定','ld-button ld-main').type='submit';
   form.onsubmit=e=>{
    e.preventDefault();if(!ok())return;
-   const route=routeOf({mode:mode.value,zone:zone.value,travel:travel.valueAsNumber,early:early.valueAsNumber,cost:cost.valueAsNumber});
+   const route=values();
    if(!route){note.textContent='請確認行政區名稱與交通數字。行政區請以區、鄉、鎮或市結尾，或留白。';return}
    try{
     for(const row of batch.checked?[l,...related.filter(r=>!read(r))]:[l])localStorage.setItem(preference(row),JSON.stringify(route));
@@ -146,18 +204,22 @@ export function renderLessonDesk(ctx){
  function center(l){
   const done=l.type==='lesson',person=people.get(l.student_id);
   const panel=modal(title(l),date(l)+(done?' · 已完成':' · 預定課程'));
+  const route=read(l);
+  const leaving=departure(l,route),warning=transferNotice(active,l,route);
+  if(leaving)el(panel,'p',leaving,'ld-preview');
+  if(warning)el(panel,'p',warning,'ld-alert');
   const last=lessons.filter(row=>row.student_id===l.student_id&&row.subject===l.subject&&row.type==='lesson'&&
    (row.lesson_date+row.start_time)<(l.lesson_date+l.start_time)&&row.lesson_content)
    .sort((a,b)=>(b.lesson_date+b.start_time).localeCompare(a.lesson_date+a.start_time))[0];
   if(last)el(panel,'p','上次進度　'+last.lesson_content,'ld-note');
   const group=text=>{el(panel,'h3',text);return el(panel,'div','','ld-buttons')};
-  const jump=(parent,label,fn,primary)=>button(parent,label,()=>{close();fn()},primary);
+  const jump=(parent,label,fn,primary)=>button(parent,label,()=>{close();return fn()},primary);
   const before=group('行前準備');
   button(before,'行前與交通',()=>routeForm(l,()=>center(l)));
   if(!done&&!l.virtual_occurrence)jump(before,'核對上課約定',()=>ctx.visitDesk(false,l.id));
   if(l.virtual_occurrence)el(panel,'p','固定課程的地點與交通費請先與家庭另行約定。');
   const during=group('課堂工具');
-  if(!done)jump(during,'開啟簽到',()=>ctx.openClassroom(null,l.id));
+  if(!done&&ends(l)>Date.now())jump(during,'開啟簽到',()=>ctx.openClassroom(null,l.id));
   jump(during,'查看教材',()=>ctx.openMaterials(l.student_id));
   const after=group('課後與續課');
   jump(after,done?'查看或補寫紀錄':'完成上課與回饋',()=>ctx.openLessonPopup(l.id),true);
@@ -169,73 +231,125 @@ export function renderLessonDesk(ctx){
   if(!done)el(panel,'p','完成上課後即可核對收款。每個步驟都需另行確認。');
  }
  function report(month=taipei(Date.now()).slice(0,7)){
-  const panel=modal('有效時薪月報','依已載入的個人已完成課程試算，排除測試資料。採課程金額，不等於實收或稅後所得。');
+  const panel=modal('有效時薪月報','依個人已完成課程試算，排除測試資料。這裡採應收課費，核對實收款請到收款頁。');
   const select=el(el(panel,'label','統計月份'),'select');
   const rows=lessons.filter(l=>l.type==='lesson'&&official(l));
   const months=[...new Set([month,...rows.map(l=>l.lesson_date.slice(0,7))])].sort().reverse();
   months.forEach(v=>select.add(new Option(v,v)));select.value=month;
   select.onchange=()=>{if(ok())report(select.value)};
   const r=monthFigures(rows,month,read);
+  const preview=el(panel,'div','','ld-preview');
+  el(preview,'span','扣除交通支出後的有效時薪');
+  el(preview,'strong',r.rate===null?'暫無估算':money(r.rate)+' ／ 小時');
   const field=(label,value)=>{const item=el(panel,'div','','ld-stat');el(item,'span',label);el(item,'b',value)};
   field('授課 '+r.count+' 堂',r.hours+' 小時');
   field('課費 ＋ 納入交通費',money(r.tuition)+' ＋ '+money(r.fees));
   field('來回移動與提早抵達',r.commute+' 分');
   field('交通支出',money(r.cost));
-  field('每小時有效收入',r.rate===null?'—':money(r.rate));
-  el(panel,'p','（課費 ＋ 已納入交通費 − 交通支出）÷（授課時間 ＋ 來回移動與提早抵達時間）。');
+  if(r.rate!==null)field('扣除交通支出後',money(r.net));
+  el(panel,'p','將課費及交通費扣除支出，再除以授課、往返和提早抵達時間。依實際上下課時間計算，舊紀錄缺少起訖時採計費時數。');
   if(!r.count&&!r.invalid)el(panel,'p','本月尚無已完成的正式課程。');
   if(r.invalid)el(panel,'p',r.invalid+' 堂課缺少有效時數或金額，請先核對課程紀錄。');
   if(r.missing)el(panel,'p','尚有 '+r.missing+' 堂未設定交通。補齊後才顯示時薪與開放匯出。');
-  if(r.rate!==null)button(panel,'匯出月報 CSV（無姓名）',()=>{
+  const actions=el(panel,'div','','ld-buttons');
+  if(ctx.openBilling)button(actions,'核對當月收款',()=>{close();ctx.openBilling(month)});
+  if(r.rate!==null)button(actions,'匯出月報 CSV（無姓名）',()=>{
    const url=URL.createObjectURL(new Blob([numericCSV(r)],{type:'text/csv;charset=utf-8'}));
    const a=el(panel,'a');a.download='teaching-'+month+'.csv';a.href=url;a.click();a.remove();
    setTimeout(()=>URL.revokeObjectURL(url),1000);
   },true);
-  for(const l of rows.filter(l=>l.lesson_date.slice(0,7)===month)){
+  for(const l of rows.filter(l=>l.lesson_date.slice(0,7)===month).sort((a,b)=>starts(a)-starts(b))){
    const line=el(panel,'div','','ld-stat');el(line,'span',date(l)+' '+title(l));
    button(line,read(l)?'修改交通':'補交通',()=>routeForm(l,()=>report(month)));
   }
  }
  function paint(checkOnly=false){
   if(!ok())return;
-  const {future,late,done}=dailyDesk(lessons.filter(l=>!people.get(l.student_id).is_archived));
-  const focus=future[0]||late[0]||done[0];
-  const route=focus&&read(focus),leaving=focus&&departure(focus,route);
-  const stamp=JSON.stringify([focus?.id,route,leaving,late.length,focus&&when(focus,'start_time')<=Date.now()]);
+  const now=Date.now();
+  const {future,late,done,today,count,closing,focus,stage,next}=deskPlan(active,now);
+  const month=today.slice(0,7);
+  const route=focus&&read(focus),leaving=focus&&departure(focus,route,now);
+  const upcoming=stage==='upcoming'
+   ?(future[1]?.lesson_date===today?future[1]:null)
+   :next;
+  const nextRoute=upcoming&&read(upcoming);
+  const nextLeave=upcoming&&departure(upcoming,nextRoute,now);
+  const ready=stage==='live'||(stage==='upcoming'&&starts(focus)-now<=15*min);
+  const stamp=JSON.stringify([today,stage,focus?.id,route,leaving,ready,upcoming?.id,nextRoute,nextLeave,late.length]);
   if(checkOnly&&stamp===lastStamp)return;
   lastStamp=stamp;
+  const previous=document.activeElement;
+  const focused=previous&&root.contains(previous)?previous.textContent:null;
   root.replaceChildren();
   const lead=el(root,'div','','ld-lead');
   const live=el(lead,'span','','ld-eyebrow');live.setAttribute('aria-live','polite');
   if(focus){
-   live.textContent=focus===done[0]?'最近完成':focus===late[0]?'待補登':when(focus,'start_time')<=Date.now()?'上課時段':'下一堂課';
-   el(lead,'h2',date(focus));
+   const finish=stage==='recent'||stage==='late';
+   const label={done:'最近完成',late:'待補登',recent:'剛下課 · 待補登',live:'上課中',upcoming:ready?'即將上課':'下一堂課'}[stage];
+   live.textContent=label+'　／　今天共 '+count+' 堂';
+   const time=String(focus.start_time||'').slice(0,5)+'–'+String(focus.end_time||'').slice(0,5);
+   el(lead,'h2',focus.lesson_date===today?time:date(focus));
    el(lead,'strong',title(focus));
-   const alert=el(lead,'p',route?[route.mode,route.zone,leaving].filter(Boolean).join(' · '):
-    (focus===future[0]?'設定交通時間，這裡會顯示建議出發時間。':'補上交通時間與支出，就能估算有效時薪。'));
-   alert.setAttribute('role','status');
+   const hint=finish?'核對實際上下課時間，記下這堂課的學習重點。':
+    stage==='done'?'課程已完成，可補寫回饋或安排下次上課。':
+    route?[route.mode,route.zone,leaving].filter(Boolean).join(' · '):
+    ready?'查看簽到狀態或從課程中心開啟教材。':'設定單程交通與提早抵達時間，查看建議出發時間。';
+   el(lead,'p',hint).setAttribute('role','status');
+   const warning=!finish&&transferNotice(active,focus,route);
+   if(warning)el(lead,'p',warning,'ld-alert');
    const actions=el(lead,'div','','ld-buttons');
-   button(actions,'進入課程中心',()=>center(focus),true);
-   button(actions,focus===future[0]?'行前設定':'交通紀錄',()=>routeForm(focus));
+   if(finish)button(actions,'完成上課與回饋',()=>ctx.openLessonPopup(focus.id),true);
+   if(ready)button(actions,'開啟簽到',()=>ctx.openClassroom(null,focus.id),true);
+   button(actions,'進入課程中心',()=>center(focus),!ready&&!finish);
+   if(!ready&&!finish)button(actions,stage==='done'?'交通紀錄':'行前設定',()=>routeForm(focus));
   }else{
    live.textContent='個人教室';el(lead,'h2','準備第一堂課');
    el(lead,'p','從排課開始。還在接洽的學生，可以先記錄試教進度。');
-   button(lead,'安排一堂試教',()=>ctx.visitDesk(true),true);
+   const actions=el(lead,'div','','ld-buttons');
+   if(ctx.schedule)button(actions,'安排第一堂課',ctx.schedule,true);
+   button(actions,'安排一堂試教',()=>ctx.visitDesk(true),!ctx.schedule);
   }
-  const side=el(root,'div','','ld-side');el(side,'h3','教學與經營');
+  const side=el(root,'div','','ld-side');
+  if(upcoming){
+   el(side,'h3',(stage==='upcoming'?'接著上課':'下一堂')+'　'+date(upcoming));
+   const note=transferNotice(active,upcoming,nextRoute);
+   el(side,'p',title(upcoming)+(nextLeave?' · '+nextLeave:''));
+   if(note)el(side,'p',note,'ld-alert');
+  }else el(side,'h3',closing?'月底對帳與行程':'行程與收款');
   const actions=el(side,'div','','ld-buttons');
-  if(done.length&&done[0]!==focus)button(actions,'最近一堂',()=>center(done[0]));
-  if(late.length&&late[0]!==focus)button(actions,'補登課程（'+late.length+'）',()=>center(late[0]));
-  if(focus)button(actions,'試教與轉正',()=>ctx.visitDesk(true));
-  button(actions,'有效時薪月報',()=>report());
-  button(actions,'行程試算',()=>ctx.travelPlanner());
-  if(future.length>1)button(actions,'其他預排課',()=>{
-   const p=modal('其他預排課','選一堂課查看進度、教材與出發時間。');
-   for(const l of future.slice(1)){
-    const line=el(p,'div','','ld-stat');el(line,'span',date(l)+' '+title(l));button(line,'開啟',()=>center(l));
+  if(upcoming)button(actions,stage==='upcoming'?'查看接續課程':'查看下一堂',()=>center(upcoming));
+  const overdue=late.filter(l=>l!==focus);
+  if(overdue.length)button(actions,'待補登 '+overdue.length+' 堂',()=>{
+   const p=modal('待補登課程','請先核對是否如期上課。未上課的時段可另行改期或請假。');
+   for(const l of overdue){
+    const line=el(p,'div','','ld-stat');el(line,'span',date(l)+' '+title(l));
+    button(line,'補登',()=>{close();ctx.openLessonPopup(l.id)});
    }
   });
+  if(ctx.openBilling)button(actions,closing?'月底對帳':'查看收款',()=>ctx.openBilling(month));
+  button(actions,'有效時薪月報',()=>report());
+  const tools=el(side,'details','','ld-tools');
+  el(tools,'summary','更多行程工具');
+  const extra=el(tools,'div','','ld-buttons');
+  if(done.length&&done[0]!==focus)button(extra,'最近一堂',()=>center(done[0]));
+  button(extra,'行程試算',()=>ctx.travelPlanner());
+  if(ctx.training)button(extra,'招生與試教',ctx.training);
+  if(future.length)button(extra,'預排課程',()=>{
+   const p=modal('預排課程','檢查個人課表，選一堂課查看進度、教材與建議出發時間。');
+   for(const l of future){
+    const line=el(p,'div','','ld-stat');
+    const description=el(line,'div',date(l)+' '+title(l));
+    const route=read(l),warning=transferNotice(active,l,route);
+    if(warning)el(description,'p',warning,'ld-alert');
+    button(line,'開啟',()=>center(l));
+   }
+  });
+  if(focused){
+   const target=[...root.querySelectorAll('button,summary')].find(b=>b.textContent===focused);
+   if(target?.closest('details'))tools.open=true;
+   target?.focus({preventScroll:true});
+  }
  }
  paint();
- timer=setInterval(()=>{if(!alive)return;if(!ok()){dispose?.();return}if(!document.hidden&&!root.contains(document.activeElement))paint(true)},30000);
+ timer=setInterval(()=>{if(!alive)return;if(!ok()){dispose?.();return}if(!document.hidden)paint(true)},30000);
 }
