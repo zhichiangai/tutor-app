@@ -5514,6 +5514,128 @@ function checkVisits(){
  }
  void poll();
 }
+// The invitation is a local message draft, separate from private trial records.
+// Only controlled choices and parsed times may enter the shared text.
+const trialSubjects=['國文','英文','數學','理化','物理','化學','生物','地球科學','自然','社會','歷史','地理','公民','程式設計','日文','韓文','華語','音樂','美術','運動','全科','作業輔導','其他科目'];
+const trialMinutes=[30,45,60,75,90,120,150,180];
+const trialAreas={
+ '臺北市':'中正區 大同區 中山區 松山區 大安區 萬華區 信義區 士林區 北投區 內湖區 南港區 文山區',
+ '新北市':'板橋區 三重區 中和區 永和區 新莊區 新店區 土城區 蘆洲區 樹林區 汐止區 三峽區 淡水區 瑞芳區 五股區 泰山區 林口區 深坑區 石碇區 坪林區 三芝區 石門區 八里區 平溪區 雙溪區 貢寮區 金山區 萬里區 烏來區 鶯歌區',
+ '基隆市':'仁愛區 信義區 中正區 中山區 安樂區 暖暖區 七堵區',
+ '桃園市':'桃園區 中壢區 平鎮區 八德區 楊梅區 蘆竹區 大溪區 龍潭區 龜山區 大園區 觀音區 新屋區 復興區',
+ '新竹市':'東區 北區 香山區',
+ '新竹縣':'竹北市 竹東鎮 新埔鎮 關西鎮 湖口鄉 新豐鄉 芎林鄉 橫山鄉 北埔鄉 寶山鄉 峨眉鄉 尖石鄉 五峰鄉',
+ '苗栗縣':'苗栗市 頭份市 竹南鎮 後龍鎮 通霄鎮 苑裡鎮 卓蘭鎮 大湖鄉 公館鄉 銅鑼鄉 南庄鄉 頭屋鄉 三義鄉 西湖鄉 造橋鄉 三灣鄉 獅潭鄉 泰安鄉',
+ '臺中市':'中區 東區 南區 西區 北區 西屯區 南屯區 北屯區 豐原區 大里區 太平區 清水區 沙鹿區 大甲區 東勢區 梧棲區 烏日區 神岡區 大肚區 大雅區 后里區 霧峰區 潭子區 龍井區 外埔區 和平區 石岡區 大安區 新社區',
+ '彰化縣':'彰化市 員林市 和美鎮 鹿港鎮 溪湖鎮 二林鎮 田中鎮 北斗鎮 花壇鄉 芬園鄉 大村鄉 永靖鄉 伸港鄉 線西鄉 福興鄉 秀水鄉 埔心鄉 埔鹽鄉 大城鄉 芳苑鄉 竹塘鄉 社頭鄉 二水鄉 田尾鄉 埤頭鄉 溪州鄉',
+ '南投縣':'南投市 埔里鎮 草屯鎮 竹山鎮 集集鎮 名間鄉 鹿谷鄉 中寮鄉 魚池鄉 國姓鄉 水里鄉 信義鄉 仁愛鄉',
+ '雲林縣':'斗六市 斗南鎮 虎尾鎮 西螺鎮 土庫鎮 北港鎮 古坑鄉 大埤鄉 莿桐鄉 林內鄉 二崙鄉 崙背鄉 麥寮鄉 東勢鄉 褒忠鄉 臺西鄉 元長鄉 四湖鄉 口湖鄉 水林鄉',
+ '嘉義市':'東區 西區',
+ '嘉義縣':'太保市 朴子市 布袋鎮 大林鎮 民雄鄉 溪口鄉 新港鄉 六腳鄉 東石鄉 義竹鄉 鹿草鄉 水上鄉 中埔鄉 竹崎鄉 梅山鄉 番路鄉 大埔鄉 阿里山鄉',
+ '臺南市':'中西區 東區 南區 北區 安平區 安南區 永康區 歸仁區 新化區 左鎮區 玉井區 楠西區 南化區 仁德區 關廟區 龍崎區 官田區 麻豆區 佳里區 西港區 七股區 將軍區 學甲區 北門區 新營區 後壁區 白河區 東山區 六甲區 下營區 柳營區 鹽水區 善化區 大內區 山上區 新市區 安定區',
+ '高雄市':'鹽埕區 鼓山區 左營區 楠梓區 三民區 新興區 前金區 苓雅區 前鎮區 旗津區 小港區 鳳山區 林園區 大寮區 大樹區 大社區 仁武區 鳥松區 岡山區 橋頭區 燕巢區 田寮區 阿蓮區 路竹區 湖內區 茄萣區 永安區 彌陀區 梓官區 旗山區 美濃區 六龜區 甲仙區 杉林區 內門區 茂林區 桃源區 那瑪夏區',
+ '屏東縣':'屏東市 潮州鎮 東港鎮 恆春鎮 萬丹鄉 長治鄉 麟洛鄉 九如鄉 里港鄉 鹽埔鄉 高樹鄉 萬巒鄉 內埔鄉 竹田鄉 新埤鄉 枋寮鄉 新園鄉 崁頂鄉 林邊鄉 南州鄉 佳冬鄉 琉球鄉 車城鄉 滿州鄉 枋山鄉 三地門鄉 霧臺鄉 瑪家鄉 泰武鄉 來義鄉 春日鄉 獅子鄉 牡丹鄉',
+ '宜蘭縣':'宜蘭市 羅東鎮 蘇澳鎮 頭城鎮 礁溪鄉 壯圍鄉 員山鄉 冬山鄉 五結鄉 三星鄉 大同鄉 南澳鄉',
+ '花蓮縣':'花蓮市 鳳林鎮 玉里鎮 新城鄉 吉安鄉 壽豐鄉 光復鄉 豐濱鄉 瑞穗鄉 富里鄉 秀林鄉 萬榮鄉 卓溪鄉',
+ '臺東縣':'臺東市 成功鎮 關山鎮 卑南鄉 鹿野鄉 池上鄉 東河鄉 長濱鄉 太麻里鄉 大武鄉 綠島鄉 海端鄉 延平鄉 金峰鄉 達仁鄉 蘭嶼鄉',
+ '澎湖縣':'馬公市 湖西鄉 白沙鄉 西嶼鄉 望安鄉 七美鄉',
+ '金門縣':'金城鎮 金沙鎮 金湖鎮 金寧鄉 烈嶼鄉 烏坵鄉',
+ '連江縣':'南竿鄉 北竿鄉 莒光鄉 東引鄉'
+};
+function trialInviteText({subject,minutes,city,area,slots},now=Date.now()){
+ if(!trialSubjects.includes(subject)||!trialMinutes.includes(minutes))throw Error('請選擇科目與試教長度。');
+ if(!Object.hasOwn(trialAreas,city)||!trialAreas[city].split(' ').includes(area))throw Error('請選擇試教縣市和行政區。');
+ if(!Array.isArray(slots)||!slots.length||slots.length>3)throw Error('請提供 1 到 3 個可試教的時間。');
+ const starts=[],periods=[];
+ for(const slot of slots){
+  const start=Date.parse(slot+':00+08:00');
+  const local=ms=>new Date(ms+28800000).toISOString();
+  if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(slot)||!Number.isFinite(start)||local(start).slice(0,16)!==slot||start<=now)
+   throw Error('請為時段 '+(starts.length+1)+' 選擇未來的日期與時間。');
+  const finish=local(start+minutes*60000);
+  if(finish.slice(0,10)!==slot.slice(0,10))throw Error('試教請在同一天內結束。');
+  if(starts.some(t=>Math.abs(start-t)<minutes*60000))throw Error('時段重疊了，請調整或移除其中一個。');
+  starts.push(start);
+  const weekday='日一二三四五六'[new Date(start+28800000).getUTCDay()];
+  periods.push(starts.length+'. '+slot.slice(0,10).replaceAll('-','/')+'（週'+weekday+'）'+slot.slice(11)+'–'+finish.slice(11,16));
+ }
+ return ['您好！想和您約一堂'+subject+'試教，方便嗎？',
+  '實體上課 · '+city+area+' · '+minutes+' 分鐘','可選時段（台灣時間）',...periods,
+  '請回覆方便的時段，或告訴我其他合適的時間。等我回覆確認後才算約好，確切地點再私下討論。'].join('\n');
+}
+function trialInviteEditor(parent,node,valid){
+ const box=node(parent,'details');box.className='trial-compose';
+ node(box,'summary','邀約試教 · 複製訊息給對方');
+ node(box,'p','挑 1 到 3 個方便的時間，複製給家長或學生。請先核對課表，這裡不會保留時段。');
+ function dropdown(parent,title,values,placeholder){
+  const field=node(node(parent,'label',title),'select');
+  if(placeholder)field.add(new Option(placeholder,''));
+  for(const value of values)field.add(new Option(value,value));
+  return field;
+ }
+ const grid=node(box,'div');grid.className='trial-grid';
+ const subject=dropdown(grid,'試教科目',trialSubjects,'選擇科目');
+ const minutes=dropdown(grid,'時長（分鐘）',trialMinutes);minutes.value='60';
+ const city=dropdown(grid,'實體試教縣市',Object.keys(trialAreas),'選擇縣市');
+ const area=dropdown(grid,'行政區',[],'先選縣市');area.disabled=true;
+ city.oninput=()=>{
+  area.disabled=!city.value;
+  area.replaceChildren(new Option(city.value?'選擇行政區':'先選縣市',''));
+  if(city.value)for(const option of trialAreas[city.value].split(' '))area.add(new Option(option,option));
+ };
+ const times=node(box,'div'),fields=[];
+ const plus=node(box,'button','＋ 加一個時段');plus.type='button';plus.className='trial-add';
+ const preview=node(node(box,'label','邀約預覽'),'textarea');
+ preview.readOnly=true;preview.rows=7;preview.placeholder='選好地點和時間後，這裡會顯示要傳給對方的訊息。';
+ const hint=node(box,'p');hint.setAttribute('role','status');
+ const copy=node(box,'button','複製試教邀約');copy.type='button';copy.className='trial-copy';
+ node(box,'small','只會複製文字。請自行貼到原本的對話或信件，關閉後不保留這份邀約。');
+ function update(){
+  copy.disabled=true;
+  try{
+   preview.value=trialInviteText({subject:subject.value,minutes:Number(minutes.value),city:city.value,area:area.value,slots:fields.map(f=>f.value)});
+   hint.textContent='請核對以上時間，等雙方確認後再記為「已約試教」。';
+   copy.disabled=false;
+  }catch(error){preview.value='';hint.textContent=error.message}
+ }
+ function addSlot(){
+  if(fields.length>=3)return;
+  const row=node(times,'div');row.className='trial-slot';
+  const input=node(node(row,'label','時段 '+(fields.length+1)+'（台灣時間）'),'input');
+  input.type='datetime-local';
+  fields.push(input);
+  if(fields.length>1){
+   const remove=node(row,'button','移除');remove.type='button';remove.className='trial-remove';
+   remove.setAttribute('aria-label','移除時段 '+fields.length);
+   remove.onclick=()=>{
+    row.remove();fields.splice(fields.indexOf(input),1);
+    fields.forEach((field,i)=>{
+     field.parentNode.firstChild.textContent='時段 '+(i+1)+'（台灣時間）';
+     field.parentNode.nextElementSibling?.setAttribute('aria-label','移除時段 '+(i+1));
+    });
+    plus.hidden=false;update();plus.focus();
+   };
+  }
+  plus.hidden=fields.length===3;update();
+  if(fields.length>1)input.focus();
+ }
+ plus.onclick=addSlot;
+ box.oninput=update;
+ copy.onclick=async()=>{
+  if(!valid())return;
+  update();
+  if(copy.disabled)return;
+  const message=preview.value;
+  try{
+   await navigator.clipboard.writeText(message);
+   if(valid()&&message===preview.value)hint.textContent='已複製，尚未送出。請貼到與對方的對話中。';
+  }catch{
+   if(!valid()||message!==preview.value)return;
+   preview.focus();preview.select();hint.textContent='無法自動複製，請長按或按 Ctrl+C 複製預覽文字。';
+  }
+ };
+ addSlot();
+}
 function visitDesk(trials,focusId=null){
  const d=document.querySelector('#connect-now'),persona=state.role,uid=activeUser?.id;
  const child=state.childFocus,teacher=state.parentTeacherFilter;
@@ -5522,12 +5644,23 @@ function visitDesk(trials,focusId=null){
  d.setAttribute('aria-label',title);
  d.innerHTML='<section class="travel"><button class="connect-close">關閉</button><small>實體家教 ／ '+title+'</small><h2></h2><p></p><div role="status"></div><div class="visit-list"></div></section>';
  d.querySelector('button').onclick=()=>d.close();
- d.querySelector('h2').textContent=trials?'從詢問到第一堂課':'確認地區與交通費';
- d.querySelector('p').textContent=trials?'只有自己可見，最多 100 筆。請使用代號。試教不占名額。轉正式後使用一個學生名額，邀請由你另行發送。':'未來 180 天的單堂預排課。改課後請重新約定。有連結家長時由家長確認。老師可在同意後選擇納入交通費，完成上課才計入應收，不會自動扣款。';
+ d.querySelector('h2').textContent=trials?'試教聯絡簿':'確認地區與交通費';
+ d.querySelector('p').textContent=trials?'先私下約好時間，再記錄進度。只有你看得到這份筆記，儲存不會通知對方或加入課表。':'未來 180 天的單堂預排課。改課後請重新約定。有連結家長時由家長確認。老師可在同意後選擇納入交通費，完成上課才計入應收，不會自動扣款。';
  const list=d.querySelector('.visit-list'),status=d.querySelector('[role=status]');
  const valid=()=>d.open&&d.contains(list)&&persona===state.role&&uid===activeUser?.id&&
   (persona!=='parent'||child===state.childFocus&&teacher===state.parentTeacherFilter);
  const node=(parent,tag,text='')=>{const n=document.createElement(tag);n.textContent=text;parent.append(n);return n};
+ if(trials){
+  const panel=d.querySelector('section');
+  panel.classList.add('trial-desk');
+  const head=node(panel,'div');head.className='trial-head';
+  head.append(d.querySelector('.connect-close'),d.querySelector('small'),d.querySelector('h2'));
+  panel.prepend(head);
+  trialInviteEditor(panel,node,valid);
+  panel.append(status,list);
+  node(panel,'small','最多保留 100 筆私人紀錄。試教不占學生名額，轉正式後使用 1 個名額。');
+  d.onclose=()=>{if(!d.open&&d.contains(panel))panel.remove()};
+ }
  let busy=false;
  async function load(args={}){
   if(!valid()||busy)return;
@@ -5591,14 +5724,24 @@ function visitDesk(trials,focusId=null){
      return control;
     }
     if(trials){
-     const label=r.id?null:field('代號','text','');
-     if(label){label.maxLength=32;label.required=true}
-     const date=field('試教日','date',r.day);
-     const phase=field('進度','',r.stage||'詢問',['詢問','已約試教','試教完成','未合作']);
+     const label=r.id?null:field('學生暱稱（只有你看得到）','text','');
+     if(label){label.maxLength=32;label.required=true;label.placeholder='例如：小安・國二數學';label.autocomplete='off'}
+     const date=field('試教日期','date',r.day);
+     const phase=field('私人進度','',r.stage||'詢問',['詢問','已約試教','試教完成','未合作']);
+     const guide=node(f,'small');guide.className='trial-next';
+     phase.onchange=()=>{
+      guide.textContent=({
+       '詢問':'還沒約好？用上方的邀約訊息，等對方回覆後再確認時間。',
+       '已約試教':'請填入雙方確認的日期。確切時間與地點請在原本的對話中確認。',
+       '試教完成':'決定合作後，請轉為正式學生，再分別邀請學生與家長。',
+       '未合作':'只保留這筆私人紀錄，不會建立學生。'
+      })[phase.value];
+     };
+     phase.onchange();
      if(r.id){
       if(r.stage!=='未合作'){
        const more=node(card,'details');node(more,'summary','轉為正式學生');
-       node(more,'p','請確認姓名、科目與鐘點費。沿用試教代號時，日後可在學生管理修改。');
+       node(more,'p','請核對學生姓名，這個名字會顯示在課程與邀請中。轉正式後再分別邀請學生與家長。');
        const enroll=node(more,'form');
        const name=field('學生姓名','text',r.label,null,enroll),course=field('授課科目','text','',null,enroll),rate=field('正式鐘點費（元）','number','',null,enroll);
        name.required=course.required=rate.required=true;name.maxLength=32;course.maxLength=60;
@@ -5624,7 +5767,11 @@ function visitDesk(trials,focusId=null){
       const remove=node(f,'button','移除紀錄');remove.type='button';
       remove.onclick=()=>{if(confirm('只移除此筆試教紀錄？'))load({item:r.id,stage:'移除'})};
      }
-     f.onsubmit=e=>{e.preventDefault();load({item:r.id||null,label:label?.value.trim()||null,stage:phase.value,trial_day:date.value||null})};
+     f.onsubmit=e=>{
+      e.preventDefault();
+      if(label&&!label.value.trim()){status.textContent='請填寫方便自己辨認的學生暱稱。';label.focus();return}
+      load({item:r.id||null,label:label?.value.trim()||null,stage:phase.value,trial_day:date.value||null});
+     };
     }else{
      const mode=field('方式','',r.mode||'到府',['到府','老師教室','約定場所','遠距自理']);
      const area=field('行政區（勿填門牌）','text',r.area);area.maxLength=16;
@@ -5632,7 +5779,7 @@ function visitDesk(trials,focusId=null){
      mode.onchange=()=>{area.disabled=extra.disabled=mode.value==='遠距自理'};mode.onchange();
      f.onsubmit=e=>{e.preventDefault();if(!r.rev||confirm('送出新提案？對方同意前，原先確認的約定仍有效。'))load({lid:r.id,rev:r.rev,proposal:{mode:mode.value,area:area.disabled?'':area.value.trim(),extra:extra.disabled?0:Number(extra.value)}})};
     }
-    node(f,'button',trials?'儲存進度':'送出約定').className='primary-button';
+    node(f,'button',trials?'儲存私人紀錄':'送出約定').className='primary-button';
    }
   }catch{if(valid())status.textContent='無法同步，請核對內容及名額，關閉後重新開啟以確認最新狀態。'}
   finally{busy=false}
@@ -5687,7 +5834,7 @@ for(const box of document.querySelectorAll('.local-help')){
  ['請假、改期與補課','先確認是單堂還是整組固定課。查看課表異動紀錄，等對方確認後再核對新日期和費用。'],
  ['教材權限與作業','切換到老師授權的 Google 帳號。仍無法開啟時，請老師核對原檔共用權限。作業顯示等待掃描時請稍後重新整理，不必重複繳交。'],
  ['交通費與上課約定','首頁開啟「上課約定」。已連結家長時由家長回覆。改課後請老師重新送出，老師可在上課約定選擇納入或撤銷交通費，完成上課才計入應收。'],
- ['試教和招生','老師可到「招生」的「詢問與試教」登記私人試教。系統沒有開放公開媒合，確認合作後可從試教紀錄轉正式，再寄出邀請。'],
+ ['試教和招生','老師可到「招生」的「詢問與試教」複製合適的試教時段，貼到原本的對話。雙方確認後再記錄試教。私人暱稱不會傳給對方。系統沒有開放公開媒合，確認合作後可從試教紀錄轉正式，再寄出邀請。'],
  ['實體上課與簽到','提前私下確認地點。課前 15 分鐘起可使用老師提供的簽到碼。過期請老師重新產生，已成功則不用重掃。'],
  ['學費與付款紀錄','學費由老師與家庭直接結算。若金額不符，請核對日期、堂數、費率與收款紀錄，不要重複付款。'],
  ['安全、騷擾或帳號異常','請停止聯絡並保留必要紀錄，勿轉帳或傳送密碼。緊急危險請聯絡當地緊急服務。']

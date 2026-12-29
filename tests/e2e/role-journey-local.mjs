@@ -167,7 +167,7 @@ try{
  const directory=visitor.locator('#teacher-pages');
  for(const [mode,text] of [['draft','私人草稿'],['link','可分享'],['draft','私人草稿']]){
   await editor.locator('select').selectOption(mode);
-  await editor.getByText('儲存設定').click();
+  await editor.getByRole('button',{name:'儲存設定',exact:true}).click();
   await expect(editor.locator('form [role=status]')).toContainText(text);
   await visitor.goto(publicUrl);
   if(mode==='draft')await expect(directory).toContainText('尚未公開');
