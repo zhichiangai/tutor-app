@@ -63,7 +63,7 @@ export function compareEvents(items,remote,marker,role,day){
   if(site===google&&site===meta.baseline)continue;
   const conflict=google!==meta.baseline&&site!==google;
   const canMove=conflict&&site===meta.baseline&&role==='teacher'&&item.row.updated_at&&
-   !item.row.schedule_id&&item.row.source!=='team'&&a&&b&&a.slice(0,10)===b.slice(0,10)&&
+   !item.row.schedule_id&&!item.row.trial&&item.row.source!=='team'&&a&&b&&a.slice(0,10)===b.slice(0,10)&&
    Date.parse(b+'Z')-Date.parse(a+'Z')===Date.parse(item.finish+'Z')-Date.parse(item.start+'Z');
   changes.push({kind:conflict?'conflict':'update',item,event,move:canMove?{lid:item.row.id,
    revision:item.row.updated_at,d:a.slice(0,10),a:a.slice(11),b:b.slice(11)}:null,google});

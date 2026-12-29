@@ -253,6 +253,7 @@ export function createTeamStudio({getClient,getUser,notify,refresh,selectWorkspa
    },{once:true});
   };
   actions.append(button('開啟課表',calendar,'studio-btn primary'));
+  actions.append(button('訊息與試教',()=>window.dispatchEvent(new CustomEvent('private-trials')),'studio-btn'));
   if(manager)actions.append(button('帳務與拆帳',billing));
   if(openBrand)actions.append(button(manager?'團隊介紹頁':'我的團隊簡介',brand));
   head.append(actions);

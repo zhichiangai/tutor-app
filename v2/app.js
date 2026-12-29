@@ -439,6 +439,69 @@ async function sharedPageClient(){
   auth:{storageKey:"tutor-v2-public-brand",persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
  });
 }
+async function startPrivateTrials(initial){
+ const uid=activeUser?.id,role=state.role,stamp=authDataGeneration,team=isTeamWorkspace();
+ if(!uid||authPhase!=="ready"){
+  if(initial)sessionStorage.setItem('trial-pending',initial);
+  showModal("account-modal");return;
+ }
+ if(initial&&/^[ts]:/.test(initial)&&role==="teacher"){
+  toast("請切換至家長或學生身分，再從名片詢問。");return;
+ }
+ const valid=()=>uid===activeUser?.id&&authPhase==="ready"&&role===state.role&&stamp===authDataGeneration&&team===isTeamWorkspace();
+ try{
+  const {openTrials}=await import("./private-trials.js");
+  if(valid())await openTrials({client,role,team,valid,initial,refresh:async converted=>{
+   if(converted&&valid()){
+    try{await refreshLive();if(valid())render()}catch{if(valid())toast("已建檔，請重新整理學生名單。")}
+   }else if(valid())courseStrip();
+  }});
+ }catch{if(valid())toast("暫時無法開啟試教，請稍後再試。")}
+}
+async function captureTrialLink(){
+ const match=location.hash.match(/^#trial-([a-f0-9]{32})$/i);
+ if(!match)return;
+ history.replaceState(null,"",location.pathname+location.search);
+ try{
+  const {previewTrial}=await import("./private-trials.js");
+  await previewTrial(await sharedPageClient(),match[1],()=>!!activeUser&&authPhase==="ready",code=>startPrivateTrials(code));
+ }catch{toast("請稍後重新開啟邀請連結。")}
+}
+function resumePrivateTrial(){
+ let key;
+ try{
+  key=sessionStorage.getItem('trial-pending');
+  if(!key)return;
+  sessionStorage.removeItem('trial-pending');
+ }catch{return}
+ if(/^(?:[a-f0-9]{32}|[ts]:[a-z][a-z0-9-]{2,39})$/i.test(key))queueMicrotask(()=>startPrivateTrials(key));
+}
+async function trialSummary(role,team){
+ const {trialApi}=await import("./private-trials.js");
+ if(!team)return trialApi(client,role,"list");
+ const teams=await trialApi(client,role,"teams");
+ const result=await Promise.all(teams.map(({id})=>trialApi(client,role,"list",{workspace:id})));
+ return {rooms:result.flatMap(d=>d.rooms)};
+}
+function trialShortcut(slot,action,team){
+ if(state.mode!=="live")return;
+ const link=action("訊息與試教",()=>startPrivateTrials());
+ link.className="pt-shortcut";slot.append(link);
+ const inbox=document.getElementById("ops-trials"),icon=document.getElementById("ops-inbox");
+ if(inbox)inbox.textContent="訊息與試教";
+ if(icon)icon.removeAttribute("data-trial-alert");
+ trialSummary(state.role,team).then(data=>{
+  if(!link.isConnected)return;
+  const count=data.rooms.reduce((sum,r)=>sum+r.unread,0);
+  const reminder=data.rooms.filter(r=>r.reminder).sort((a,b)=>a.booked.localeCompare(b.booked))[0];
+  const t=[...data.rooms,...(data.following||[])].map(r=>r.booked||r.when).filter(x=>Date.parse(x)>Date.now()).sort()[0];
+  if(count)link.textContent+=" · "+count+" 則未讀";
+  if(reminder)link.textContent+=" · "+reminder.reminder;
+  if(t)link.textContent+=" · "+new Date(t).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+  if(inbox)inbox.textContent=link.textContent;
+  if(icon&&(count||reminder))icon.setAttribute("data-trial-alert","true");
+ }).catch(()=>{});
+}
 async function launchPages(edit=false,handle=null){
  const uid=activeUser?.id;
  try{
@@ -626,9 +689,10 @@ function journeyActions(){
      });
     }catch{if(valid())toast("暫時無法讀取申請")}
    });
+   add("訊息與試教",()=>startPrivateTrials());
    const zone=$("#admission-options");
    zone.replaceChildren();
-   const descriptions=["編輯個人介紹、授課地區，預覽並分享連結","記錄詢問、安排試教，確認合作後轉為正式學生","讓已連結的學生選擇合適時段","確認認識的學生提出的連結要求"];
+   const descriptions=["編輯個人介紹、授課地區，預覽並分享連結","記錄詢問、安排試教，確認合作後轉為正式學生","讓已連結的學生選擇合適時段","確認認識的學生提出的連結要求","用私人訊息約第一次上課，雙方同意再交換 LINE"];
    [...bar.children].forEach((b,i)=>{
     const text=document.createElement("span");text.textContent=b.textContent;
     const desc=document.createElement("small");desc.textContent=descriptions[i];
@@ -671,6 +735,7 @@ function journeyActions(){
    if(!linked)add("找老師",()=>setView("student-teachers"));
   }
   if(state.view==="student-teachers"){
+   choice("訊息與試教","輸入老師 ID、回覆邀約或請家長確認",()=>startPrivateTrials());
    choice("連結認識的老師","複製邀請訊息，私下傳給老師",openConnection);
    choice("查看課程邀請",invitations?"有 "+invitations+" 份邀請待確認":"在「我的課」核對老師與課程",()=>focus("student-learning","my-course-invites"));
    choice("團隊邀請","加入已邀請你的教學團隊",()=>focus("settings","v5-student-auth-card"));
@@ -692,6 +757,7 @@ function journeyActions(){
    if(pending)add("課程邀請（"+pending+"）",()=>focus("students","guardian-invite-card"));
   }
   if(state.view==="find-teacher"){
+   choice("訊息與試教","輸入老師 ID，確認試教時間與費用",()=>startPrivateTrials());
    choice("連結認識的老師","用老師信箱連結孩子的課程",()=>focus("find-teacher","v4-connection-card"));
    choice("使用邀請碼或連結","貼上邀請或掃描條碼",()=>focus("find-teacher","v4-manual-link"));
    choice("查看課程邀請",pending?"有 "+pending+" 份邀請待確認":"到「孩子」核對老師傳來的邀請",()=>focus("students","guardian-invite-card"));
@@ -951,6 +1017,7 @@ function courseStrip(){
    if(next){state.selected=next.lesson_date;state.month=parseDate(next.lesson_date);state.calendarRoleFilter="all"}
    if(team)setTeamSection("learning");else setView(state.role==="student"?"student-calendar":"calendar");
   }));
+  if(typeof trialShortcut==="function")trialShortcut(slot,action,team);
   if(manager)slot.append(action("查看團隊帳務 →",()=>setTeamSection("billing")));
   if(!team&&state.role==="student"&&state.studentPortal?.students?.length)
    slot.append(action("課堂與簽到",()=>openClassroom(null,next?.source==="team"?null:next?.id)));
@@ -989,6 +1056,7 @@ function courseStrip(){
   const panel=document.createElement("details"),toggle=element("summary","查看週課表與單日行程");
   panel.className="daily-week";panel.append(toggle,head,body);slot.append(panel);
  }else slot.append(head,body);
+ if(typeof trialShortcut==="function")trialShortcut(slot,action,team);
  draw();
  if(V4_CONFIG?.calendarClientId&&activeUser&&state.mode==="live"){
   slot.append(action("同步 Google 行事曆",async()=>{
@@ -996,9 +1064,15 @@ function courseStrip(){
    const valid=()=>uid===activeUser?.id&&state.role===role&&stamp===authDataGeneration&&authPhase==="ready";
    try{
     const {openCalendar}=await import("./calendar-sync.js");
+    const {calendarTrials}=await import("./private-trials.js");
+    let extra=[],complete=false;
+    try{
+     const sets=await Promise.all([trialSummary(role,false),...(role==="teacher"?[trialSummary(role,true)]:[])]);
+     extra=sets.flatMap(calendarTrials);complete=sets.every(d=>d.rooms.length<100);
+    }catch{/* Keep existing events if trial data is unavailable. */}
     if(valid())await openCalendar({uid,role,valid,clientId:V4_CONFIG.calendarClientId,
-     reviewMissing:()=>role==="parent"?(!state.childFocus&&state.parentTeacherFilter==="all"):role!=="student"||(!studyLoading&&!studyError),
-     lessons:()=>calendarLessons(role).filter(l=>role!=="parent"||!state.childFocus||l.student_id===state.childFocus),
+     reviewMissing:()=>complete&&(role==="parent"?(!state.childFocus&&state.parentTeacherFilter==="all"):role!=="student"||(!studyLoading&&!studyError)),
+     lessons:()=>[...extra,...calendarLessons(role).filter(l=>role!=="parent"||!state.childFocus||l.student_id===state.childFocus)],
      move:async args=>{
       assertResult(await client.rpc("move_calendar_lesson",args));
       if(valid()){await refreshLive();if(valid())render()}
@@ -1744,6 +1818,7 @@ function syncInbox(user){
  const button=$("#ops-inbox"),dialog=$("#ops-dialog");
  if(typeof HTMLDialogElement==="undefined"||!button||!dialog||typeof dialog.showModal!=="function")return;
  button.hidden=!user;
+ if(!user)button.removeAttribute?.("data-trial-alert");
  const feedbackStart=$("#feedback-start");
  if(feedbackStart)feedbackStart.hidden=!user;
  if(inboxSession===user?.id)return;
@@ -1962,6 +2037,7 @@ function syncInbox(user){
  refresh.onclick=()=>void feedbackRequest();
  $("#feedback-shortcut").onclick=()=>openInbox(true);
  if(feedbackStart)feedbackStart.onclick=()=>openInbox(true);
+ const trials=$("#ops-trials");if(trials)trials.onclick=()=>{dialog.close();void startPrivateTrials()};
  $("#feedback-back").onclick=button.onclick=()=>openInbox(false);
  form.onsubmit=e=>{
   e.preventDefault();
@@ -2018,6 +2094,7 @@ function render(){
  const role=state.role,teacher=role==="teacher",student=role==="student";
  const identified=authPhase==="ready"&&!!activeUser;
  const teamMode=identified&&teacher&&state.workspaceMode==="team";
+ if(identified&&typeof resumePrivateTrial==="function")resumePrivateTrial();
  if(document.body?.dataset){
   document.body.dataset.tone=identified?(teamMode&&v5TeamUI.isManager?.()?"manager":role):"";
   document.body.classList.toggle("one-role",identified&&enabledRoles().length===1);
@@ -5465,7 +5542,10 @@ function main(){
  for(const k of LIVE_FIELDS)state[k]=[];
  bindHelp();bindEvents();render();
  showModal("account-modal");
+ window.addEventListener("private-trials",e=>startPrivateTrials(e.detail||""));
+ window.addEventListener("hashchange",captureTrialLink);
  initializeLive().then(()=>{
+  if(location.hash.startsWith("#trial-"))return captureTrialLink();
   const studio=new URLSearchParams(location.search).get("studio");
   if(/^[a-z][a-z0-9-]{2,39}$/.test(studio||"")){
    void import("./teacher-pages.js").then(async m=>m.teamBrandPublic(await sharedPageClient(),studio)).catch(()=>toast("暫時無法讀取團隊介紹"));

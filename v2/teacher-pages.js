@@ -306,6 +306,15 @@ async function publicPage(client,handle,studio,account={}){
    if(!alive())return;
   }
  }catch{status.textContent='暫時無法讀取介紹，請稍後再試。';return}
+ const brand=(studio?'s:':'t:')+handle;
+ try{
+  const opt=await client.rpc('trial_contact_enabled',{brand});
+  if(!alive())return;
+  if(opt.data===true){
+   status.textContent='可私下詢問試教。請用家長或學生身分登入。';
+   button(body,'詢問與試教',()=>{view.dismiss();window.dispatchEvent(new CustomEvent('private-trials',{detail:brand}))},true);
+  }
+ }catch{/* Contact is optional. */}
  // Existing requests remain revocable. No search, request or automatic invitation.
  if(studio||!['student','parent'].includes(account.role)||!account.email||!account.valid?.())return;
  const mine=el(body,'div');
