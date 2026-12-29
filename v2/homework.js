@@ -43,7 +43,19 @@ function field(p,name,tag='input',max=0){
  return input;
 }
 
-export async function homework(db,mode,students,valid,child=null,studentId=null,openMaterials=null,host=null,teacher=null){
+export function studyPlan(rows,lessons=[],now=Date.now()){
+ const open=rows.filter(r=>!r.submitted_at).sort((a,b)=>Date.parse(a.due_at)-Date.parse(b.due_at));
+ const sent=rows.filter(r=>r.submitted_at&&!r.reviewed_at);
+ const reviewed=rows.filter(r=>r.reviewed_at);
+ const latest=new Map();
+ for(const l of lessons){
+  if(!l.student_id||l.type!=='lesson'||l.source==='team'||!l.lesson_content?.trim())continue;
+  const prev=latest.get(l.student_id);
+  if(!prev||l.lesson_date+l.start_time>prev.lesson_date+prev.start_time)latest.set(l.student_id,l);
+ }
+ return {open,sent,reviewed,latest,late:open.filter(r=>homeworkStage(r,now)==='late').length};
+}
+export async function homework(db,mode,students,valid,child=null,studentId=null,openMaterials=null,host=null,teacher=null,study=null){
  const d=host||document.querySelector('#connect-now');
  if(!d||(!host&&d.open)||!validMode(mode)||!valid())return;
  const owner=mode==='teacher',family=mode==='parent';
@@ -156,6 +168,14 @@ export async function homework(db,mode,students,valid,child=null,studentId=null,
   add(card,'h3',t.title);
   add(card,'p',stamp(t.due_at)+' 截止','hw-time');
   if(!family&&t.instructions)add(card,'p',t.instructions,'hw-copy');
+  if(t.reviewed_at)add(card,'p',stamp(t.reviewed_at)+' 老師已查看','hw-time');
+  if(mode==='student'&&study&&recent?.has(t.student_id)){
+   const row=recent.get(t.student_id);
+   const summary=add(card,'details','','hw-recap');
+   add(summary,'summary','最近上課重點 · '+row.lesson_date.slice(5).replace('-','/'));
+   add(summary,'small',(row.subject||'課程')+' · 同一位老師的最近紀錄');
+   add(summary,'p',row.lesson_content,'hw-copy');
+  }
   if(t.submitted_at){
    const late=Date.parse(t.submitted_at)>Date.parse(t.due_at);
    add(card,'p',stamp(t.submitted_at)+(late?' 補交':' 繳交'),'hw-time');
@@ -178,10 +198,25 @@ export async function homework(db,mode,students,valid,child=null,studentId=null,
    form.onsubmit=e=>{e.preventDefault();action(t,'submit',response.value.trim()||null)};
   }
  }
+ let recent;
  function show(rows){
   board.replaceChildren();
-  const waiting=rows.filter(t=>!t.submitted_at),sent=rows.filter(t=>t.submitted_at&&!t.reviewed_at);
-  const done=rows.filter(t=>t.reviewed_at);
+  const {open:waiting,sent,reviewed:done,latest,late}=studyPlan(rows,study?.rows);
+  recent=latest;
+  if(study&&mode==='student'&&rows.length){
+   const recap=add(board,'section','','hw-overview');
+   const finished=sent.length+done.length;
+   add(recap,'strong',waiting.length?(late?'有 '+late+' 份可以補交':'下一份 · '+waiting[0].title):'目前作業都交了');
+   const progress=add(recap,'progress');progress.max=rows.length;progress.value=finished;
+   progress.setAttribute('aria-label','作業已繳交進度');
+   add(recap,'p','已交 '+finished+' / '+rows.length+' 份　·　老師看過 '+done.length+' 份');
+   const links=add(recap,'div','','hw-shortcuts');
+   if(waiting.length)button(links,late?'先補交':'前往最近截止',()=>{
+    const first=board.querySelector('.hw-submit');
+    if(first){first.open=true;first.scrollIntoView({block:'center'});first.querySelector('summary').focus({preventScroll:true})}
+   },true);
+   if(host&&study.open)button(links,'查看學習足跡',study.open);
+  }
   const group=(label,items)=>{
    if(!items.length)return;
    add(board,'h3',label+' · '+items.length,'hw-group');

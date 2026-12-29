@@ -222,7 +222,8 @@ export function renderLessonDesk(ctx){
   if(!done&&ends(l)>Date.now())jump(during,'開啟簽到',()=>ctx.openClassroom(null,l.id));
   jump(during,'查看教材',()=>ctx.openMaterials(l.student_id));
   const after=group('課後與續課');
-  jump(after,done?'查看或補寫紀錄':'完成上課與回饋',()=>ctx.openLessonPopup(l.id),true);
+  if(!done&&!person.is_archived&&ctx.afterClass)jump(after,'課後速記',()=>ctx.afterClass(l.id),true);
+  jump(after,done?'查看或補寫紀錄':'完成上課與回饋',()=>ctx.openLessonPopup(l.id),done||!ctx.afterClass);
   if(done&&(official(l)||ctx.showQA))jump(after,'核對當日收款',()=>ctx.openPeriodModal(l.student_id,l.lesson_date,l.lesson_date,true));
   if(!person.is_archived){
    jump(after,'續排下一堂',()=>ctx.openRecord(null,l.student_id));
@@ -298,7 +299,8 @@ export function renderLessonDesk(ctx){
    const warning=!finish&&transferNotice(active,focus,route);
    if(warning)el(lead,'p',warning,'ld-alert');
    const actions=el(lead,'div','','ld-buttons');
-   if(finish)button(actions,'完成上課與回饋',()=>ctx.openLessonPopup(focus.id),true);
+   if(ctx.afterClass&&(finish||stage==='live'))button(actions,'課後速記',()=>ctx.afterClass(focus.id),true);
+   else if(finish)button(actions,'完成上課與回饋',()=>ctx.openLessonPopup(focus.id),true);
    if(ready)button(actions,'開啟簽到',()=>ctx.openClassroom(null,focus.id),true);
    button(actions,'進入課程中心',()=>center(focus),!ready&&!finish);
    if(!ready&&!finish)button(actions,stage==='done'?'交通紀錄':'行前設定',()=>routeForm(focus));

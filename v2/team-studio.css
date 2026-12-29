@@ -45,3 +45,30 @@ body:not(.teacher-team-workspace.team-section-projects) #team-studio,
  .studio-grid {grid-template-columns:minmax(0,1.45fr) minmax(270px,1fr)}
  .studio-share>div {grid-template-columns:1fr 1.3fr;align-items:center}
 }
+#team-studio .studio-priorities {
+ min-width:0;padding:16px;border-radius:18px;background:#fff;
+ border:1px solid var(--studio-line);display:grid;gap:12px;
+}
+#team-studio .studio-priorities h3 {font-size:1.12rem;line-height:1.4}
+#team-studio .studio-tasks {
+ display:grid;gap:10px;align-items:stretch;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));
+}
+#team-studio .studio-task {
+ display:flex;align-items:center;justify-content:space-between;gap:10px;
+ min-width:0;padding:14px;text-align:left;border-radius:14px;background:#f2f5fb;
+ border:1px solid #e4e9f3;color:var(--studio-ink);cursor:pointer;line-height:1.5;
+ font:inherit;font-size:.95rem;white-space:normal;min-height:52px;
+}
+#team-studio .studio-task>span:first-child {min-width:0;overflow-wrap:anywhere}
+#team-studio .studio-task small {margin-top:4px;font-size:.83rem}
+#team-studio .studio-jump {color:#354d97;font-size:.85rem;font-weight:700;white-space:nowrap}
+#team-studio .studio-task.attention {background:#fff7e9;border-color:#f3dfbf}
+#team-studio .studio-task.attention .studio-jump {color:#8a4817}
+#team-studio .studio-task:hover {box-shadow:0 0 0 2px #4259a344}
+@media(max-width:480px){
+ #team-studio .studio-priorities {padding:13px}
+ #team-studio .studio-task {padding:12px;gap:7px}
+ #team-studio .studio-tasks {gap:7px}
+ #team-studio .studio-jump {font-size:.8rem}
+}

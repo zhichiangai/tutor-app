@@ -53,3 +53,57 @@ dialog.ld-modal::backdrop{background:#16262670}
  #lesson-desk:not([hidden]){grid-template-columns:minmax(0,1.45fr) minmax(275px,1fr);gap:18px}
  #lesson-desk .ld-lead,#lesson-desk .ld-side{padding:23px 25px}
 }
+
+/* Personal post-lesson sheet */
+#lesson-quick:not([hidden]){display:block;width:100%;margin:12px 0;background:#175f51;border-radius:14px;border:0;font-weight:750;color:white;padding:13px;cursor:pointer}
+#lesson-quick[hidden],#after-class [hidden]{display:none!important}
+#after-class{--ink:#213d38;--quiet:#586d65;--paper:#fffdf8;--line:#e5e3da;--green:#166450;--gold:#edd7af;
+ padding:0;border:0;border-radius:24px;color:var(--ink);background:var(--paper);width:min(492px,calc(100% - 24px));max-width:none;
+ margin:auto;box-shadow:0 18px 80px #182e2940;max-height:94dvh;overscroll-behavior:contain;color-scheme:light}
+#after-class::backdrop{background:rgba(21,42,37,.55);backdrop-filter:blur(3px)}
+#after-class *{box-sizing:border-box;min-width:0}
+#after-class .ac-form{display:flex;flex-direction:column;max-height:94dvh;margin:0;padding:0}
+#after-class header{display:flex;flex:none;align-items:center;justify-content:space-between;gap:10px;padding:17px 22px 14px;border-bottom:1px solid var(--line)}
+#after-class h2{font-size:1.19rem;line-height:1.4;margin:3px 0 0;color:var(--ink);max-height:3em;overflow:auto;overflow-wrap:anywhere}
+#after-class header small,#after-class .ac-receipt>small{color:#a14629;font-weight:750;letter-spacing:.04em}
+#after-class small{font-size:.79rem;color:var(--quiet);font-weight:500;line-height:1.55}
+#after-class button,#after-class summary{cursor:pointer;font:inherit;line-height:1.4}
+#after-class button{min-height:44px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 13px;color:var(--ink);font-weight:700}
+#after-class button.ac-close{border-radius:50%;font-size:22px;flex:0 0 44px;width:44px;padding:0}
+#after-class .ac-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 22px 0;scroll-padding:16px}
+#after-class section{display:block;line-height:1.5;padding:14px 0;margin:0;border-bottom:1px solid var(--line)}
+#after-class section:last-of-type{border:0}
+#after-class .ac-time{border-radius:15px;background:#e7f2ec;padding:0 13px;color:#155445}
+#after-class summary{min-height:44px;font-size:14px;font-weight:700;padding:12px 0}
+#after-class .ac-time summary{display:flex;align-items:center;gap:8px;justify-content:space-between;list-style:none}
+#after-class .ac-time b{white-space:nowrap;font-variant-numeric:tabular-nums;margin-left:5px}
+#after-class .ac-time[open]{padding-bottom:12px}
+#after-class .ac-time summary span:last-child{border-bottom:1px solid #20866c;flex-shrink:0}
+#after-class .ac-times{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+#after-class label,#after-class .ac-again strong{display:block;font-size:15px;font-weight:750;color:var(--ink)}
+#after-class input:not([type=checkbox]),#after-class textarea{display:block;appearance:none;width:100%;max-width:100%;min-height:44px;margin:6px 0 0;padding:10px 12px;background:white;border:1px solid #cbd8d1;border-radius:12px;color:var(--ink);font-size:16px;font-family:inherit;resize:vertical}
+#after-class textarea{line-height:1.45}
+#after-class :focus-visible{outline:3px solid #448370;outline-offset:2px}
+#after-class .ac-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#after-class .ac-chips button{flex:1 0 auto;min-height:39px;font-size:13px;background:#f7efe4;color:#794124;border-color:#efdfcf;padding:7px 9px}
+#after-class .ac-chips button:hover{background:#f0dfc9}
+#after-class .ac-task,#after-class .ac-when{margin-top:8px}
+#after-class .ac-choice{display:flex;gap:9px;align-items:center;min-height:44px;font-weight:550;font-size:15px}
+#after-class .ac-choice input{width:20px;height:20px;margin:0;accent-color:var(--green)}
+#after-class p{margin:5px 0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+#after-class footer{display:block;flex:none;padding:10px 22px calc(12px + env(safe-area-inset-bottom));background:white;border-top:1px solid var(--line);box-shadow:0 -6px 22px #4a422409;text-align:center}
+#after-class .ac-fees{margin:0 0 7px;font-weight:650;font-variant-numeric:tabular-nums}
+#after-class .ac-msg:empty{display:none}
+#after-class .ac-msg,#after-class .ac-warn{color:#a33720;font-weight:650}
+#after-class button.ac-submit{width:100%;background:var(--green);color:white;min-height:48px;border:none;margin-bottom:4px}
+#after-class button:disabled{opacity:.6;cursor:default}
+#after-class .ac-receipt{padding:26px;display:grid;gap:10px}
+#after-class .ac-receipt strong{padding:17px;background:#e7f2ec;border-radius:14px;font-size:21px;color:var(--green)}
+@media(max-width:480px){
+ #after-class{width:100%;margin:auto auto 0;border-radius:23px 23px 0 0}
+ #after-class .ac-body,#after-class header,#after-class footer{padding-inline:16px}
+}
+@media(max-height:530px){
+ #after-class .ac-form{max-height:none}
+ #after-class .ac-body{overflow:visible}
+}

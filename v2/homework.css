@@ -40,3 +40,14 @@
 .hw-reply,.hw-copy{white-space:pre-line}
 #student-workbook{max-width:760px}
 #student-workbook .hw-board{padding:8px 0 20px}
+
+#student-workbook .hw-overview{padding:18px;border:1px solid #b9dcd1;border-radius:20px;background:linear-gradient(125deg,#f4fbf4,#e2f5ee);color:#154c41;overflow-wrap:anywhere}
+.hw-overview strong{display:block;font-size:1.08rem;line-height:1.45}
+.hw-overview progress{display:block;accent-color:#17705b;width:100%;height:10px;border-radius:8px;overflow:hidden;margin:12px 0 8px}
+.hw-overview progress::-webkit-progress-bar{background:#cee7db}
+.hw-overview progress::-webkit-progress-value{background:#17705b;border-radius:8px}
+.hw-overview .hw-shortcuts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#student-workbook .hw-overview button{width:auto;flex:1 0 auto;padding:8px 10px;margin:0;font-size:14px}
+.hw-recap{background:#f7f8f4;border-radius:12px;padding:0 12px}
+.hw-recap[open]{padding-bottom:12px}
+.hw-recap summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--hw-ink);font-weight:700;font-size:.91rem}

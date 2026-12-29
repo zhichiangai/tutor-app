@@ -1184,3 +1184,49 @@ html[data-font-size="large"] .section-sub,html[data-font-size="large"] .helper-n
  #ops-dialog { padding:16px!important }
  #feedback-form .feedback-types span { font-size:13px }
 }
+
+/* The monthly statement follows the child and teacher filters above it. */
+.family-bill,.family-bill-empty {
+ grid-column:1/-1;min-width:0;overflow-wrap:anywhere;padding:clamp(16px,3vw,24px);
+ border:1px solid #d8e1ee;border-radius:20px;background:linear-gradient(138deg,#f1f6ff,#fff 65%);
+ color:#223857;font-variant-numeric:tabular-nums;line-height:1.55
+}
+.family-bill header,.family-bill-line dl>div {
+ display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:5px 12px
+}
+.family-bill header>div{min-width:0;display:grid}
+.family-bill header>div:last-child{text-align:right;margin-left:auto}
+.family-bill header strong{font-size:clamp(17px,2vw,21px)}
+.family-bill header small,.family-bill-line small,.family-bill-time{font-size:13px;color:#475e7e}
+.family-bill .family-breakdown{font-size:14px;margin:6px 0 0;color:#405574;text-align:right}
+.family-bill dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:17px 0 12px}
+.family-bill-metric{display:grid;align-content:space-between;padding:13px 16px;border-radius:14px;background:#f3f6fa}
+.family-bill-metric dt{font-size:14px}
+.family-bill-metric dd{font-size:clamp(17px,2.2vw,24px);margin:5px 0 0;font-weight:750}
+.family-bill-metric.due{background:#24538d;color:#fff}
+.family-bill-metric.waiting{background:#fff4dd;color:#784506}
+.family-bill-metric.received{background:#e9f6ef;color:#165641}
+.family-bill .family-note{margin:0;color:#475e7e;font-size:14px}
+.family-bill-line{grid-column:1/-1;min-width:0;background:#f4f7fc;border-radius:12px;color:#243e63;overflow-wrap:anywhere}
+.family-fee-action{padding:10px 14px;line-height:24px;min-height:44px;font-weight:650;cursor:pointer;font-size:14px;color:#214e89}
+.family-fee-action:focus-visible{outline:2px solid #24538d;outline-offset:2px;border-radius:12px}
+.family-bill-line dl{margin:0;padding:0 14px 10px;font-size:14px}
+.family-bill-line dl>div{padding:4px 0}
+.family-bill-line dl>div:nth-last-child(4){border-top:1px solid #d6e0ee;margin-top:4px;padding-top:8px}
+.family-bill-line dl>div:nth-last-child(4),.family-bill-line dl>div:last-child{font-weight:750}
+.family-bill-line dd{font-variant-numeric:tabular-nums;margin:0 0 0 auto}
+.family-bill-line small{display:block;padding:0 14px 14px}
+#billing-list .learning-payment-detail,#billing-list .learning-payment-total{overflow-wrap:anywhere;min-width:0}
+#billing-list .learning-payment-total strong{white-space:normal}
+@media(max-width:680px){
+ .family-bill dl{grid-template-columns:1fr;gap:6px;margin:13px 0}
+ .family-bill-metric{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 7px;padding:9px 12px}
+ .family-bill-metric dd{margin:0 0 0 auto}
+ .family-bill header{display:block}
+ .family-bill header>div:last-child{margin-top:13px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;text-align:left}
+ .family-bill .family-breakdown{text-align:left;font-size:13px}
+ #billing-list .learning-payment-line{grid-template-columns:48px minmax(0,1fr);gap:8px}
+ #billing-list .learning-payment-total{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:5px;flex-wrap:wrap}
+ #billing-list .learning-payment-total strong{font-size:17px}
+ #billing-list .learning-payment-total small{font-size:13px;color:#405574}
+}

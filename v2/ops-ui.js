@@ -180,7 +180,7 @@ function home(){
  (mailLag?panel('約定通知等待超過 15 分鐘',muted('有已訂閱的約定尚未被領取。請核對 Apps Script 有效期限、排程與寄件額度，確認前勿重送。')+go('health','檢查寄件')):'')+
  cards([['註冊帳號',u.length,'people'],['近 30 天登入',u.filter(x=>recent(x.last_seen)).length,'people','recent'],['今日課程',today.lessons,'courses','today'],['教學團隊',w.filter(x=>x.team).length,'teams']])+
  '<div class="split">'+panel('近 14 日課程',chart(days(14),'lessons')+go('courses','查看課程明細'))+
- panel('需要處理',quick('客服待回覆',pendingCount,'support?pending')+quick('訂單待核對',failed,'orders?attention')+quick('七日內授權到期',dueCount,'spaces?due')+quick('已額滿或超額',w.filter(x=>level(x)==='full').length,'spaces?full'))+'</div>'+
+ panel('需要處理',quick('客服未結案',pendingCount,'support?pending')+quick('訂單待核對',failed,'orders?attention')+quick('七日內授權到期',dueCount,'spaces?due')+quick('已額滿或超額',w.filter(x=>level(x)==='full').length,'spaces?full'))+'</div>'+
  '<div class="split">'+panel('工作空間分布',muted('按目前方案計算，含免費授權。')+['free','pro','team'].map(p=>'<a href="#spaces?plan='+p+'">'+bar(plan(p),w.filter(x=>x.plan===p).length,w.length)+'</a>').join(''))+
  panel('最近操作',(data.audit.slice(0,4).map(a=>row(events[a.event]||'其他',date(a.at))).join('')||empty('尚無異動'))+go('audit','檢視完整紀錄'))+'</div>';
 }
@@ -222,15 +222,49 @@ function financial(k,q){
  '<div class="toolbar"><label>實收<input id="gross" type="number" min="0" placeholder="NT$"></label><label>退款<input id="refund" type="number" min="0" value="0"></label></div><p id="net">尚未串接銀行結算。月訂閱額不代表實收。</p>');
 }
 function tickets(q){
+ const all=data.tickets;
+ const replied=t=>!!String(t.reply||'').trim();
+ const unresolved=all.filter(pending);
+ const waiting=unresolved.filter(t=>!replied(t));
+ const stuck=t=>t.topic==='試用回饋｜操作卡住';
+ const queues={
+  unanswered:['尚未回覆',waiting],
+  following:['已回覆待跟進',unresolved.filter(replied)],
+  urgent:['操作卡住待回覆',waiting.filter(stuck)],
+  resolved:['已結案',all.filter(t=>!pending(t))]
+ };
+ // Context only describes how a user contacted support, never their account permissions.
+ const roles={learner:'學生',family:'家長',privateTeacher:'個人教學',staff:'團隊老師',lead:'團隊主管',invited:'團隊邀請',team:'團隊教學'};
+ const counts={};
+ for(const t of all){
+  const origin=String(t.context||'').split('／')[0].trim();
+  const key=Object.keys(roles).find(k=>roles[k]===origin)||'unknown';
+  if(!counts[key])counts[key]=[roles[key]||'未標註身分',[]];
+  counts[key][1].push(t);
+ }
+ const scope=({live:'正式營運',test:'內部測試',all:'全部資料'})[data.scope]||'目前範圍';
+ const cutoff=Date.parse(data.checked_at);
+ const inWeek=t=>Date.parse(t.created_at)<=cutoff&&Date.parse(t.created_at)>cutoff-7*86400000;
+ const datesKnown=Number.isFinite(cutoff)&&all.every(t=>Number.isFinite(Date.parse(t.created_at)));
+ const weekly=datesKnown?all.filter(inWeek):[];
+ const activity=datesKnown?'近 7 天新增 '+weekly.length+' 件，其中 '+weekly.filter(replied).length+' 件已有回覆':'日期不全，暫不計算近 7 天新增量';
+ const summary='<div class="support-overview"><p>'+esc(scope)+' · 已載入 '+all.length+' 件工單 · '+activity+'</p>'+
+  '<div class="support-queues">'+Object.entries(queues).map(([key,[label,list]])=>
+   '<a href="#support?'+key+'"'+(q===key?' aria-current="true"':'')+'><span>'+label+'</span><strong>'+list.length+'</strong></a>').join('')+'</div>'+
+  '<small>前兩欄為未結案工單。操作卡住待回覆已包含在尚未回覆內，內部備註不算回覆。</small>'+
+  (all.length?'<div class="support-sources"><b>回報身分</b>'+Object.entries(counts).map(([key,[label,list]])=>go('support',label+' '+list.length,key)).join('')+'</div>':'')+'</div>';
  const feedback=data.tickets.filter(t=>t.topic==='試用回饋'||t.topic?.startsWith('試用回饋｜'));
  const filters={feedback:['使用回饋',feedback],blocked:['操作卡住',feedback.filter(t=>t.topic==='試用回饋｜操作卡住')],
   idea:['希望新增',feedback.filter(t=>t.topic==='試用回饋｜希望新增')],liked:['用得順手',feedback.filter(t=>t.topic==='試用回饋｜用得順手')]};
- const mode=Object.hasOwn(filters,q)?filters[q]:null;
- const items=mode?mode[1]:data.tickets.filter(t=>q==='pending'?pending(t):!q||t.stage===q);
- return panel('工單信箱','<div class="toolbar">'+go('support','全部')+Object.entries(stages).map(([k,v])=>go('support',v+' '+data.tickets.filter(t=>t.stage===k).length,k)).join('')+'</div>'+
+ const choices={...filters,...queues,...counts,pending:['未結案',unresolved]};
+ const mode=Object.hasOwn(choices,q)?choices[q]:null;
+ const rank=t=>!pending(t)?3:replied(t)?2:stuck(t)?0:1;
+ const items=(mode?mode[1].slice():all.filter(t=>!q||t.stage===q)).sort((a,b)=>rank(a)-rank(b));
+ const title=mode?mode[0]:Object.hasOwn(stages,q)?stages[q]:'所有案件';
+ return panel('客服概況',summary)+panel('工單信箱','<div class="toolbar">'+go('support','全部')+Object.entries(stages).map(([k,v])=>go('support',v+' '+all.filter(t=>t.stage===k).length,k)).join('')+'</div>'+
  '<div class="toolbar">'+Object.entries(filters).map(([key,[title,list]])=>go('support',title+' '+list.length,key)).join('')+'</div>'+
- (mode?'<h3>'+mode[0]+' · 未結案 '+items.filter(pending).length+'</h3>':'')+
- table(['案件','類別','使用者','建立日期','狀態','操作'],items.map(t=>[short(t.id),esc(t.topic),person(account(t.actor)),time(t.created_at),tag(stages[t.stage]),action('ticket','處理',t.id)]),'目前沒有符合的工單'));
+ '<h3>'+esc(title)+' · '+(q==='resolved'||q==='done'||q==='pending'?'共 '+items.length+' 件':'未結案 '+items.filter(pending).length)+'</h3>'+
+ table(['案件','類別','使用者','建立日期','狀態','操作'],items.map(t=>[short(t.id),esc(t.topic),person(account(t.actor)),time(t.created_at),tag(stages[t.stage])+'<small class="support-reply">'+(replied(t)?'已有回覆':'尚無回覆')+'</small>',action('ticket','處理',t.id)]),'目前沒有符合的工單'));
 }
 function editTicket(t){
  drawer('工單 '+short(t.id),row(esc(t.topic),time(t.created_at))+muted(t.context||'未提供裝置資訊')+panel('回報內容',esc(t.body))+

@@ -1,6 +1,7 @@
 {
   "crons": [{"path":"/api/backup-drive","schedule":"0 20 * * *"}],
   "rewrites": [
+    {"source":"/after-class.js","destination":"/v2/after-class.js"},
     {"source":"/daily.css","destination":"/v2/daily.css"},
     {"source":"/daily.js","destination":"/v2/daily.js"},
     {"source":"/homework.css","destination":"/v2/homework.css"},
