@@ -347,6 +347,9 @@ function content(k,q){
     row('近 24 小時回報寄出',Number(data.visits.mailSent))+row('約定等待超過 15 分鐘',data.visits.mailSilent?'待檢查寄件期限與排程':'無未領取的逾時約定')+
     muted('僅統計站內事件測試通道。回報寄出不代表收到郵件，收件匣須另外確認。'))+
     panel('開始使用 · 含測試資料',row('已完成授課的個人帳號',Number(data.visits.firstLessons))+row('已有完課的團隊',Number(data.visits.activeTeams))+row('已分享個人名片',Number(data.visits.pages))+row('已分享團隊介紹',Number(data.visits.studios))):'')+
+  (data.visits?.privateTrials?panel('私人試教 · 全站',[
+   ['total','對話總數'],['waiting','等待回覆'],['late','已等超過一天'],['minutes','首次回覆分鐘數'],['confirmed','已約好'],['cancelled','取消'],['converted','已轉正式'],['blocked','已封鎖'],['reports','收到檢舉'],['mailReview','通知待核對']
+  ].map(([key,label])=>row(label,data.visits.privateTrials[key]==null?'尚無紀錄':Number(data.visits.privateTrials[key]))).join('')+muted('包含測試資料。這裡不顯示對話或聯絡資料。')):'')+
   panel('實體家教 · 全站',data.visits?
    row('搜尋與新申請',data.visits.locked?'已關閉':'請檢查發布限制')+
    row('詢問與試教紀錄',Number(data.visits.trials))+row('老師標記已轉正式',Number(data.visits.converted))+

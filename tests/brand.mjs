@@ -49,7 +49,14 @@ test('個人與教室使用獨立連結，團隊僅展示統一窗口及已核�
  ui.open=false;
  await teacherPages(client,false,'qa-brand');
  assert.equal(ui.flatten().filter(e=>e.name==='details').length,0);
- assert.deepEqual(calls,[['open_brand',{handle:'qa-brand',studio_page:true}],['open_brand',{handle:'qa-brand',studio_page:false}]]);
+ assert.deepEqual(calls,[['open_brand',{handle:'qa-brand',studio_page:true}],['trial_contact_enabled',{brand:'s:qa-brand'}],
+  ['open_brand',{handle:'qa-brand',studio_page:false}],['trial_contact_enabled',{brand:'t:qa-brand'}]]);
+ assert.equal(ui.flatten().some(e=>e.textContent==='詢問與試教'),false);
+});
+test('只有主動開啟私人聯絡的名片顯示詢問按鈕',async t=>{
+ const ui=dialog(t);
+ await teacherPages({rpc:async name=>({data:name==='open_brand'?{title:'老師'}:true})},false,'qa-brand');
+ assert.ok(ui.flatten().some(e=>e.textContent==='詢問與試教'));
 });
 test('草稿或已下架頁面不顯示已關閉名片資料',async t=>{
  const ui=dialog(t);
