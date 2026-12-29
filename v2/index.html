@@ -654,6 +654,7 @@
         <strong id="lesson-planned-time">17:00 – 19:00</strong>
         <small id="lesson-status-hint">未確認上課</small>
       </div>
+      <button type="button" id="lesson-quick" hidden>課後速記</button>
       <section id="lesson-teacher-readonly" class="lesson-teacher-readonly hidden" aria-label="課程唯讀詳情">
         <h3>本堂課程摘要</h3>
         <p id="lesson-readonly-actual" class="section-sub"></p>
@@ -918,8 +919,16 @@
   <button type="button" id="feedback-back">返回通知與客服</button>
  </section>
  <div id="ops-standard">
+ <details id="support-guide">
+  <summary>依身分找解答 <span id="support-role"></span></summary>
+  <label for="support-query">想找哪個操作？</label>
+  <input type="search" id="support-query" placeholder="例如：邀請、改期" maxlength="60" autocomplete="off">
+  <p id="support-count" role="status"></p>
+  <div id="support-results"></div>
+  <button type="button" id="support-contact">仍未解決，填寫問題</button>
+ </details>
  <button type="button" id="feedback-shortcut">使用回饋與紀錄 <span aria-hidden="true">→</span></button>
- <details class="local-help"><summary>需要協助？查詢常見問題</summary></details>
+ <details class="local-help"><summary>更多常見問題與 Email 客服</summary></details>
  <div id="ops-messages" aria-live="polite"></div>
  <form id="ops-report"><label>問題類型<select id="ops-topic"><option>使用操作</option><option>試用回饋</option><option>登入與綁定</option><option>課程與排課</option><option>會員與帳務</option><option>其他</option></select></label><label>回報問題<textarea style="width:100%;min-height:94px" placeholder="請描述遇到的問題，勿填寫學生個資、密碼或付款資料。" required minlength="3" maxlength="800"></textarea></label>
  <p id="ops-hint" role="status"></p><button class="primary-button">送出問題</button></form>

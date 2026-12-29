@@ -123,3 +123,15 @@ summary{cursor:pointer;font-weight:700}
  .eyebrow{font-size:.69rem}
 }
 @media(max-width:370px){.bar button,#finder{padding:4px 6px}.bar{gap:4px}.badge{font-size:.64rem}.metric{padding:10px}}
+.support-overview p{color:var(--soft);font-size:.9rem;margin:-8px 0 12px}
+.support-queues{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.support-queues a{display:grid;align-content:space-between;gap:6px;min-height:92px;background:var(--wash);color:var(--ink);border:1px solid transparent;padding:12px 15px;border-radius:14px;text-decoration:none}
+.support-queues a:hover,.support-queues [aria-current]{border-color:var(--green)}
+.support-queues span{font-size:.86rem;font-weight:600}
+.support-queues strong{font-size:1.7rem;font-variant-numeric:tabular-nums;line-height:1.2}
+.support-queues a:first-child{background:var(--rail);color:white}
+.support-overview small,.support-reply{display:block;color:var(--soft);margin-top:8px}
+.support-sources{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:.9rem}
+.support-sources .jump{margin:0;min-height:40px}
+.support-overview a:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+@media(max-width:850px){.support-queues{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.support-queues a{padding:10px}.support-queues span{font-size:.8rem}}
