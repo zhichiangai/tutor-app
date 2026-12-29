@@ -62,7 +62,9 @@ function storage(cfg,send){
    let response=await bucketConfig();
    if(!response.ok&&await missing(response)){
     const created=await bucketConfig(true);
-    if(!created.ok)throw Error();
+    // A concurrent first upload may have created the same bucket.
+    if(!created.ok&&created.status!==409&&!(created.status===400&&
+       String((await created.json())?.statusCode)==='409'))throw Error();
     response=await bucketConfig();
    }
    if(!response.ok)throw Error();
@@ -162,7 +164,12 @@ async function handle(req,res,env=process.env,send=fetch,archive=require('./back
   // object on an error here, since the card may already point at the new one.
   committing=true;
   const page=await privilegedRpc(send,cfg,'portrait_commit',{actor,ticket,draft:fields});
-  if(page?.error)return end(failureCode(page.error));
+  if(page?.error){
+   // These are explicit transaction rollbacks. A timeout or an unexpected
+   // response can also follow a successful commit, so never infer failure.
+   if(uploaded&&['stale','duplicate'].includes(page.error))await store.remove(uploaded).catch(()=>{});
+   return end(failureCode(page.error));
+  }
   if(page?.appearance?.photo!==photo)return end(503);
   if(prior&&prior.id!==ticket)await store.remove(prior.id).catch(()=>{});
   return end(200,{page});

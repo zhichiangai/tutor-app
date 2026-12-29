@@ -164,6 +164,11 @@ test('只有明確缺少私有桶才建立，建立後重新讀取並驗證',asy
   assert.deepEqual(r.ops.slice(2,6),['check','create','check','write']);
   assert.deepEqual(r.find('create').body,bucket);
  }
+ for(const create of [json({},409),json({statusCode:'409'},400)]){
+  const concurrent=[json({},404),json(bucket)];
+  const r=await invoke(save,{steps:{check:()=>concurrent.shift(),create}});
+  assert.equal(r.code,200);assert.deepEqual(r.ops.slice(2,6),['check','create','check','write']);
+ }
  const checks=[json({},404),json({...bucket,public:true})];
  const bad=await invoke(save,{steps:{check:()=>checks.shift()}});
  assert.equal(bad.code,503);assert.deepEqual(bad.ops,['verify','prepare','check','create','check']);
@@ -211,8 +216,15 @@ test('未確認上傳成功不清除；讀回或備份失敗只清除本次已�
   assert.deepEqual(r.find('remove').body,{prefixes:[ticket+'.webp']});
  }
 });
+test('確認交易因版本衝突或重複網址回滾，只清除這次暫存的新物件',async()=>{
+ for(const error of ['stale','duplicate']){
+  const r=await invoke(save,{steps:{commit:json({error})}});
+  assert.equal(r.code,409);assert.deepEqual(r.ops.slice(-2),['commit','remove']);
+  assert.deepEqual(r.find('remove').body,{prefixes:[ticket+'.webp']});
+ }
+});
 test('提交後若斷線、逾時或回傳舊照，保留兩份物件；已提交的成功結果不因清理失敗而重送',async()=>{
- for(const commit of [()=>{throw Error(cipher)},json(null),json({appearance:{photo:previous}}),json({error:'stale'})]){
+ for(const commit of [()=>{throw Error(cipher)},json(null),json({appearance:{photo:previous}}),json({error:'unavailable'})]){
   const r=await invoke(save,{steps:{commit}});
   assert.ok([503,409].includes(r.code));assert.equal(r.ops.at(-1),'commit');
  }
