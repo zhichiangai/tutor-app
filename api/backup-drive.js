@@ -11,6 +11,23 @@ async function transfer(snapshot,env,send){
  const bytes=Buffer.from(cipher,'base64');
  ensure(bytes.length>0&&bytes.length<=8388608&&bytes.toString('base64')===cipher.replace(/\s/g,''));
  const file='tutor-'+new Date(at).toISOString().replace(/[:.]/g,'-')+'.pgp';
+ const put=await privateWriter(env,send);
+ await put(file,bytes);
+ await put(file+'.json',Buffer.from(JSON.stringify({at,tables,plaintextSHA256:sha,ciphertextSHA256:digest(bytes).toString('hex'),bytes:bytes.length})));
+}
+// Caller passes a server-generated version ID, never the account or original filename.
+async function archivePortrait({id,sha,cipher},env,send){
+ ensure(typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id));
+ ensure(typeof sha==='string'&&/^[a-f0-9]{64}$/.test(sha));
+ // PostgreSQL wraps base64 output at 76 characters. Reject noncanonical encodings.
+ ensure(typeof cipher==='string'&&cipher.length<=46000);
+ const encoded=cipher.replace(/\r?\n/g,'');
+ const bytes=Buffer.from(encoded,'base64');
+ ensure(bytes.length>0&&bytes.length<=32768&&bytes.toString('base64')===encoded);
+ const put=await privateWriter(env,send);
+ await put('portrait-'+id+'-'+sha+'.pgp',bytes);
+}
+async function privateWriter(env,send){
  const call=async(url,init={})=>{
   const r=await send(url,{...init,signal:AbortSignal.timeout(16000),redirect:'error'});
   ensure(r.ok);return r;
@@ -45,8 +62,7 @@ async function transfer(snapshot,env,send){
   const back=Buffer.from(await (await call(base+'/'+id+'?alt=media',{headers})).arrayBuffer());
   ensure(digest(back).equals(digest(body)));
  };
- await put(file,bytes);
- await put(file+'.json',Buffer.from(JSON.stringify({at,tables,plaintextSHA256:sha,ciphertextSHA256:digest(bytes).toString('hex'),bytes:bytes.length})));
+ return put;
 }
 async function handler(req,res,env,send){
  res.setHeader('Cache-Control','no-store');
@@ -87,4 +103,4 @@ async function handler(req,res,env,send){
  }
 }
 module.exports=(req,res)=>handler(req,res,process.env,fetch);
-module.exports._test={transfer,handler};
+module.exports._test={transfer,handler,archivePortrait};

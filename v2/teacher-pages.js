@@ -3,6 +3,155 @@ const photoPattern=/^https:\/\/(i\.imgur\.com|lh3\.googleusercontent\.com|images
 const slugs=/^[a-z][a-z0-9-]{2,39}$/;
 const colors={brick:'暖磚橘',pine:'松葉綠',indigo:'靛藍',plum:'梅紫'};
 const layouts={classic:'簡約並排',cover:'置中封面'};
+const portraitPrefix='data:image/webp;base64,',portraitSide=256,portraitBytes=24576;
+const isPortraitRef=value=>typeof value==='string'&&/^portrait:[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}:[a-f0-9]{64}$/.test(value);
+const sourceLimit=8*1024*1024;
+const photoTypes=['image/jpeg','image/png','image/webp'];
+const safeSize=(w,h)=>w>0&&h>0&&w<=8192&&h<=8192&&w*h<=20000000;
+const invalidPhoto='請選擇可正常開啟的 JPG、PNG 或 WebP 相片。';
+const largePhoto='原圖請控制在 8 MB、2,000 萬像素內，最長邊不超過 8,192 像素。';
+const unsupportedPhoto='此瀏覽器無法產生所需的縮圖。請換張照片，或使用最新版 Chrome 再試。';
+
+// Read only enough of the source header to check dimensions before decoding.
+function sourceSize(bytes,mime){
+ const v=new DataView(bytes),len=v.byteLength;
+ const tag=i=>v.getUint32(i),short=i=>v.getUint16(i,true);
+ if(mime==='image/png'&&len>=24&&tag(0)===0x89504e47&&tag(4)===0x0d0a1a0a&&tag(12)===0x49484452)
+  return [tag(16),tag(20)];
+ if(mime==='image/webp'&&len>=30&&tag(0)===0x52494646&&tag(8)===0x57454250){
+  if(tag(12)===0x56503820)return [short(26)&16383,short(28)&16383];
+  if(tag(12)===0x5650384c&&v.getUint8(20)===0x2f){
+   const packed=v.getUint32(21,true);
+   return [1+(packed&16383),1+((packed>>>14)&16383)];
+  }
+  if(tag(12)===0x56503858&&!(v.getUint8(20)&2)){
+   const dim=i=>1+short(i)+v.getUint8(i+2)*65536;
+   return [dim(24),dim(27)];
+  }
+ }
+ if(mime==='image/jpeg'&&len>4&&v.getUint16(0)===0xffd8){
+  let i=2;
+  while(i+4<=len&&v.getUint8(i)===255){
+   while(i<len&&v.getUint8(i)===255)i++;
+   if(i+3>len)break;
+   const marker=v.getUint8(i++),size=v.getUint16(i);
+   if(size<2||marker===0xda||marker===0xd9)break;
+   if([0xc0,0xc1,0xc2].includes(marker)&&size>=8&&i+7<=len)
+    return [v.getUint16(i+5),v.getUint16(i+3)];
+   i+=size;
+  }
+ }
+ throw Error(invalidPhoto);
+}
+
+// Only a single opaque lossy VP8 keyframe may be saved or shown inline.
+function isPortrait(value){
+ if(typeof value!=='string'||!value.startsWith(portraitPrefix)||value.length>portraitPrefix.length+portraitBytes/3*4)return false;
+ const payload=value.slice(portraitPrefix.length);
+ try{
+  const raw=atob(payload);
+  if(raw.length<32||raw.length>portraitBytes||btoa(raw)!==payload||raw.slice(0,4)!=='RIFF'||raw.slice(8,16)!=='WEBPVP8 ')return false;
+  const v=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer);
+  const chunk=v.getUint32(16,true);
+  return v.getUint32(4,true)+8===raw.length&&chunk>=11&&20+chunk+(chunk%2)===raw.length&&
+   (v.getUint8(20)&1)===0&&v.getUint8(23)===157&&v.getUint16(24)===0x012a&&
+   v.getUint16(26,true)===portraitSide&&v.getUint16(28,true)===portraitSide;
+ }catch{return false}
+}
+
+// References are opaque. Never turn them into URLs or display them as text.
+async function matchesPortrait(ref,image){
+ if(!isPortraitRef(ref)||!isPortrait(image))return false;
+ const bytes=Uint8Array.from(atob(image.slice(portraitPrefix.length)),c=>c.charCodeAt(0));
+ const hash=await crypto.subtle.digest('SHA-256',bytes);
+ return ref.endsWith(':'+Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join(''));
+}
+async function portraitRequest(body,active,client,email){
+ if(!active())throw Error();
+ const headers={'Content-Type':'application/json'};
+ if(body.op!=='public'){
+  const {data,error}=await client.auth.getSession();
+  const session=data?.session;
+  if(error||!session?.access_token||!active()||(email&&session.user?.email!==email))throw Error();
+  headers.Authorization='Bearer '+session.access_token;
+ }
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),body.op==='save'?60000:15000);
+ try{
+  const response=await fetch('/api/teacher-portrait',{method:'POST',mode:'same-origin',credentials:'omit',
+   redirect:'error',cache:'no-store',signal:controller.signal,headers,body:JSON.stringify(body)});
+  if(!response.ok)throw Object.assign(Error(),{portraitStatus:response.status});
+  const result=await response.json();
+  if(!active())throw Error();
+  return result;
+ }catch(error){
+  if(body.op==='save'&&!error?.portraitStatus)throw Object.assign(Error(),{portraitStatus:0});
+  throw error;
+ }finally{clearTimeout(timer)}
+}
+function portraitIssue(error){
+ if([0,408,504].includes(error?.portraitStatus))return '連線中斷或逾時，請重新開啟名片確認儲存結果後再試。';
+ if(error?.portraitStatus===429)return '短時間內操作太多次，請稍候再試。';
+ if(error?.portraitStatus===507)return '照片儲存空間已滿，請稍後再試。';
+ if([401,403].includes(error?.portraitStatus))return '請確認登入狀態與名片權限後再試。';
+ if(error?.portraitStatus===409)return '資料已更新或網址已有人使用，請重新開啟核對。';
+ return '';
+}
+
+// Chromium may add VP8X + an ICC profile to an opaque canvas. Extract only
+// its lossy frame and rebuild the RIFF header. Never normalize user input or
+// stored bytes here; the upload and display validators remain strict.
+function canvasPortrait(url){
+ if(isPortrait(url))return url;
+ if(!url.startsWith(portraitPrefix)||url.length>160000)return '';
+ try{
+  const raw=atob(url.slice(portraitPrefix.length));
+  const view=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer);
+  if(raw.slice(0,4)!=='RIFF'||view.getUint32(4,true)+8!==raw.length||
+   raw.slice(8,16)!=='WEBPVP8X'||view.getUint32(16,true)!==10||
+   (view.getUint8(20)&~32)!==0)return '';
+  let frame='';
+  for(let i=30;i<raw.length;){
+   const name=raw.slice(i,i+4),length=view.getUint32(i+4,true);
+   const end=i+8+length+length%2;
+   if(end>raw.length)return '';
+   if(name==='VP8 '&&!frame)frame=raw.slice(i,end);
+   else if(name!=='ICCP')return '';
+   i=end;
+  }
+  if(!frame||frame.length+12>portraitBytes)return '';
+  view.setUint32(4,frame.length+4,true);
+  const plain=portraitPrefix+btoa(String.fromCharCode(...new Uint8Array(view.buffer,0,12))+frame);
+  return isPortrait(plain)?plain:'';
+ }catch{return ''}
+}
+async function makePortrait(file,active){
+ if(!photoTypes.includes(file.type)||!file.size)throw Error(invalidPhoto);
+ if(file.size>sourceLimit)throw Error(largePhoto);
+ const dimensions=sourceSize(await file.slice(0,512*1024).arrayBuffer(),file.type);
+ if(!active())return;
+ if(!safeSize(...dimensions))throw Error(largePhoto);
+ const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
+ try{
+  if(!active())return;
+  const {width,height}=bitmap,side=Math.min(width,height);
+  if(!safeSize(width,height))throw Error(largePhoto);
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=portraitSide;
+  const ctx=canvas.getContext('2d',{alpha:false});
+  ctx.fillStyle='#fff';
+  ctx.fillRect(0,0,portraitSide,portraitSide);
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(bitmap,(width-side)/2,(height-side)/2,side,side,0,0,portraitSide,portraitSide);
+  for(const quality of [.86,.72,.58,.44,.30,.18,.09]){
+   const result=canvas.toDataURL('image/webp',quality);
+   if(!result.startsWith(portraitPrefix))break;
+   const normalized=canvasPortrait(result);
+   if(normalized)return normalized;
+  }
+  throw Error(unsupportedPhoto);
+ }finally{bitmap.close()}
+}
 // The public endpoint also checks the teacher's enabled roles. A manager's
 // approval alone cannot establish that a card is visible to visitors.
 function consentState(studio,item,{manager=false,withdrawn=false,publicCards}={}){
@@ -41,38 +190,47 @@ function cardStatus(parent,{label,hint,tone}){
  el(box,'span',hint);
  return box;
 }
-function modal(studio,title){
+function modal(studio,title,editing=false){
  const root=document.querySelector('#teacher-pages');
  if(root.open)return;
  root.replaceChildren();
  root.classList.add('brand-dialog');
  root.classList.toggle('studio',studio);
+ root.classList.toggle('brand-editing',editing);
  root.setAttribute('aria-label',title);
- const close=button(root,'關閉',()=>root.close());
+ const header=editing?el(root,'div','','brand-editor-top'):root;
+ const dismiss=()=>{if(view.alive()&&(!view.canClose||view.canClose()))root.close()};
+ const close=button(header,'關閉',dismiss);
  close.classList.add('page-close');
- el(root,'small',studio?'團隊教室':'個人教學','brand-tag');
- el(root,'h2',title);
+ el(header,'small',studio?'團隊教室':'個人教學','brand-tag');
+ el(header,'h2',title);
  const status=el(root,'p','正在讀取…','brand-status');
  status.setAttribute('role','status');
  const body=el(root,'div');
+ const view={root,status,body,dismiss,alive:()=>root.open&&root.contains(status)};
+ root.oncancel=editing?event=>{event.preventDefault();dismiss()}:null;
+ root.onclose=()=>{
+  if(root.open)return;
+  root.oncancel=root.onclose=null;
+  root.replaceChildren();
+ };
  root.showModal();
  close.focus({preventScroll:true});
  root.scrollTop=0;
- root.onclose=()=>{if(!root.open)root.replaceChildren()};
- return {root,status,body,alive:()=>root.open&&root.contains(status)};
+ return view;
 }
-function portrait(parent,item){
+function portrait(parent,item,personal=false){
  const circle=el(parent,'span',Array.from(item.title||'課')[0],'brand-avatar');
  circle.setAttribute('aria-hidden','true');
- if(!photoPattern.test(item.photo))return;
+ if(!photoPattern.test(item.photo)&&!(personal&&isPortrait(item.photo)))return;
  const img=el(circle,'img');
  img.alt='';img.referrerPolicy='no-referrer';img.loading='lazy';
  img.onerror=()=>img.remove();
  img.src=item.photo;
 }
-function heading(parent,item,tag='h3'){
+function heading(parent,item,tag='h3',personal=false){
  const heading=el(parent,'div','','brand-heading');
- portrait(heading,item);
+ portrait(heading,item,personal);
  const text=el(heading,'div');
  el(text,tag,item.title||'公開名稱');
  el(text,'small',[item.subjects,item.area].filter(Boolean).join(' · ')||'教學科目');
@@ -81,7 +239,7 @@ function renderCard(parent,item,studio=false){
  const entry=el(parent,'article','','brand-card');
  entry.dataset.tone=Object.hasOwn(colors,item.tone)?item.tone:studio?'indigo':'brick';
  entry.dataset.layout=item.layout==='cover'?'cover':'classic';
- heading(entry,item);
+ heading(entry,item,'h3',!studio);
  if(item.headline)el(entry,'h4',item.headline);
  el(entry,'p',item.bio||'用一小段話介紹你的教學方式。');
  const info=el(entry,'dl');
@@ -135,8 +293,18 @@ async function publicPage(client,handle,studio,account={}){
   if(!alive())return;
   if(error)throw error;
   if(!data){status.textContent='這個頁面尚未公開或已下架。';return}
-  status.textContent=studio?'請透過教室統一聯絡及安排試教。':'如已約定上課，請老師從學生名單寄出私人邀請。';
-  renderCard(body,data,studio);
+  status.textContent=studio?'請透過教室統一聯絡及安排試教。':'想先試教？請透過老師提供的聯絡方式或原介紹人詢問時段。約好固定上課後，再請老師寄出私人邀請。';
+  renderCard(body,{...data,photo:photoPattern.test(data.photo)?data.photo:''},studio);
+  if(!studio&&isPortraitRef(data.photo)){
+   try{
+    const {image}=await portraitRequest({op:'public',handle,photo:data.photo},alive);
+    if(await matchesPortrait(data.photo,image)&&alive()){
+     body.replaceChildren();
+     renderCard(body,{...data,photo:image});
+    }
+   }catch{/* Keep the initial and all public information if the image is unavailable. */}
+   if(!alive())return;
+  }
  }catch{status.textContent='暫時無法讀取介紹，請稍後再試。';return}
  // Existing requests remain revocable. No search, request or automatic invitation.
  if(studio||!['student','parent'].includes(account.role)||!account.email||!account.valid?.())return;
@@ -171,8 +339,86 @@ function options(form,legend,choices,key,current){
   const item=el(label,'span',title);item.dataset.tone=value;
  }
 }
-function profileForm(body,initial,{studio=false,member=false,submit,members=[]}){
+function photoPicker(form,initial,active,refresh,load){
+ const box=el(form,'section','','brand-photo');
+ const sample=el(box,'div','','brand-photo-sample');
+ const controls=el(box,'div','','brand-photo-controls');
+ el(controls,'strong','個人照片（選填）');
+ const buttons=el(controls,'div');
+ const picker=el(controls,'input');
+ picker.type='file';picker.hidden=true;picker.accept=photoTypes.join(',');
+ picker.setAttribute('aria-label','上傳個人照片');
+ const choose=button(buttons,'選擇照片',()=>picker.click());
+ const remove=button(buttons,'移除照片',()=>photo.processing?
+  change(photo.value,'已取消處理，照片未變更。'):change('','儲存後名片改用名稱首字。先前的加密備份會保留。'));
+ const retry=button(buttons,'重新載入照片',()=>photo.load());
+ const hint='JPG、PNG 或 WebP，最多 8 MB。照片會置中裁成正方形。儲存時只上傳縮圖，並加密備份。';
+ const help=el(box,'small');
+ const result=el(box,'div','','brand-photo-result');
+ result.setAttribute('aria-live','polite');
+ let previous,previousTitle;
+ const photo={value:initial,preview:photoPattern.test(initial)?initial:'',processing:false,loading:false,render(title){
+  if(previous!==photo.preview||previousTitle!==title){
+   sample.replaceChildren();
+   portrait(sample,{title,photo:photo.preview},true);
+   previous=photo.preview;previousTitle=title;
+  }
+  choose.textContent=photo.value?'更換照片':'選擇照片';
+  remove.hidden=!photo.value&&!photo.processing;
+  remove.textContent=photo.processing?'取消處理':'移除照片';
+  retry.hidden=photo.loading||photo.processing||!isPortraitRef(photo.value)||!!photo.preview;
+  help.textContent=hint+(photoPattern.test(photo.value)?' 目前使用原有的外部照片。':'');
+ }};
+ let revision=0;
+ function change(value,message,error=false){
+  revision++;
+  if(!isPortraitRef(value))photo.preview=value;
+  photo.value=value;photo.processing=false;photo.loading=false;
+  result.textContent=message;
+  result.classList.toggle('is-error',error);
+  refresh();
+ }
+ photo.load=async()=>{
+  if(!active()||photo.processing||photo.loading||!isPortraitRef(photo.value))return;
+  const ref=photo.value,id=++revision,current=()=>id===revision&&active();
+  photo.loading=true;
+  result.textContent='正在載入原有照片…';result.classList.toggle('is-error',false);
+  refresh();
+  try{
+   const {image}=await load(ref,current);
+   if(!await matchesPortrait(ref,image))throw Error();
+   if(!current())return;
+   photo.preview=image;
+   change(ref,'');
+  }catch(error){
+   if(current())change(ref,'原有照片暫時無法顯示，仍會保留。'+(portraitIssue(error)||'請重新載入照片。'),true);
+  }
+ };
+ picker.onchange=async()=>{
+  const file=picker.files?.[0];
+  picker.value='';
+  if(!file||!active())return;
+  const id=++revision,current=()=>id===revision&&active();
+  photo.processing=true;photo.loading=false;
+  result.textContent='正在製作縮圖…';result.classList.toggle('is-error',false);
+  refresh();
+  try{
+   const data=await makePortrait(file,current);
+   if(current())change(data,'已完成預覽，請按「儲存設定」套用照片。');
+  }catch(error){
+   const message=[largePhoto,unsupportedPhoto].includes(error?.message)?error.message:invalidPhoto;
+   if(current())change(photo.value,message+' 照片未變更。',true);
+  }
+ };
+ photo.saved=ref=>{
+  photo.value=ref;
+  if(!isPortraitRef(ref)||photo.preview)result.textContent='';
+ };
+ return photo;
+}
+function profileForm(body,initial,{studio=false,member=false,submit,members=[],editor}){
  let current=initial||{};
+ let saving=false,dirty=false;
  const fields={};
  const panel=el(body,'div','','brand-panel');
  const form=el(panel,'form');
@@ -204,9 +450,17 @@ function profileForm(body,initial,{studio=false,member=false,submit,members=[]})
  if(!member)input('area','授課區域',64,'大安區、信義區，請勿填寫詳細地址');
  input('headline','一句話介紹',64,'先把題目讀懂，再練習解法。');
  input('bio','教學介紹',800,'適合哪些學生？會如何陪伴學習？',true);
- const photo=input('photo',studio&&!member?'教室圖片網址':'個人照片網址',500,'https://…');
- photo.type='url';
- el(form,'small','限公開的 Imgur、Google 相片 lh3、Unsplash、Pexels 或 Cloudinary 圖片直連。預覽與訪客瀏覽會向該網站載入圖片，留空顯示首字。');
+ let photo;
+ if(editor){
+  photo=photoPicker(form,current.photo||'',()=>!saving&&editor.active(),()=>{
+   save.disabled=photo.processing||photo.loading;
+   note.textContent='';update();
+  },editor.load);
+ }else{
+  photo=input('photo',member?'個人照片網址':'教室圖片網址',500,'https://…');
+  photo.type='url';
+  el(form,'small','限公開的 Imgur、Google 相片 lh3、Unsplash、Pexels 或 Cloudinary 圖片直連。預覽與訪客瀏覽會向該網站載入圖片，留空顯示首字。');
+ }
  let visibility,consent;
  if(member){
   const label=el(form,'label','','brand-consent');
@@ -218,6 +472,7 @@ function profileForm(body,initial,{studio=false,member=false,submit,members=[]})
   input('trial','試教方式',100,'先了解程度，再安排試教');
   input('fees','收費方式',100,'鐘點費及交通費說明');
   input('contact',studio?'教室統一聯絡窗口，公開時必填':'公開聯絡方式',120,'請使用對外聯絡資訊');
+  if(editor)el(form,'small','希望收到試教詢問？可填工作信箱。若留空，請主動提供聯絡方式或請介紹人轉達。');
   options(form,'版型',layouts,'layout',current.layout||'classic');
   options(form,'主色',colors,'tone',current.tone||(studio?'indigo':'brick'));
   visibility=el(el(form,'label','誰能查看'),'select');
@@ -226,10 +481,19 @@ function profileForm(body,initial,{studio=false,member=false,submit,members=[]})
   visibility.value=current.published?'link':'draft';
  }
  const note=el(form,'p','','brand-status');note.setAttribute('role','status');
- const save=el(form,'button',member?'同意並送審':'儲存設定','primary-button');
+ const actions=editor?el(form,'div','','brand-edit-actions'):form;
+ if(editor){
+  editor.canClose=()=>!editor.active()||(saving?confirm('名片仍在儲存，關閉後請重新開啟核對結果。確定關閉？'):
+   (!dirty&&!photo.processing&&photo.value===(current.photo||''))||confirm('關閉會捨棄未儲存的修改，確定關閉？'));
+  button(actions,'取消',editor.dismiss);
+ }
+ const save=el(actions,'button',member?'同意並送審':'儲存設定','primary-button');
  function update(){
   const d=Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value.trim()]));
-  photo.setCustomValidity(d.photo&&!photoPattern.test(d.photo)?'請使用支援的 HTTPS 圖片直連。':'');
+  if(editor){
+   d.photo=photo.value;
+   photo.render(d.title);
+  }else photo.setCustomValidity(d.photo&&!photoPattern.test(d.photo)?'請使用支援的 HTTPS 圖片直連。':'');
   surface.replaceChildren();
   el(surface,'strong',member?'團隊簡介預覽':'訪客預覽','brand-tag');
   if(!member){
@@ -238,50 +502,81 @@ function profileForm(body,initial,{studio=false,member=false,submit,members=[]})
    d.layout=form.elements.namedItem('layout').value;
    if(studio)fields.contact.setCustomValidity(d.published&&!d.contact?'公開前請填寫教室聯絡窗口。':'');
   }
-  renderCard(surface,{...d,members},studio);
+  renderCard(surface,{...d,members,photo:editor?photo.preview:d.photo},studio);
   return d;
  }
  function refreshShare(){
   links.replaceChildren();
   if(!member&&current.published)share(links,current.slug,studio);
  }
- form.oninput=update;update();refreshShare();
+ form.oninput=e=>{
+  if(editor){
+   if(e.target.type==='file'||saving||!editor.active())return;
+   dirty=true;note.textContent='';
+  }
+  update();
+ };
+ update();refreshShare();
  form.onsubmit=async e=>{
   e.preventDefault();
-  if(save.disabled)return;
+  if(save.disabled||saving||(editor&&!editor.active()))return;
   const d=update();
   if(!form.reportValidity())return;
+  if(editor&&d.photo&&!photoPattern.test(d.photo)&&!isPortraitRef(d.photo)&&!isPortrait(d.photo)){
+   note.textContent='原有照片無法辨識，請更換或移除後再儲存。';return;
+  }
   if(d.published&&!confirm('公開預覽中的內容？任何取得連結的人都可以閱讀及轉傳。'))return;
-  save.disabled=true;form.inert=true;note.textContent='儲存中…';
+  saving=true;save.disabled=true;form.inert=true;note.textContent='儲存中…';
   try{
-   const next=await submit({...d,version:current.version,updated_at:current.updated_at,consent:consent?.checked});
-   if(!form.isConnected)return;
+   const next=await submit({...d,version:current.version,updated_at:current.updated_at,consent:consent?.checked},current.photo);
+   if(!form.isConnected||(editor&&!editor.active()))return;
+   if(editor){
+    const stored=next.appearance?.photo;
+    if(next.slug!==d.slug||next.published!==d.published||!next.updated_at||
+     (isPortrait(d.photo)?!await matchesPortrait(stored,d.photo):stored!==d.photo))throw Error();
+    if(!editor.active())return;
+    dirty=false;photo.saved(stored);
+   }
    current=next;
    if(fields.slug)fields.slug.readOnly=true;
    note.textContent=current.published?'已公開，可分享連結。':'已儲存為私人草稿。';
    refreshShare();
    if(current.published)links.scrollIntoView({block:'nearest'});
   }catch(error){
-   note.textContent=error?.code==='23505'?'這個網址已有人使用。':'未能儲存，請重新開啟核對最新內容與權限。';
-  }finally{form.inert=false;save.disabled=false}
+   if(editor&&!editor.active())return;
+   note.textContent=error?.code==='23505'?'這個網址已有人使用。':portraitIssue(error)||'未能儲存，請重新開啟核對最新內容與權限。';
+  }finally{saving=false;form.inert=false;save.disabled=false}
  };
+ if(editor)return photo.load();
 }
 
 export async function teacherPages(client,edit=false,handle=null,account={}){
  if(!edit)return publicPage(client,handle,false,account);
- const view=modal(false,'我的教學名片');
+ const view=modal(false,'我的教學名片',true);
  if(!view)return;
  const {body,status,alive}=view;
+ view.active=()=>{
+  if(!alive())return false;
+  if(account.valid&&!account.valid()){view.root.close();return false}
+  return true;
+ };
  try{
+  if(!view.active())return;
   const {data,error}=await client.rpc('my_teacher_page');
-  if(!alive())return;
+  if(!view.active())return;
   if(error)throw error;
   status.textContent='個人名片與團隊分開。請勿填入學生個資、住址或私人聯絡資訊。';
-  profileForm(body,{...data,...data?.appearance},{submit:async draft=>{
-   if(!alive()||(account.valid&&!account.valid()))throw Error();
+  view.load=(photo,active)=>portraitRequest({op:'mine',photo},active,client,account.email);
+  await profileForm(body,{...data,...data?.appearance},{editor:view,submit:async (draft,oldPhoto)=>{
+   if(!view.active())throw Error();
+   if(isPortrait(draft.photo)||(!draft.photo&&isPortraitRef(oldPhoto))){
+    const {page}=await portraitRequest({op:'save',draft},view.active,client,account.email);
+    if(!page)throw Error();
+    return {...page,...page.appearance};
+   }
    const result=await client.rpc('save_teacher_page',{draft});
    if(result.error||!result.data)throw result.error||Error();
-   return result.data;
+   return {...result.data,...result.data.appearance};
   }});
  }catch{status.textContent='無法讀取原有內容，請稍後再試。'}
 }

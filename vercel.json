@@ -6,6 +6,7 @@
     {"source":"/daily.js","destination":"/v2/daily.js"},
     {"source":"/homework.css","destination":"/v2/homework.css"},
     {"source":"/homework.js","destination":"/v2/homework.js"},
+    {"source":"/teacher-pages.js","destination":"/v2/teacher-pages.js"},
     {"source":"/brand.css","destination":"/v2/brand.css"},
     {"source":"/studio.css","destination":"/v2/studio.css"},
     {"source":"/lesson-desk.css","destination":"/v2/lesson-desk.css"},

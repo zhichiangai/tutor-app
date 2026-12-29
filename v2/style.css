@@ -1230,3 +1230,46 @@ html[data-font-size="large"] .section-sub,html[data-font-size="large"] .helper-n
  #billing-list .learning-payment-total strong{font-size:17px}
  #billing-list .learning-payment-total small{font-size:13px;color:#405574}
 }
+
+/* Private trial notes and the local invitation composer. */
+#connect-now:has(.trial-desk){width:min(510px,96vw);box-sizing:border-box;padding:0 18px 22px;scroll-padding-top:85px}
+#connect-now .trial-desk{--trial-ink:#25443e;--trial-green:#126753;color:var(--trial-ink)}
+#connect-now .trial-head{position:sticky;top:0;z-index:2;background:#fff;padding:14px 0 10px;border-bottom:1px solid #e0e9e3}
+#connect-now .trial-head h2{margin:0;line-height:1.4}
+#connect-now .trial-head .connect-close{float:right;min-width:64px;margin:2px 0 0 8px;color:var(--trial-ink)}
+#connect-now .trial-desk p{font-size:14px;margin:10px 0 14px}
+#connect-now .trial-desk small{font-size:13px;font-weight:550;line-height:1.6}
+#connect-now .trial-desk>div[role=status]{margin:18px 0 8px;color:#526a63;font-size:14px}
+#connect-now .trial-compose{border:1px solid #a4ccbf;border-radius:16px;background:#f5faf7;padding:0 14px;color:var(--trial-ink)}
+#connect-now .trial-compose>summary{cursor:pointer;padding:13px 0;min-height:46px;font-size:.96rem;color:#0d604b;font-weight:700}
+#connect-now .trial-compose[open]{padding-bottom:16px}
+#connect-now .trial-compose[open]>summary{border-bottom:1px solid #cfe3da}
+#connect-now .trial-desk label{display:block;font-size:.88rem;font-weight:650;min-width:0}
+#connect-now .trial-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#connect-now .trial-desk :is(input,select,textarea){min-width:0;min-height:44px;max-width:100%;box-sizing:border-box;margin:5px 0 0;padding:9px;font-size:16px;font-weight:450;color:var(--trial-ink);background:white}
+#connect-now .trial-desk :disabled{opacity:.65}
+#connect-now .trial-slot{display:flex;flex-wrap:wrap;align-items:end;gap:6px;margin-top:12px}
+#connect-now .trial-slot label{flex:1 1 230px}
+#connect-now .trial-desk .trial-remove[type=button]{width:auto;background:#fff;color:#8d3c25;font-size:.85rem;margin:0;padding-inline:11px}
+#connect-now .trial-desk .trial-add[type=button]{background:white;color:#126753;border-color:#b4d2c7;margin:12px 0 18px}
+#connect-now .trial-add[hidden]{display:none}
+#connect-now .trial-compose>label{margin-top:12px}
+#connect-now .trial-compose textarea{min-height:10em;resize:vertical;font-size:14px;line-height:1.6;background:#fffdf8}
+#connect-now .trial-compose [role=status]{color:#375d51;font-weight:600;font-size:13px;margin:8px 0}
+#connect-now .trial-compose .trial-copy[type=button],#connect-now .trial-desk button.primary-button{color:#fff;background:var(--trial-green);margin:0 0 8px;border:0}
+#connect-now .trial-desk .travel-result{padding:14px;border:1px solid #dce4de;background:#faf9f5}
+#connect-now .trial-desk .travel-result>form{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#connect-now .trial-desk .travel-result>form>:is(label:first-child:has(input[type=text]),button,small){grid-column:1/-1}
+#connect-now .trial-desk .travel-result .trial-next{font-weight:500;color:#526a63}
+#connect-now .trial-desk .travel-result form>button[type=button]{background:transparent;color:#8d3c25;margin:0 0 4px}
+#connect-now .trial-desk .travel-result form>button.primary-button{grid-row:auto;margin:0;order:1}
+#connect-now .trial-desk .travel-result form>button:not(.primary-button){order:2}
+#connect-now .trial-desk .travel-result summary{cursor:pointer;font-size:14px;min-height:44px}
+#connect-now .trial-desk :is(button,summary,select,textarea,input):focus-visible{outline:3px solid #11725b;outline-offset:2px}
+@media(max-width:420px){
+ #connect-now:has(.trial-desk){padding-inline:12px}
+ #connect-now .trial-desk .travel-result>form{grid-template-columns:minmax(0,1fr)}
+ #connect-now .trial-compose{padding-inline:10px}
+ #connect-now .trial-desk .trial-slot{gap:4px}
+ #connect-now .trial-desk .trial-slot label{flex-basis:205px}
+}

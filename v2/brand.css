@@ -28,6 +28,37 @@
 #teacher-pages.brand-dialog form {gap:14px}
 #teacher-pages.brand-dialog form small {margin-top:-8px;font-weight:400}
 #teacher-pages.brand-dialog form :is(input,textarea,select) {font-size:16px;font-weight:400;color:var(--ink)}
+#teacher-pages.brand-editing {
+ --edge:clamp(15px,3vw,30px);
+ padding-top:0;scroll-padding-top:90px;
+}
+#teacher-pages .brand-editor-top {
+ position:sticky;top:0;z-index:2;
+ margin:0 calc(-1 * var(--edge)) 14px;
+ padding:10px var(--edge);background:#fcfbf8;border-bottom:1px solid #e5e2dd;
+ display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;align-items:center;
+}
+#teacher-pages .brand-editor-top .page-close {grid-area:1/2/3;min-width:64px;float:none}
+#teacher-pages.brand-dialog .brand-editor-top h2 {margin:0;font-size:1.25rem;line-height:1.4}
+#teacher-pages .brand-editor-top .brand-tag {font-size:.78rem}
+#teacher-pages .brand-photo {
+ display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center;
+ border-radius:18px;padding:14px;background:#f3f5f1;border:1px solid #dbe3d9;
+}
+#teacher-pages.brand-dialog .brand-photo .brand-avatar {
+ width:100%;font-size:1.6rem;box-shadow:0 0 0 3px white,0 4px 14px #12292217;
+}
+#teacher-pages .brand-photo-controls>div {display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#teacher-pages.brand-dialog .brand-photo button {padding:8px 12px;min-height:44px;background:white}
+#teacher-pages.brand-dialog .brand-photo button+button {background:transparent;border-color:transparent;color:#415b54}
+#teacher-pages.brand-dialog .brand-photo [hidden],#teacher-pages .brand-photo-result:empty {display:none}
+#teacher-pages.brand-dialog .brand-photo small,#teacher-pages .brand-photo-result {
+ grid-column:1/-1;margin:0;font-size:.85rem;line-height:1.6;
+}
+#teacher-pages .brand-photo-result {color:#165e4c;font-weight:600}
+#teacher-pages .brand-photo-result.is-error {color:#912b1e}
+#teacher-pages .brand-edit-actions {display:grid;grid-template-columns:1fr 2fr;gap:10px}
+#teacher-pages .brand-edit-actions button {min-height:48px}
 #teacher-pages.brand-dialog form input[readonly] {background:#f0f2ee}
 #teacher-pages.brand-dialog .brand-nav {display:flex;gap:6px;margin:.8em 0;flex-wrap:wrap}
 #teacher-pages.brand-dialog .brand-nav button {flex:1 0 auto;padding-inline:.65em}
@@ -104,6 +135,7 @@
  #teacher-pages.brand-dialog:has(.brand-panel) {width:min(960px,94vw)}
  #teacher-pages.brand-dialog .brand-panel {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  #teacher-pages.brand-dialog .brand-preview {position:sticky;top:0;overflow:auto;max-height:79dvh;padding:6px}
+ #teacher-pages.brand-editing .brand-panel .brand-preview {top:82px;max-height:calc(91dvh - 122px)}
  #teacher-pages.brand-dialog .brand-panel form>button:first-child, #teacher-pages.brand-dialog .brand-back {display:none}
 }
 @media(max-width:390px){
