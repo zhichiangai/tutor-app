@@ -1089,7 +1089,7 @@ html[data-font-size="large"] .section-sub,html[data-font-size="large"] .helper-n
 @media(max-width:650px){.calendar-overview-head{flex-wrap:wrap;gap:12px}.calendar-role-filter{width:100%;justify-content:flex-end}}
 .personal-setup-only #view-home,
 .personal-setup-only #greeting,
-.personal-setup-only [data-view="billing"]{display:none!important}
+.personal-setup-only #view-billing{display:none!important}
 
 
 /* RAP-49 Team student Auth cards: readable on 320px and never expose money. */
@@ -1151,4 +1151,36 @@ html[data-font-size="large"] .section-sub,html[data-font-size="large"] .helper-n
  .v5-team-student-row { align-items:stretch; }
  .v5-team-student-row .secondary-button { width:100%; }
  .v5-team-student-invite-form { grid-template-columns:minmax(0,1fr); }
+}
+
+/* Feedback shares the signed-in support inbox. */
+#ops-dialog #ops-title { margin:4px 0 16px; font-size:22px }
+#ops-dialog button[aria-label="關閉通知"] { border:0; border-radius:50%; background:#f1f5f3; color:#215349; width:44px; height:44px; margin:-6px -6px 0 0 }
+#feedback-shortcut,#feedback-back,#feedback-refresh { min-height:44px; padding:8px 14px; color:#126054; font-weight:700; background:#edf6f2; border:0; border-radius:12px }
+#feedback-shortcut,#feedback-back { width:100%; margin:10px 0 }
+#feedback-shortcut { display:flex; align-items:center; justify-content:space-between }
+#feedback-form fieldset { margin:0 0 16px; border:0; min-width:0; padding:0 }
+#feedback-form legend,#feedback-form>label { display:block; font-size:15px; font-weight:700; margin:0 0 9px; padding:0; color:#203e37 }
+#feedback-form .feedback-types { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+#feedback-form .feedback-types label { position:relative; cursor:pointer; margin:0 }
+#feedback-form .feedback-types input { position:absolute; opacity:0; width:1px; height:1px }
+#feedback-form .feedback-types span { display:grid; place-items:center; min-height:44px; background:#fff; color:#3d5952; font-weight:600; border:1px solid #bdcec9; border-radius:12px; font-size:14px }
+#feedback-form input:checked+span { background:#155b4c; border-color:#155b4c; color:white }
+#feedback-form input:focus-visible+span { outline:3px solid #d48551; outline-offset:2px }
+#feedback-body { display:block; width:100%; padding:12px; color:#203e37; background:#fff; line-height:1.55; font-size:16px; resize:vertical; border:1px solid #bdcec9; border-radius:12px }
+#feedback-body::placeholder { color:#647670 }
+#feedback-pane .feedback-meta,#feedback-pane .feedback-line { display:flex; justify-content:space-between; gap:12px; align-items:baseline }
+#feedback-pane .feedback-meta,#feedback-status,#feedback-history { color:#506861; font-size:13px; line-height:1.55 }
+#feedback-pane .feedback-meta { margin:8px 0 14px }
+#feedback-count { white-space:nowrap; font-variant-numeric:tabular-nums }
+#feedback-form .primary-button { width:100%; min-height:46px; background:#155b4c; color:white }
+#feedback-status.feedback-warning { color:#92391a; font-weight:700 }
+#feedback-pane .feedback-line { border-top:1px solid #dce7e1; padding-top:10px; align-items:center }
+#feedback-history article { padding:13px; margin:8px 0; background:#f5f7f5; border-radius:12px; overflow-wrap:anywhere }
+#feedback-history article strong { display:block; color:#164d41; font-size:15px }
+#feedback-history article p,#feedback-history article blockquote { margin:6px 0 0; white-space:pre-wrap; font-size:14px }
+#feedback-history article blockquote { margin-top:10px; border-left:3px solid #55948a; padding-left:10px }
+@media(max-width:360px){
+ #ops-dialog { padding:16px!important }
+ #feedback-form .feedback-types span { font-size:13px }
 }

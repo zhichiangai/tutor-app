@@ -222,8 +222,14 @@ function financial(k,q){
  '<div class="toolbar"><label>實收<input id="gross" type="number" min="0" placeholder="NT$"></label><label>退款<input id="refund" type="number" min="0" value="0"></label></div><p id="net">尚未串接銀行結算。月訂閱額不代表實收。</p>');
 }
 function tickets(q){
- const items=data.tickets.filter(t=>q==='pending'?pending(t):!q||t.stage===q);
+ const feedback=data.tickets.filter(t=>t.topic==='試用回饋'||t.topic?.startsWith('試用回饋｜'));
+ const filters={feedback:['使用回饋',feedback],blocked:['操作卡住',feedback.filter(t=>t.topic==='試用回饋｜操作卡住')],
+  idea:['希望新增',feedback.filter(t=>t.topic==='試用回饋｜希望新增')],liked:['用得順手',feedback.filter(t=>t.topic==='試用回饋｜用得順手')]};
+ const mode=Object.hasOwn(filters,q)?filters[q]:null;
+ const items=mode?mode[1]:data.tickets.filter(t=>q==='pending'?pending(t):!q||t.stage===q);
  return panel('工單信箱','<div class="toolbar">'+go('support','全部')+Object.entries(stages).map(([k,v])=>go('support',v+' '+data.tickets.filter(t=>t.stage===k).length,k)).join('')+'</div>'+
+ '<div class="toolbar">'+Object.entries(filters).map(([key,[title,list]])=>go('support',title+' '+list.length,key)).join('')+'</div>'+
+ (mode?'<h3>'+mode[0]+' · 未結案 '+items.filter(pending).length+'</h3>':'')+
  table(['案件','類別','使用者','建立日期','狀態','操作'],items.map(t=>[short(t.id),esc(t.topic),person(account(t.actor)),time(t.created_at),tag(stages[t.stage]),action('ticket','處理',t.id)]),'目前沒有符合的工單'));
 }
 function editTicket(t){

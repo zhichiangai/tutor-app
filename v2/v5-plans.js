@@ -30,7 +30,7 @@ export function createV5PlanUI({getClient,getUser,getRole,isReady}){
  function appendPlanOptions(root,currentPlan=null){
   const details=document.createElement('details');
   const label=document.createElement('summary');
-  label.textContent='升級方案';
+  label.textContent=globalThis.location?.hostname==='tutor.rapid4grad.com'?'比較方案與名額':'升級方案';
   details.append(label);
   const options=document.createElement('div');
   options.className='v5-plan-options';
@@ -147,7 +147,9 @@ export function createV5PlanUI({getClient,getUser,getRole,isReady}){
    const action=document.createElement('p');
    action.className='v5-quota-next-step';
    action.setAttribute('role','status');
-   action.textContent='下一步：封存不再授課的學生以釋出名額，或升級方案以增加使用中的學生名額。';
+   action.textContent=globalThis.location?.hostname==='tutor.rapid4grad.com'
+    ?'可封存不再授課的學生以釋出名額。封測期間未開放購買，如需更多名額，請從設定提供使用回饋。'
+    :'下一步：封存不再授課的學生以釋出名額，或升級方案以增加使用中的學生名額。';
    summary.append(action);
   }
   root.append(summary);

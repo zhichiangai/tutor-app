@@ -59,7 +59,7 @@ function harness({courseChoices,showPath,scrollTo}={}){
   "renderBilling=()=>{};renderStudents=()=>{};refreshDaySheet=()=>{};renderSharedPlanner=()=>{};",
   "renderStudentCalendar=()=>{};renderRecentChanges=()=>{};renderHomeFocus=()=>{};toast=()=>{};",
   "return {state,render,setView,setTeamSection,setWorkspaceMode,setRole,normalizeView,syncCurrentView,renderStudentToday,clearUserSessionState,passStudents,",
-  "setUser(u){activeUser=u},setAuthPhase(p){authPhase=p}};"
+  "setUser(u){activeUser=u},setAuthPhase(p){authPhase=p},asTeamManager(){Object.assign(v5TeamUI,{hasAccess:()=>true,isManager:()=>true})}};"
  ].join("\n");
  const app=new Function("document","localStorage","window","crypto","setTimeout",
   "FormData","expandSchedules","lessonAllocation","courseChoices","showPath",
@@ -81,6 +81,7 @@ test("Team navigation returns to the top even though sections share the settings
  app.state.view="settings";
  app.state.workspaceMode="team";
  app.state.teamSection="projects";
+ app.asTeamManager();
  for(const section of ["learning","billing","settings","projects"]){
   app.setTeamSection(section);
   assert.equal(app.state.teamSection,section);

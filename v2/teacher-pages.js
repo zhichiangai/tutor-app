@@ -3,7 +3,24 @@ const photoPattern=/^https:\/\/(i\.imgur\.com|lh3\.googleusercontent\.com|images
 const slugs=/^[a-z][a-z0-9-]{2,39}$/;
 const colors={brick:'暖磚橘',pine:'松葉綠',indigo:'靛藍',plum:'梅紫'};
 const layouts={classic:'簡約並排',cover:'置中封面'};
-const states={pending:'等待管理者審閱',approved:'已通過審閱',returned:'已退回，請修改後重新送審'};
+// The public endpoint also checks the teacher's enabled roles. A manager's
+// approval alone cannot establish that a card is visible to visitors.
+function consentState(studio,item,{manager=false,withdrawn=false,publicCards}={}){
+ const stage=(label,hint,tone='neutral')=>({label,hint,tone});
+ if(withdrawn&&!item)return stage('已撤回','團隊簡介已移除。若要再次展示，請重新填寫並送審。');
+ if(!studio.available)return stage('暫停展示',item?'教室的 Team 方案未啟用。你仍可撤回簡介。':'教室的 Team 方案未啟用，暫時無法送審。');
+ if(!studio.studio_version)return stage('尚未開放送審','請管理者先儲存教室名片，再送出你的簡介。');
+ if(!item)return stage('未授權','填寫後可先預覽，勾選同意並送審後才會交給管理者。關閉前請留意，未送審的內容不會保留。');
+ if(item.state==='pending')return stage('待審閱',manager?'請核對公開內容，再決定通過或退回。':'等待管理者審閱，訪客還看不到你的簡介。','waiting');
+ if(item.state==='returned')return stage('已退回',manager?'已停止展示，等待老師修改後重新送審。':'訪客看不到這份簡介。請修改後重新送審。','edit');
+ if(item.state!=='approved')return stage('狀態待確認','請更新狀態後再操作。');
+ if(!studio.public_slug)return stage('已核准・未公開',manager?'教室名片仍是私人草稿。發布教室名片後才可展示。':'教室名片尚未公開，無須再次送審。');
+ if(!Array.isArray(publicCards))return stage('已核准・展示待確認','教室已公開，請開啟公開頁面確認簡介。');
+ const same=card=>['title','subjects','headline','bio','photo'].every(k=>card?.[k]===item.card?.[k]);
+ return publicCards.some(same)
+  ?stage('已公開','這份簡介已顯示在教室分享頁，取得連結的人都能閱讀。','live')
+  :stage('已核准・尚未展示','教室分享頁未列出此簡介。請確認老師身分及團隊資格，再更新狀態。','waiting');
+}
 const shareURL=(slug,studio)=>new URL('/v2/index.html?'+(studio?'studio':'teacher')+'='+encodeURIComponent(slug),location.origin).href;
 function el(parent,tag,text='',css=''){
  const node=document.createElement(tag);
@@ -15,6 +32,14 @@ function el(parent,tag,text='',css=''){
 function button(parent,text,action,primary=false){
  const b=el(parent,'button',text,primary?'primary-button':'secondary-button');
  b.type='button';b.onclick=action;return b;
+}
+function cardStatus(parent,{label,hint,tone}){
+ const box=el(parent,'section','','brand-progress');
+ box.setAttribute('role','status');
+ box.dataset.stage=tone;
+ el(box,'strong',label);
+ el(box,'span',hint);
+ return box;
 }
 function modal(studio,title){
  const root=document.querySelector('#teacher-pages');
@@ -84,10 +109,10 @@ function share(parent,slug,studio){
  const url=shareURL(slug,studio);
  const box=el(parent,'section','','brand-share');
  const actions=el(box,'div');
- const link=el(actions,'a','開啟已發布頁面');
+ const link=el(actions,'a',studio?'查看教室公開頁':'開啟已發布頁面');
  link.href=url;link.rel='noopener noreferrer';link.target='_blank';
  const note=el(actions,'small');note.setAttribute('role','status');
- button(actions,'複製公開網址',async()=>{
+ button(actions,studio?'複製教室網址':'複製公開網址',async()=>{
   try{await navigator.clipboard.writeText(url);note.textContent='網址已複製。'}
   catch{note.textContent=url}
  });
@@ -281,7 +306,7 @@ export async function teamBrand(client,workspaceId,isManager){
  try{await sync()}catch{status.textContent='無法載入教室，請確認團隊身分後再試。';return}
  let dirty=false;
  body.oninput=()=>{dirty=true};
- function show(tab,message=''){
+ function show(tab,message='',withdrawn=false){
   dirty=false;
   body.replaceChildren();
   root.scrollTop=0;
@@ -289,6 +314,34 @@ export async function teamBrand(client,workspaceId,isManager){
   const mine=state.mine;
   const pending=state.roster.filter(r=>r.state==='pending').length;
   status.textContent=message||(!state.available?'Team 方案未啟用，介紹頁暫停顯示。':state.name||'先由管理者建立教室名片，老師即可送出專屬簡介。');
+  const refresh=button(body,'更新狀態',async()=>{
+   if(busy||dirty&&!confirm('更新將捨棄未儲存的修改，確定更新？'))return;
+   try{await sync();show(tab,'已更新狀態。')}catch{status.textContent='未能更新，請重新開啟核對。'}
+  });
+  refresh.classList.add('brand-refresh');
+  // Reuse one public read per screen. Never block withdrawal on this request.
+  const snapshot=state;
+  let visitorRead;
+  function introductionStatus(parent,item,review=false){
+   const box=cardStatus(parent,consentState(snapshot,item,{manager:review,withdrawn}));
+   if(item?.state!=='approved'||!snapshot.available||!snapshot.public_slug)return;
+   visitorRead??=Promise.resolve().then(()=>client.rpc('open_brand',{handle:snapshot.public_slug,studio_page:true}));
+   visitorRead.then(({data,error})=>{
+    if(error||!Array.isArray(data?.members)||state!==snapshot||!alive()||!root.contains(box))return;
+    const next=consentState(snapshot,item,{manager:review,publicCards:data.members});
+    box.dataset.stage=next.tone;
+    box.children[0].textContent=next.label;
+    box.children[1].textContent=next.hint;
+   }).catch(()=>{}); // Keep the unverified state; the user can retry.
+  }
+  function studioStatus(parent){
+   const count=state.roster.filter(r=>r.state==='approved').length;
+   cardStatus(parent,{
+    label:state.public_slug?'教室名片已公開':state.page?'教室名片・私人草稿':'尚未建立教室名片',
+    hint:state.page?'待審閱 '+pending+' 份　已核准 '+count+' 份':'先儲存私人草稿，老師就能送審。公開前請先預覽。',
+    tone:state.public_slug?'live':'neutral'
+   });
+  }
   if(manager&&state.available){
    const nav=el(body,'nav','','brand-nav');
    nav.setAttribute('aria-label','團隊介紹管理');
@@ -301,22 +354,27 @@ export async function teamBrand(client,workspaceId,isManager){
    }
   }
   if(tab==='page'&&manager&&state.available){
+   const overview=el(body,'div');
+   studioStatus(overview);
    el(body,'p','僅顯示同意展示並通過審閱的老師。所有聯絡及試教均由教室統一安排。');
    profileForm(body,state.page,{studio:true,members:state.roster.filter(r=>r.state==='approved').map(r=>r.card),
     submit:async draft=>{
      const result=await sync('save',draft);dirty=false;
      status.textContent=result.name;
+     overview.replaceChildren();studioStatus(overview);
      return result.page;
     }});
    return;
   }
   if(tab==='review'&&manager&&state.available){
+   studioStatus(body);
    el(body,'p',state.roster.length?'請確認內容適合公開，且沒有學生資料或老師私人聯絡方式。只能審閱，無法代替成員編輯。':'目前沒有簡介。請老師從團隊介紹頁送出自己的簡介。');
-   for(const item of state.roster){
+   const queue=[...state.roster].sort((a,b)=>Number(b.state==='pending')-Number(a.state==='pending'));
+   for(const item of queue){
     const entry=renderCard(body,item.card,true);
-    el(entry,'strong',states[item.state]);
+    introductionStatus(entry,item,true);
     const review=async op=>{
-     if(op==='approve'&&!confirm('通過後，這份簡介將隨教室名片公開。確定通過？'))return;
+     if(op==='approve'&&!confirm(state.public_slug?'教室已公開，通過後訪客就能看見這份簡介。確定通過？':'通過後仍不公開，直到你發布教室名片。確定通過？'))return;
      if(op==='return'&&!confirm('退回後將停止展示這份簡介。確定退回？'))return;
      try{
       await sync(op,{member:item.member,version:item.version});
@@ -324,22 +382,29 @@ export async function teamBrand(client,workspaceId,isManager){
      }catch{status.textContent='成員或簡介可能已變更，請重新開啟。'}
     };
     if(item.state==='pending')button(entry,'通過審閱',()=>review('approve'),true);
-    if(item.state!=='returned')button(entry,item.state==='approved'?'停止展示並退回':'退回修改',()=>review('return'));
+    if(['pending','approved'].includes(item.state))button(entry,item.state==='approved'&&state.public_slug?'停止展示並退回':'退回修改',()=>review('return'));
    }
    return;
   }
   el(body,'h3','我的團隊簡介');
-  el(body,'p','個人名片不會跟著公開。請勿加入私人聯絡方式，教室會統一聯絡。離開團隊後簡介將自動移除。');
+  introductionStatus(body,mine);
+  el(body,'p','個人名片不會跟著公開。請勿加入私人聯絡方式，由教室統一聯絡。離開團隊後簡介將自動移除。');
   if(mine){
-   el(body,'strong',states[mine.state]+(mine.state==='approved'&&!state.public_slug?' · 教室尚未公開':''));
    button(body,'撤回團隊簡介',async()=>{
     if(!confirm('撤回後，這份簡介會從團隊介紹頁移除。個人名片不受影響。'))return;
-    try{await sync('withdraw',{version:mine.version});show('member','已撤回簡介。')}
+    try{await sync('withdraw',{version:mine.version});show('member','已撤回簡介。',true)}
     catch{status.textContent='簡介狀態已變更，請重新開啟。'}
    });
-   el(body,'p','重新送審將先移除原有簡介，通過後才會再次顯示。');
+   if(mine.state==='approved')el(body,'p','重新送審後會暫停展示，通過後才會再次顯示。');
   }
-  if(state.public_slug)share(body,state.public_slug,true);
+  if(state.public_slug){
+   if(mine?.state==='approved')share(body,state.public_slug,true);
+   else{
+    const link=el(body,'a','查看教室公開頁');
+    link.href=shareURL(state.public_slug,true);
+    link.target='_blank';link.rel='noopener noreferrer';
+   }
+  }
   if(state.available&&state.studio_version){
    profileForm(body,{...mine?.card,version:mine?.version},{studio:true,member:true,submit:async draft=>{
     await sync('submit',{...draft,studio_version:state.studio_version});

@@ -303,11 +303,18 @@ export function renderLessonDesk(ctx){
    button(actions,'進入課程中心',()=>center(focus),!ready&&!finish);
    if(!ready&&!finish)button(actions,stage==='done'?'交通紀錄':'行前設定',()=>routeForm(focus));
   }else{
-   live.textContent='個人教室';el(lead,'h2','準備第一堂課');
-   el(lead,'p','從排課開始。還在接洽的學生，可以先記錄試教進度。');
-   const actions=el(lead,'div','','ld-buttons');
-   if(ctx.schedule)button(actions,'安排第一堂課',ctx.schedule,true);
-   button(actions,'安排一堂試教',()=>ctx.visitDesk(true),!ctx.schedule);
+   live.textContent='個人教室';
+   if(ctx.onboarding){
+    el(lead,'h2','還在接洽學生？');
+    el(lead,'p','先記下試教時間、交通費和上課約定。');
+    button(el(lead,'div','','ld-buttons'),'安排一堂試教',()=>ctx.visitDesk(true),false);
+   }else{
+    el(lead,'h2','準備第一堂課');
+    el(lead,'p','從排課開始。還在接洽的學生，可以先記錄試教進度。');
+    const actions=el(lead,'div','','ld-buttons');
+    if(ctx.schedule)button(actions,'安排第一堂課',ctx.schedule,true);
+    button(actions,'安排一堂試教',()=>ctx.visitDesk(true),!ctx.schedule);
+   }
   }
   const side=el(root,'div','','ld-side');
   if(upcoming){
