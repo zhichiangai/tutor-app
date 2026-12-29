@@ -204,3 +204,41 @@ body[data-daily=student-teachers] #journey-actions.find-options>button:first-chi
  #family-connections input{font-size:16px}
  .private-only{padding:12px 14px}
 }
+
+/* Onboarding & workspace identity */
+#space-switch[hidden],#first-class[hidden],#first-class [hidden],#feedback-start[hidden],
+#student-next:not(:empty):not([hidden])~#first-class,
+.first-lesson-home #course-strip.home-strip:not(.unified){display:none!important}
+body.teacher-team-workspace:not(.preview-readonly) .nav-team.hidden[data-team-section=learning]{display:none!important}
+#space-switch,#feedback-start{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--tint);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);border-radius:16px;padding:9px 13px 9px 17px;text-align:left;min-width:0}
+#space-switch{margin-bottom:16px}
+#space-switch small,#feedback-start small{display:block;font-size:12px;color:#46555f;line-height:1.55;font-weight:500}
+#space-switch strong{font-size:16px}
+#space-toggle,#start-practice{min-height:44px;border:1px solid #dcded9;color:#214e45;background:#fff;border-radius:13px;font-weight:700;padding:9px 14px;cursor:pointer}
+#space-toggle{color:inherit}
+#space-toggle:before{content:"⇄";margin-right:7px;font-size:18px;line-height:1}
+#feedback-start{padding:17px;cursor:pointer;font-weight:750;font-size:16px}
+#feedback-start small{margin-top:4px}
+#feedback-start span+span{font-size:22px}
+#first-class{background:linear-gradient(115deg,#fffdf8 40%,#fff4e2);border:1px solid #e7d9bf;box-shadow:0 8px 22px #4b311008;border-radius:23px;padding:clamp(17px,3vw,30px);margin:0 0 20px;color:#233e39;line-height:1.6}
+#first-class h2{margin:4px 0 8px;font-size:clamp(19px,3vw,26px);line-height:1.35;text-wrap:balance}
+#first-class .start-art{float:right;width:clamp(65px,19%,126px);margin:-4px -4px 6px 6px}
+#first-class .start-art svg{display:block;width:100%}
+#first-class p{margin:0;font-size:14px}
+#first-class .start-kicker{color:#a74027;font-weight:750;letter-spacing:.05em;font-size:13px}
+#first-class .teacher-steps{clear:both;background:none;border:none;padding:0;margin:18px 0;box-shadow:none}
+#first-class .teacher-steps ol{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#first-class .teacher-steps li{font-size:clamp(12px,2vw,14px);white-space:nowrap}
+#first-class .teacher-steps .done:before{content:"✓ ";font-weight:bold;color:#136b56}
+#first-class .start-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#first-class .start-actions button{font-size:14px;padding:10px 14px;min-height:44px}
+#first-class .start-foot{font-size:13px;color:#635744;margin-top:14px}
+#start-fields #workspace-account{box-shadow:none;margin:14px 0 0;background:#fff;border:1px solid #e7d9bf}
+#start-fields :is(h3,.section-sub),#space-error:empty{display:none}
+#space-error{color:#a02e17}
+#space-toggle:hover,#start-practice:hover,#feedback-start:hover{box-shadow:0 2px 8px #233e391f}
+@media(max-width:480px){
+ #first-class .start-actions>*{flex:1 1 auto}
+ #workspace-start{width:100%}
+ #space-toggle{font-size:14px;padding:8px 11px}
+}

@@ -54,6 +54,10 @@
     <main class="main-content" id="main-content">
       <div class="topbar"><div class="breadcrumb">我的工作空間 <span>/</span> <strong id="breadcrumb-name">今天</strong></div><div class="top-actions"><div class="role-switcher"><button type="button" id="role-indicator" class="role-indicator" aria-haspopup="true" aria-expanded="false" aria-controls="role-menu"><span id="role-indicator-icon" aria-hidden="true">◌</span><span id="role-indicator-text">正在確認登入身分</span><span class="role-chevron" aria-hidden="true">⌄</span></button><div id="role-menu" class="role-menu hidden" role="group" aria-label="選擇目前使用身分"><button type="button" data-role-choice="teacher">老師模式<small>排課、學生與收款</small></button><button type="button" data-role-choice="parent">家長模式<small>孩子的學習、課程與付款</small></button><button type="button" data-role-choice="student">學生模式<small>我的課程與學習回饋</small></button></div></div><span id="connection-status" class="status-pill"><i></i> 正在確認登入身分</span><a class="round-icon hidden" id="system-admin-shortcut" href="./v5-admin.html" title="系統管理" aria-label="系統管理">⌘</a><button class="round-icon" id="ops-inbox" type="button" title="通知與客服" aria-label="通知與客服" hidden>✉</button><button class="round-icon" id="account-action" title="帳號與設定" aria-label="帳號與設定">⚙</button></div></div>
       <div class="content-wrap">
+        <aside id="space-switch" hidden aria-label="教學工作空間">
+          <span><small>目前空間</small><strong id="space-label"></strong></span>
+          <button type="button" id="space-toggle"></button>
+        </aside>
         <section class="greeting" id="greeting"><div><p class="eyebrow">A LITTLE PROGRESS, EVERY DAY <span class="eyebrow-line"></span></p><h1 id="greeting-title">把每一堂課，<em>好好記下來。</em></h1><p id="greeting-copy">從課程到收款，讓重要的小事都有自己的位置。</p></div><button class="primary-button" id="top-add"><span>＋</span> 排課</button></section>
         <button type="button" id="visit-notice" aria-live="polite" hidden></button>
         <button id="connection-review" type="button" hidden>收到私人連結，查看邀請內容 <span aria-hidden="true">→</span></button>
@@ -61,10 +65,35 @@
         <div id="student-next" hidden></div><div id="journey-actions" hidden></div>
         <section id="course-strip" hidden aria-label="課程速覽"></section>
 
-        <div id="workspace-setup" class="card onboarding-card hidden" aria-live="polite">
-          <div><h2>第一步，建立教學空間</h2><p class="section-sub">取個教學空間名稱，再新增第一位學生、安排第一堂課。已有團隊？可以直接進入教學團隊。</p></div>
-          <button type="button" class="primary-button" id="workspace-start">建立教學空間</button>
-        </div>
+        <section id="first-class" hidden aria-labelledby="start-title">
+          <div class="start-art" aria-hidden="true">
+            <svg viewBox="0 0 140 112" fill="none">
+              <path d="M10 98Q62 50 131 95" stroke="#acd7c8" stroke-width="2" stroke-dasharray="4 5"/>
+              <g transform="rotate(-9 70 58)" stroke="#233e39" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="27" y="21" width="83" height="78" rx="12" fill="#e7bb6c"/>
+                <rect x="22" y="16" width="83" height="78" rx="12" fill="#fff9ec"/>
+                <path d="M23 38H104M42 10V24M84 10V24"/>
+                <path d="M38 52H54M38 64H48M38 76H59" stroke="#c6684a" stroke-width="5"/>
+                <circle cx="88" cy="74" r="24" fill="#176659"/>
+                <path d="M77 74L85 82L99 65" stroke="white" stroke-width="5"/>
+              </g>
+              <path fill="#ffca75" d="M120 12l4 11 10 4-10 3-4 11-4-11-10-3 10-4zM11 47l2 7 7 2-7 3-2 7-3-7-7-3 7-2z"/>
+            </svg>
+          </div>
+          <p class="start-kicker" id="start-step"></p>
+          <h2 id="start-title"></h2>
+          <p id="start-description"></p>
+          <div class="teacher-steps"><ol aria-label="開課進度"><li>建立空間</li><li>新增學生</li><li>安排課程</li></ol></div>
+          <div class="start-actions">
+            <div id="workspace-setup" class="hidden">
+              <button type="button" class="primary-button" id="workspace-start" aria-expanded="false" aria-controls="start-fields">建立教學空間</button>
+            </div>
+            <button type="button" class="primary-button" id="start-next" hidden></button>
+            <button type="button" id="start-practice">先練習一堂課</button>
+          </div>
+          <div id="start-fields" hidden></div>
+          <p class="start-foot" id="start-foot"></p>
+        </section>
         <div id="parent-teacher-bar" class="card parent-workspace-filter hidden">
           <label for="parent-teacher-select">查看老師的課程</label>
           <select id="parent-teacher-select" aria-label="選擇查看的老師"><option value="all">全部老師</option></select>
@@ -220,13 +249,14 @@
           <section id="team-studio" aria-label="團隊工作台" hidden></section>
           <div class="settings-grid">
             <article class="card settings-card reading-preferences-card"><h3>閱讀大小</h3><p class="section-sub">調整介面文字大小，讓課表和帳務更容易閱讀。</p><div class="reading-size-options" role="group" aria-label="文字大小"><button type="button" data-font-size="standard" aria-pressed="true">標準</button><button type="button" data-font-size="large" aria-pressed="false">較大</button></div></article>
+            <button type="button" id="feedback-start" hidden><span>提供使用回饋<small>告訴我們哪裡卡住，或分享你的想法</small></span><span aria-hidden="true">↗</span></button>
             <article class="card settings-card workspace-mode-card hidden" id="workspace-mode-card">
               <details class="workspace-access">
               <summary>切換個人或已加入的團隊</summary>
               <p class="section-sub">切換工作空間不會改變帳號權限。</p>
               <div class="workspace-mode-options" role="group" aria-label="家教使用模式">
                 <button type="button" class="workspace-mode-choice" data-workspace-mode="personal" aria-pressed="true"><strong>個人家教</strong><small>個人課表、學生、家長與收付款</small></button>
-                <button type="button" class="workspace-mode-choice" data-workspace-mode="team" aria-pressed="false"><strong>Team 團隊</strong><small>多老師、專案課表與團隊帳務</small></button>
+                <button type="button" class="workspace-mode-choice" data-workspace-mode="team" aria-pressed="false"><strong>Team 團隊</strong><small>查看受邀專案與課表，帳務限主管</small></button>
               </div>
               <p class="helper-note" id="workspace-mode-message" aria-live="polite">預設使用個人家教模式。</p>
               </details>
@@ -266,6 +296,7 @@
             <article class="card settings-card" id="workspace-account"><h3>我的家教空間</h3>
               <p class="section-sub" id="workspace-description">只有老師需要家教空間。設定不會更動已有學生或帳務。</p>
               <label for="workspace-name">空間名稱<input id="workspace-name" type="text" maxlength="80" placeholder="例如：陳老師的數學教室"></label>
+              <p id="space-error" role="alert"></p>
               <button class="primary-button" type="button" id="workspace-create">建立家教空間</button>
               <button class="secondary-button hidden" type="button" id="workspace-rename">更新空間名稱</button>
             </article>
@@ -866,10 +897,33 @@
   <script type="module" src="./app.js"></script>
 <dialog id="ops-dialog" aria-labelledby="ops-title" style="width:min(440px,94vw);max-height:85dvh;padding:24px;border:1px solid #dadad2;border-radius:20px;color:#173f36">
  <form method="dialog"><button style="float:right" aria-label="關閉通知">✕</button></form>
- <h2 id="ops-title">通知與客服</h2><details class="local-help"><summary>需要協助？查詢常見問題</summary></details>
+ <h2 id="ops-title">通知與客服</h2>
+ <section id="feedback-pane" hidden>
+  <form id="feedback-form">
+   <fieldset><legend>這次使用起來如何？</legend>
+    <div class="feedback-types">
+     <label><input type="radio" name="experience" value="操作卡住" checked><span>操作卡住</span></label>
+     <label><input type="radio" name="experience" value="希望新增"><span>希望新增</span></label>
+     <label><input type="radio" name="experience" value="用得順手"><span>用得順手</span></label>
+    </div>
+   </fieldset>
+   <label for="feedback-body">想跟我們說的話</label>
+   <textarea id="feedback-body" required minlength="3" maxlength="500" aria-describedby="feedback-safety feedback-count" rows="3" placeholder="在哪個步驟卡住？你原本想完成什麼？"></textarea>
+   <div class="feedback-meta"><span id="feedback-safety">由平台客服依帳號處理。請勿填寫姓名、聯絡方式、密碼或付款資料。</span><span id="feedback-count">0 / 500</span></div>
+   <button class="primary-button" type="submit">送出回饋</button>
+  </form>
+  <p id="feedback-status" role="status"></p>
+  <div class="feedback-line"><h3>我的回饋</h3><button type="button" id="feedback-refresh">更新紀錄</button></div>
+  <div id="feedback-history"></div>
+  <button type="button" id="feedback-back">返回通知與客服</button>
+ </section>
+ <div id="ops-standard">
+ <button type="button" id="feedback-shortcut">使用回饋與紀錄 <span aria-hidden="true">→</span></button>
+ <details class="local-help"><summary>需要協助？查詢常見問題</summary></details>
  <div id="ops-messages" aria-live="polite"></div>
  <form id="ops-report"><label>問題類型<select id="ops-topic"><option>使用操作</option><option>試用回饋</option><option>登入與綁定</option><option>課程與排課</option><option>會員與帳務</option><option>其他</option></select></label><label>回報問題<textarea style="width:100%;min-height:94px" placeholder="請描述遇到的問題，勿填寫學生個資、密碼或付款資料。" required minlength="3" maxlength="800"></textarea></label>
  <p id="ops-hint" role="status"></p><button class="primary-button">送出問題</button></form>
+ </div>
 </dialog>
 <dialog id="connect-now" aria-label="師生連結"></dialog>
 <dialog id="teacher-pages" aria-label="教學品牌頁"></dialog>

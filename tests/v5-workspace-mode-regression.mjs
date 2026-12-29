@@ -19,7 +19,7 @@ function harness(){
  }),querySelectorAll:()=>[]};
  const harnessCode=[
   "authPhase='ready';activeUser={id:'teacher-A',email:'teacher@example.test'};",
-  "v5TeamUI.hasAccess=()=>true;",
+  "v5TeamUI.hasAccess=()=>true;v5TeamUI.isManager=()=>true;",
   "render=()=>{};applyPreviewReadOnlyControls=()=>{};toast=()=>{};",
   "setView=view=>{state.view=normalizeView(view)};",
   "return {state,setWorkspaceMode,setTeamSection,normalizeView,restoreWorkspaceMode,",

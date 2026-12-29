@@ -31,6 +31,28 @@
 #teacher-pages.brand-dialog form input[readonly] {background:#f0f2ee}
 #teacher-pages.brand-dialog .brand-nav {display:flex;gap:6px;margin:.8em 0;flex-wrap:wrap}
 #teacher-pages.brand-dialog .brand-nav button {flex:1 0 auto;padding-inline:.65em}
+#teacher-pages.brand-dialog .brand-refresh {
+ float:right;min-height:44px;margin:-6px 0 6px 8px;padding:8px 12px;
+ font-size:.86rem;border-radius:12px;background:white;
+}
+#teacher-pages.brand-dialog .brand-refresh+h3 {line-height:34px;font-size:1.1rem}
+#teacher-pages.brand-dialog .brand-progress {
+ --stage-ink:#354b90;--stage-bg:#eef2ff;
+ clear:both;display:grid;gap:6px;padding:15px 17px;margin:12px 0;
+ color:var(--stage-ink);background:var(--stage-bg);border:1px solid #192c5014;
+ border-radius:16px;overflow-wrap:anywhere;text-align:left;
+}
+#teacher-pages .brand-progress[data-stage=live] {--stage-ink:#135d49;--stage-bg:#e7f6ef}
+#teacher-pages .brand-progress[data-stage=waiting] {--stage-ink:#80520a;--stage-bg:#fff4d9}
+#teacher-pages .brand-progress[data-stage=edit] {--stage-ink:#953d30;--stage-bg:#fff0eb}
+#teacher-pages .brand-progress strong {display:flex;align-items:center;gap:10px;line-height:1.55;font-size:1rem;color:inherit}
+#teacher-pages .brand-progress strong::before {
+ content:"";flex:0 0 9px;height:9px;border-radius:50%;background:currentColor;
+ box-shadow:0 0 0 4px #ffffffb8;
+}
+#teacher-pages .brand-progress span {font-size:.9rem;line-height:1.6;color:inherit}
+#teacher-pages.brand-dialog .brand-card>button {margin:4px 6px 0 0;min-height:44px}
+#teacher-pages.brand-dialog .brand-status {overflow-wrap:anywhere}
 #teacher-pages.brand-dialog fieldset {border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
 #teacher-pages.brand-dialog legend {font-weight:650;font-size:.93rem;padding:0;margin-bottom:7px}
 #teacher-pages.brand-dialog fieldset label, #teacher-pages.brand-dialog .brand-consent {

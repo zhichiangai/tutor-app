@@ -172,3 +172,13 @@ document.addEventListener("homework-updated",()=>{
 document.addEventListener("visibilitychange",()=>{
  if(!document.hidden&&active&&["home","student-today"].includes(active.ctx.view))dailyHomework(active.ctx,true);
 });
+
+// Join on both teacher and learner. Family, Team and personal rows can coexist.
+export function firstLessonStep({ workspace, students, lessons, schedules, uid }) {
+ if (!workspace) return 1;
+ const ids=new Set(students.filter(s=>s.teacher_id===uid&&!s.is_archived).map(s=>s.id));
+ if (!ids.size) return 2;
+ const personal=lessons.some(l=>ids.has(l.student_id)&&l.owner_id===uid&&l.source!=="team"&&["planned","lesson"].includes(l.type))
+  ||schedules.some(s=>ids.has(s.student_id)&&s.teacher_id===uid&&!s.cancelled_from);
+ return personal?0:3;
+}

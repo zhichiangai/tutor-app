@@ -15,10 +15,13 @@ export function describeV5TeamLoadError(failure){
 
 // V5.2 Team projects and invitations. PostgreSQL RLS/RPC is authoritative.
 // This module never grants V4 lesson or payment access to teammates.
-export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspace,notify,createStudio,goSection,openBrand,onStudioSaved}){
+export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspace,notify,createStudio,goSection,openBrand,onStudioSaved,recheckAccess}){
  let generation=0,identity='',loading=false,ready=false,error='',data=null,writing=false;
- let selectedManagedWorkspace='';
- const studio=createStudio?.({getClient,getUser,notify,refresh,selectWorkspace:chooseManagedWorkspace,goSection,openBrand,onStudioSaved});
+ let selectedManagedWorkspace='',session=0;
+ // Local changes and manual reloads must update the outer navigation too.
+ // The app calls the raw refresh below, never this wrapper, to avoid recursion.
+ const reload=recheckAccess||refresh;
+ const studio=createStudio?.({getClient,getUser,notify,refresh:reload,selectWorkspace:chooseManagedWorkspace,goSection,openBrand,onStudioSaved});
  const $=id=>document.getElementById(id);
  const text=(element,value)=>{element.textContent=String(value??'');return element};
  const node=(tag,className,value)=>{
@@ -29,7 +32,7 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
  };
  function clear(){
   studio?.clear();
-  generation++;identity='';loading=false;ready=false;error='';data=null;writing=false;selectedManagedWorkspace='';
+  session++;generation++;identity='';loading=false;ready=false;error='';data=null;writing=false;selectedManagedWorkspace='';
   $('v5-team-card')?.classList.add('hidden');
   if($('v5-team-role-scope'))$('v5-team-role-scope').textContent='';
   $('v5-team-owner-controls')?.classList.add('hidden');
@@ -52,6 +55,11 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
    card.classList.remove('hidden');
    $('v5-team-message').textContent=loading?
     '正在確認 Team 權限與專案資料…':error;
+   if(error){
+    const retry=node('button','secondary-button','重新確認團隊權限');
+    retry.type='button';retry.onclick=()=>reload();
+    $('v5-team-message').append(retry);
+   }
    if($('v5-team-role-scope'))$('v5-team-role-scope').textContent='尚未驗證目前權限，因此不顯示管理者操作。';
    $('v5-team-owner-controls')?.classList.add('hidden');
    for(const key of ['v5-team-invite-list','v5-team-project-list',
@@ -68,8 +76,7 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
   const ws=chosen?{id:chosen.workspace_id}:null;
   const isOwner=Boolean(chosen?.manager_user_id===getUser()?.id);
   if(ws)selectedManagedWorkspace=ws.id;
-  const incoming=current.invites.filter(i=>i.status==='pending'&&
-    i.recipient_email===String(getUser()?.email||'').toLowerCase());
+  const incoming=current.invites.filter(isMyInvitation);
   const assigned=current.projects.filter(p=>(!active||p.workspace_id===active.workspace)&&current.assignments.some(a=>
     a.project_id===p.id&&a.user_id===getUser()?.id));
   const memberOfTeam=current.members.some(m=>m.user_id===getUser()?.id&&
@@ -266,15 +273,19 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
  }
  async function perform(fn,success){
   if(writing||!valid())return;
+  const stamp=session,id=getUser().id;
+  const current=()=>stamp===session&&valid()&&getUser().id===id;
   writing=true;render();
   try{
    const response=await fn();
+   if(!current())return;
    if(response?.error)throw response.error;
    notify(success);
-   await refresh();
+   await reload();
+   return current();
   }catch{
-   notify('Team 操作未完成，請確認權限、資料狀態及名額限制');
-  }finally{writing=false;render()}
+   if(current())notify('Team 操作未完成，請確認權限、資料狀態及名額限制');
+  }finally{if(current()){writing=false;render()}}
  }
  function ownerTeam(){
   const managed=(data?.managed||[]).find(t=>
@@ -292,17 +303,17 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
   if(id==='v5-team-project-form'){
    const name=$('v5-team-project-name').value.trim();
    if(!name||name.length>80)return true;
-   await perform(()=>client.from('v5_team_projects').insert({
+   const saved=await perform(()=>client.from('v5_team_projects').insert({
     workspace_id:ws.id,name,created_by:getUser().id
    }).select('id'), '已新增 Team 專案');
-   $('v5-team-project-name').value='';
+   if(saved)$('v5-team-project-name').value='';
   }else if(id==='v5-team-invite-form'){
    const recipient_email=$('v5-team-invite-email').value.trim().toLowerCase();
    if(!recipient_email||recipient_email.length>254)return true;
-   await perform(()=>client.from('v5_team_invitations').insert({
+   const saved=await perform(()=>client.from('v5_team_invitations').insert({
     workspace_id:ws.id,recipient_email,invited_by:getUser().id
    }).select('id'),'老師邀請已建立，對方登入後可以接受');
-   $('v5-team-invite-email').value='';
+   if(saved)$('v5-team-invite-email').value='';
   }else if(id==='v5-team-transfer-form'){
    const p_target_user_id=$('v5-team-successor-select').value;
    if(!p_target_user_id||!window.confirm(
@@ -373,14 +384,19 @@ export function createV5TeamUI({getClient,getUser,getRole,isReady,getOwnWorkspac
   selectedManagedWorkspace=id;
   render();
  }
- function hasAccess(){
-  const user=getUser(),uid=user?.id,email=String(user?.email||'').toLowerCase();
-  if(!ready||!data||!uid)return false;
-  return (data.managed||[]).some(t=>t.manager_user_id===uid)||
-   (data.members||[]).some(m=>m.user_id===uid)||
-   (data.projects||[]).some(p=>(data.assignments||[]).some(a=>a.project_id===p.id&&a.user_id===uid))||
-   (data.invites||[]).some(i=>i.status==='pending'&&String(i.recipient_email||'').toLowerCase()===email)||
-   (data.transfers||[]).some(t=>t.to_user_id===uid&&t.status==='pending');
+ function isMyInvitation(invite){
+  const email=String(getUser()?.email||'').trim().toLowerCase();
+  return !!email&&invite.status==='pending'&&String(invite.recipient_email||'').trim().toLowerCase()===email;
  }
- return {render,refresh,clear,handleSubmit,handleClick,chooseManagedWorkspace,hasAccess,overview:()=>ready?{projects:data.projects.length,members:new Set(data.members.map(x=>x.user_id)).size}:null,isManager:()=>ready&&data?.managed?.some(t=>t.manager_user_id===getUser()?.id)};
+ const verified=()=>ready&&!!data&&valid()&&identity===getUser().id;
+ const isManager=()=>verified()&&data.managed.some(t=>t.manager_user_id===identity);
+ const isTeaching=()=>verified()&&(data.members.some(m=>m.user_id===identity)||
+  data.projects.some(p=>data.assignments.some(a=>a.project_id===p.id&&a.user_id===identity)));
+ function hasAccess(){
+  return verified()&&(isManager()||isTeaching()||data.invites.some(isMyInvitation)||
+   data.transfers.some(t=>t.to_user_id===identity&&t.status==='pending'));
+ }
+ return {render,refresh,clear,handleSubmit,handleClick,chooseManagedWorkspace,hasAccess,isTeaching,isManager,
+  loadFailed:()=>!!error&&valid()&&identity===getUser().id,
+  overview:()=>verified()?{projects:data.projects.length,members:new Set(data.members.map(x=>x.user_id)).size}:null};
 }
