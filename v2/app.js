@@ -451,7 +451,13 @@ async function startPrivateTrials(initial){
  const valid=()=>uid===activeUser?.id&&authPhase==="ready"&&role===state.role&&stamp===authDataGeneration&&team===isTeamWorkspace();
  try{
   const {openTrials}=await import("./private-trials.js");
-  if(valid())await openTrials({client,role,team,valid,initial,refresh:async converted=>{
+  let recruitment;
+  // The pilot has no hosted database endpoint. Never offer it on a shared server.
+  if(!team&&["127.0.0.1","localhost"].includes(location.hostname)&&/^http:\/\/(127\.0\.0\.1|localhost):54321\/?$/.test(client?.supabaseUrl||"")){
+   const pilot=await import("./recruitment-pilot.js").catch(()=>null);
+   if(pilot?.canRecruitPilot(client,role,team))recruitment=pilot.openRecruitPilot;
+  }
+  if(valid())await openTrials({client,role,team,valid,initial,recruitment,refresh:async converted=>{
    if(converted&&valid()){
     try{await refreshLive();if(valid())render()}catch{if(valid())toast("已建檔，請重新整理學生名單。")}
    }else if(valid())courseStrip();
@@ -692,7 +698,7 @@ function journeyActions(){
    add("訊息與試教",()=>startPrivateTrials());
    const zone=$("#admission-options");
    zone.replaceChildren();
-   const descriptions=["編輯個人介紹、授課地區，預覽並分享連結","記錄詢問、安排試教，確認合作後轉為正式學生","讓已連結的學生選擇合適時段","確認認識的學生提出的連結要求","用私人訊息約第一次上課，雙方同意再交換 LINE"];
+   const descriptions=["編輯個人介紹、授課地區，預覽並分享連結","記錄詢問、安排試教，確認合作後轉為正式學生","讓已連結的學生選擇合適時段","確認認識的學生提出的連結要求","回覆站內訊息、約試教，自行決定是否分享聯絡方式"];
    [...bar.children].forEach((b,i)=>{
     const text=document.createElement("span");text.textContent=b.textContent;
     const desc=document.createElement("small");desc.textContent=descriptions[i];
@@ -757,7 +763,7 @@ function journeyActions(){
    if(pending)add("課程邀請（"+pending+"）",()=>focus("students","guardian-invite-card"));
   }
   if(state.view==="find-teacher"){
-   choice("訊息與試教","輸入老師 ID，確認試教時間與費用",()=>startPrivateTrials());
+   choice("訊息與試教","傳訊息給老師、申請聯絡方式或確認試教",()=>startPrivateTrials());
    choice("連結認識的老師","用老師信箱連結孩子的課程",()=>focus("find-teacher","v4-connection-card"));
    choice("使用邀請碼或連結","貼上邀請或掃描條碼",()=>focus("find-teacher","v4-manual-link"));
    choice("查看課程邀請",pending?"有 "+pending+" 份邀請待確認":"到「孩子」核對老師傳來的邀請",()=>focus("students","guardian-invite-card"));
@@ -4739,6 +4745,8 @@ function clearUserSessionState(){
  if(typeof renderLessonDesk==="function")renderLessonDesk(null);
  if(typeof showPath==="function")showPath(null);
  document.getElementById?.("teacher-pages")?.close?.();
+ document.querySelector?.("dialog.rp-pilot[open]")?.close?.();
+ document.querySelector?.("dialog.pt-desk[open]")?.close?.();
  if(document.getElementById?.("join-review")){
   for(const id of ["invite-share","join-review"])document.getElementById(id)?.close?.();
   $("#join-result").textContent="";$("#join-confirm").onclick=null;$("#invite-recipient").textContent="";$("#invite-link").value="";$("#invite-qr").replaceChildren();
