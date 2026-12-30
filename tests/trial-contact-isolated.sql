@@ -1,0 +1,174 @@
+-- Replay PR135 and 20261231010000_trial_contact.sql first. Local QA socket only.
+begin;
+set local plpgsql.check_asserts=on;
+do $$
+declare
+ t uuid:=gen_random_uuid(); f uuid:=gen_random_uuid(); kid uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
+ d jsonb:='{"topic":"數學","area":"臺北市大安區","minutes":60,"buffer":30,"fee":800,"travel":50}';
+ share jsonb:='{"method":"Email","text":"math@example.invalid","consent":"yes"}';
+ r jsonb; q jsonb; old jsonb; result jsonb; cur jsonb; s jsonb; g jsonb; rid uuid;
+begin
+ if inet_server_addr() is not null or current_setting('data_directory') not like '%/temp/qa.%/db' then
+  raise exception 'isolated QA only';
+ end if;
+ assert not has_function_privilege('anon','public.trial_desk(text,text,jsonb)','execute');
+ assert has_function_privilege('authenticated','public.trial_desk(text,text,jsonb)','execute');
+ assert not has_function_privilege('authenticated','tutor_private.trial_desk(text,text,jsonb)','execute');
+ assert not has_function_privilege('authenticated','tutor_private.trial_chat_window(tutor_private.trial_room,uuid,uuid)','execute');
+ assert not has_table_privilege('authenticated','tutor_private.trial_party','select');
+ insert into auth.users(id,email,email_confirmed_at) select id,id||'@local.invalid',now() from unnest(array[t,f,kid,outsider]) id;
+ insert into public.profiles(id,display_name,last_role,enabled_roles,roles_configured) values
+  (t,'QA','teacher',array['teacher'],true),(f,'QA','parent',array['parent'],true),
+  (kid,'QA','student',array['student'],true),(outsider,'QA','teacher',array['teacher'],true);
+ insert into public.workspaces(owner_id) values(t),(outsider);
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ r:=public.trial_desk('create','teacher',d);
+ perform set_config('request.jwt.claim.sub',f::text,true);
+ r:=public.trial_desk('claim','parent',r);
+ q:=public.trial_desk('read','parent',r);
+ assert q#>>'{contact,state}'='open' and not q?'exchange' and q->>'cursor' is not null;
+ cur:=r||jsonb_build_object('cursor',q->>'cursor','phase',q->>'phase');
+ assert public.trial_desk('poll','parent',cur)='{"unchanged":true}'::jsonb;
+ perform set_config('request.jwt.claim.sub',outsider::text,true);
+ begin perform public.trial_desk('poll','teacher',cur);raise exception 'unexpected';
+ exception when others then if sqlerrm<>'not allowed' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ r:=public.trial_desk('message','teacher',r||'{"text":"請問週末方便嗎？"}');
+ perform set_config('request.jwt.claim.sub',f::text,true);
+ q:=public.trial_desk('poll','parent',cur);
+ assert q->>'delta'='true' and jsonb_array_length(q->'posts')=1 and q#>>'{posts,0,mine}'='false'
+   and q#>>'{posts,0,text}'='請問週末方便嗎？' and q->>'unread'='0';
+ begin perform public.trial_desk('message','parent',cur||'{"text":"舊版本訊息"}');raise exception 'unexpected';
+ exception when others then if sqlerrm<>'stale' then raise;end if;end;
+ r:=public.trial_desk('message','parent',r||'{"text":"星期六上午可以"}');
+ r:=public.trial_desk('contact_request','parent',r);
+ begin perform public.trial_desk('contact_request','parent',r);raise exception 'unexpected';
+ exception when others then if sqlerrm<>'not allowed' then raise;end if;end;
+ begin perform public.trial_desk('contact_share','parent',r||share);raise exception 'unexpected';
+ exception when others then if sqlerrm<>'not allowed' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ assert public.trial_desk('list','teacher')#>>'{rooms,0,contact,state}'='pending';
+ q:=public.trial_desk('read','teacher',r);
+ assert q#>>'{contact,state}'='pending' and not q?'exchange';
+ begin perform public.trial_desk('contact_share','teacher',r||share||'{"consent":"no"}');raise exception 'unexpected';
+ exception when others then if sqlerrm<>'not allowed' then raise;end if;end;
+ begin perform public.trial_desk('contact_share','teacher',r||share||'{"method":"LINE"}');raise exception 'unexpected';
+ exception when others then if sqlerrm<>'invalid contact' then raise;end if;end;
+ r:=public.trial_desk('contact_decline','teacher',r);
+ perform set_config('request.jwt.claim.sub',f::text,true);
+ q:=public.trial_desk('read','parent',r);
+ assert q#>>'{contact,state}'='declined';
+ begin perform public.trial_desk('contact_request','parent',r);raise exception 'unexpected';
+ exception when others then if sqlerrm<>'not allowed' then raise;end if;end;
+ begin perform public.trial_desk('exchange','parent',r||share);raise exception 'unexpected';
+ exception when others then if sqlerrm<>'not allowed' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ old:=public.trial_desk('create','teacher',d);
+ perform set_config('request.jwt.claim.sub',f::text,true);
+ old:=public.trial_desk('claim','parent',old);
+ begin perform public.trial_desk('contact_request','parent',old);raise exception 'unexpected';
+ exception when others then if sqlerrm<>'slow down' then raise;end if;end;
+ begin perform public.trial_desk('exchange','parent',old||share);raise exception 'unexpected';
+ exception when others then if sqlerrm<>'slow down' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ r:=public.trial_desk('contact_share','teacher',r||share);
+ perform set_config('request.jwt.claim.sub',f::text,true);
+ q:=public.trial_desk('read','parent',r);
+ assert q#>>'{contact,details,value}'='math@example.invalid' and q#>>'{contact,details,method}'='Email';
+ assert (q->'posts')::text not like '%math@example.invalid%';
+ assert public.trial_desk('list','parent')::text not like '%math@example.invalid%';
+ cur:=r||jsonb_build_object('cursor',q->>'cursor','phase',q->>'phase');
+ update tutor_private.trial_room set expires=now()-interval '1 minute' where id=(r->>'id')::uuid;
+ q:=public.trial_desk('poll','parent',cur);
+ assert q->>'phase'='expired' and not q?'contact' and not q?'canRevoke' and q::text not like '%math@example.invalid%';
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ q:=public.trial_desk('read','teacher',r);
+ assert q->>'phase'='expired' and q->'canRevoke'='true'::jsonb and not q?'contact' and q::text not like '%math@example.invalid%';
+ r:=public.trial_desk('contact_revoke','teacher',r);
+ assert not public.trial_desk('read','teacher',r)?'canRevoke';
+ perform set_config('request.jwt.claim.sub',f::text,true);
+ q:=public.trial_desk('poll','parent',cur);
+ assert not q?'contact' and q::text not like '%math@example.invalid%';
+ assert not exists(select from tutor_private.trial_party p where p.room=(r->>'id')::uuid and p.contact::text like '%math@example.invalid%');
+
+ -- Students can request a disclosure only after their own adult declaration.
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ s:=public.trial_desk('create','teacher',d);
+ perform set_config('request.jwt.claim.sub',kid::text,true);
+ s:=public.trial_desk('claim','student',s);
+ q:=public.trial_desk('read','student',s);
+ assert not q?'amount' and not q?'regular' and not q?'travel' and not q?'exchange';
+ begin perform public.trial_desk('contact_request','student',s);raise exception 'unexpected';
+ exception when others then if sqlerrm<>'guardian required' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ assert not public.trial_desk('read','teacher',s)?'contact';
+ begin perform public.trial_desk('contact_share','teacher',s||share||'{"adult":"yes"}');raise exception 'unexpected';
+ exception when others then if sqlerrm<>'not allowed' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',kid::text,true);
+ s:=public.trial_desk('contact_request','student',s||'{"adult":"yes"}');
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ s:=public.trial_desk('contact_share','teacher',s||'{"method":"LINE","text":"demo_teacher","consent":"yes"}');
+ perform set_config('request.jwt.claim.sub',kid::text,true);
+ q:=public.trial_desk('read','student',s);
+ assert q#>>'{contact,details,value}'='demo_teacher' and not q?'amount' and not q?'travel';
+ g:=public.trial_desk('guardian','student',s);
+ assert not public.trial_desk('read','student',s)?'contact';
+ perform set_config('request.jwt.claim.sub',f::text,true);
+ s:=public.trial_desk('claim','parent',g||'{"guardian":"yes"}');
+ q:=public.trial_desk('read','parent',s);
+ assert q#>>'{contact,state}'='open' and q::text not like '%demo_teacher%';
+ perform set_config('request.jwt.claim.sub',kid::text,true);
+ begin perform public.trial_desk('poll','student',s);raise exception 'unexpected';
+ exception when others then if sqlerrm<>'not allowed' then raise;end if;end;
+
+ -- Authorization is rechecked on unchanged polls. A block also erases the grant.
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ s:=public.trial_desk('contact_share','teacher',s||share);
+ perform set_config('request.jwt.claim.sub',f::text,true);
+ q:=public.trial_desk('read','parent',s);
+ cur:=s||jsonb_build_object('cursor',q->>'cursor','phase',q->>'phase');
+ update public.profiles set roles_configured=false where id=f;
+ begin perform public.trial_desk('poll','parent',cur);raise exception 'unexpected';
+ exception when others then if sqlerrm<>'not allowed' then raise;end if;end;
+ update public.profiles set roles_configured=true where id=f;
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ perform public.trial_desk('block','teacher',s);
+ perform set_config('request.jwt.claim.sub',f::text,true);
+ q:=public.trial_desk('poll','parent',cur);
+ assert q->>'blocked'='true' and not q?'contact' and q::text not like '%math@example.invalid%';
+ perform set_config('request.jwt.claim.sub',t::text,true);
+ perform public.trial_desk('unblock','teacher',q);
+ perform set_config('request.jwt.claim.sub',f::text,true);
+ q:=public.trial_desk('poll','parent',q);
+ assert q->>'blocked'='false' and q#>>'{contact,state}'='open';
+ -- Simulate a long offline backlog and ties in wall clock timestamps.
+ rid:=(q->>'id')::uuid;
+ cur:=jsonb_build_object('id',rid,'cursor',q->>'cursor','phase',q->>'phase','version',q->>'version');
+ insert into tutor_private.trial_post(room,author,body,kind,sent)
+ select rid,t,'合成訊息 '||i,'message',statement_timestamp()+interval '10 minutes' from generate_series(1,104) i;
+ update tutor_private.trial_room set version=version+104 where id=rid;
+ q:=public.trial_desk('poll','parent',cur);
+ assert jsonb_array_length(q->'posts')=100 and q->>'more'='true';
+ result:=public.trial_desk('poll','parent',cur||jsonb_build_object('cursor',q->>'cursor','version',q->>'version'));
+ assert jsonb_array_length(result->'posts')=4 and result->>'more'='false';
+ assert (select count(distinct p->>'text') from jsonb_array_elements((q->'posts')||(result->'posts')) p)=104;
+ insert into tutor_private.trial_post(room,author,body,kind,sent)
+ select rid,t,'第二批 '||i,'message',statement_timestamp()+interval '11 minutes' from generate_series(1,110) i;
+ q:=public.trial_desk('read','parent',s);
+ assert jsonb_array_length(q->'posts')=100 and q#>>'{posts,0,id}'=q->>'historyBefore';
+ cur:=jsonb_build_object('id',rid,'before',q->>'historyBefore');
+ result:=public.trial_desk('history','parent',cur);
+ assert jsonb_array_length(result->'posts')=100 and result->>'historyBefore'=result#>>'{posts,0,id}';
+ assert not result?'contact' and not result?'amount' and result::text not like '%math@example.invalid%';
+ old:=public.trial_desk('history','parent',cur||jsonb_build_object('before',result->>'historyBefore'));
+ assert old->>'historyBefore' is null;
+ assert (select count(distinct p->>'id') from jsonb_array_elements((q->'posts')||(result->'posts')||(old->'posts')) p)
+       =(select count(*) from tutor_private.trial_post where room=rid);
+ begin perform public.trial_desk('history','parent',cur||jsonb_build_object('id',r->>'id'));raise exception 'unexpected';
+ exception when others then if sqlerrm<>'not available' then raise;end if;end;
+ perform set_config('request.jwt.claim.sub',outsider::text,true);
+ begin perform public.trial_desk('history','teacher',cur);raise exception 'unexpected';
+ exception when others then if sqlerrm<>'not allowed' then raise;end if;end;
+ assert (public.in_person_counts()->>'locked')::boolean;
+end$$;
+rollback;

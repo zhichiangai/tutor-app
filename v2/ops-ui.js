@@ -184,6 +184,28 @@ function home(){
  '<div class="split">'+panel('工作空間分布',muted('按目前方案計算，含免費授權。')+['free','pro','team'].map(p=>'<a href="#spaces?plan='+p+'">'+bar(plan(p),w.filter(x=>x.plan===p).length,w.length)+'</a>').join(''))+
  panel('最近操作',(data.audit.slice(0,4).map(a=>row(events[a.event]||'其他',date(a.at))).join('')||empty('尚無異動'))+go('audit','檢視完整紀錄'))+'</div>';
 }
+export function chatPerformance(v){
+ if(!v)return '';
+ const line=(name,a,b)=>{
+  const n=Number(a),d=Number(b);
+  const pct=d>0?Math.round(1000*n/d)/10:null;
+  return '<div class="chat-kpi"><span>'+name+'</span><b>'+(pct==null?'—':pct+'%')+'</b><small>'+(pct==null?'尚無分母':n+' / '+d+' 段對話')+'</small></div>';
+ };
+ return panel('從詢問到正式學生', '<div class="chat-kpis"><div class="chat-kpi"><span>有效對話</span><b>'+Number(v.rooms)+'</b><small>近 30 天新建立</small></div>'+
+  line('24 小時內回覆',v.answered,v.mature)+line('曾確認試教',v.booked,v.rooms)+line('試教轉正式',v.enrolled,v.booked)+'</div>'+
+  muted('全站含測試，固定統計近 30 天新建且有文字訊息的對話。回覆率只計首訊滿 24 小時的對話。試教以曾確認為準，改期不重複計算，轉正式以建檔為準。'),'chat-performance');
+}
+export function chatCapacity(v){
+ if(!v)return '';
+ const db=Number(v.dbBytes), chat=Number(v.chatBytes);
+ const size=n=>Number.isFinite(n)?(n/1e6).toLocaleString('zh-TW',{maximumFractionDigits:2})+' MB':'無法核對';
+ const pct=100*db/500e6;
+ return panel('對話用量與預算',row('全站資料庫',size(db)+' / 500 MB')+
+  (Number.isFinite(pct)?'<progress class="chat-storage" aria-label="全站資料庫用量" max="100" value="'+Math.min(100,pct)+'"></progress>':'')+
+  (pct>=70?'<p class="chat-warning">已達預警值，請核對供應商用量及成本。系統不會自動升級。</p>':'')+
+  row('其中訊息與試教資料',size(chat))+row('近 30 天文字訊息',Number(v.messages)+' 則')+
+  row('近 30 天合併提醒',Number(v.digests)+' 封')+muted('全站含測試。依資料庫與索引大小估計，以 500 MB 為預算、70% 預警。流量、備份及代管費另計，實際費用以供應商帳單為準。一般帳號僅站內提醒。'));
+}
 function analysis(key,q){
  const rows=days(q==='today'?1:range);
  const total=k=>rows.reduce((sum,x)=>sum+x[k],0);
@@ -196,7 +218,7 @@ function analysis(key,q){
  const teachers=u.filter(x=>x.configured&&x.roles?.includes('teacher')),started=teachers.filter(x=>x.students>0),taught=started.filter(x=>x.taught);
  const active=u.filter(x=>recent(x.last_seen)).length;
  const monthCost=data.scope==='test'?[]:data.costs.filter(c=>c.month.startsWith(data.date.slice(0,7)));
- return panel('封閉試用進度',muted('目前資料範圍 · 依現有學生與歷史授課紀錄估算，未追蹤匿名訪客。')+
+ return chatPerformance(data.visits?.chatOps)+panel('封閉試用進度',muted('目前資料範圍 · 依現有學生與歷史授課紀錄估算，未追蹤匿名訪客。')+
   row('已確認老師模式',teachers.length+' 人')+bar('已有使用中學生',started.length,teachers.length)+bar('有學生且完成過課程',taught.length,teachers.length)+
   row('已連結學生帳號',u.filter(x=>x.learning?.length).length+' 人')+row('已連結家長帳號',u.filter(x=>x.family?.length).length+' 人')+
   row('本月已登錄成本 ÷ 近 30 天登入人數',monthCost.length&&active?money(Math.round(monthCost.reduce((n,c)=>n+c.amount,0)/active)):'資料不足')+go('support','查看試用回饋與客服'))+
@@ -347,7 +369,7 @@ function content(k,q){
     row('近 24 小時回報寄出',Number(data.visits.mailSent))+row('約定等待超過 15 分鐘',data.visits.mailSilent?'待檢查寄件期限與排程':'無未領取的逾時約定')+
     muted('僅統計站內事件測試通道。回報寄出不代表收到郵件，收件匣須另外確認。'))+
     panel('開始使用 · 含測試資料',row('已完成授課的個人帳號',Number(data.visits.firstLessons))+row('已有完課的團隊',Number(data.visits.activeTeams))+row('已分享個人名片',Number(data.visits.pages))+row('已分享團隊介紹',Number(data.visits.studios))):'')+
-  (data.visits?.privateTrials?panel('私人試教 · 全站',[
+  chatCapacity(data.visits?.chatOps)+(data.visits?.privateTrials?panel('私人試教 · 全站',[
    ['total','對話總數'],['waiting','等待回覆'],['late','已等超過一天'],['minutes','首次回覆分鐘數'],['confirmed','已約好'],['cancelled','取消'],['converted','已轉正式'],['blocked','已封鎖'],['reports','收到檢舉'],['mailReview','通知待核對']
   ].map(([key,label])=>row(label,data.visits.privateTrials[key]==null?'尚無紀錄':Number(data.visits.privateTrials[key]))).join('')+muted('包含測試資料。這裡不顯示對話或聯絡資料。')):'')+
   panel('實體家教 · 全站',data.visits?
